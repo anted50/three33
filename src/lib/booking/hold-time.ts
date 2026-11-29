@@ -1,6 +1,6 @@
 /**
  * How long a customer has to pay the booking fee before their time is let
- * go. Set in admin (Үйлчилгээ page) and read when a hold is created; a hold
+ * go. Set in admin (Тохиргоо page) and read when a hold is created; a hold
  * keeps the deadline it was given. Shared by the server and the admin page,
  * so it holds no server code.
  *

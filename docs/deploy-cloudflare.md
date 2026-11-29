@@ -51,7 +51,7 @@ keys above: one pair per environment, made once with `npm run vapid-keys`.
 Without them the admin's Мэдэгдэл card says notifications aren't set up,
 and the server logs each notification instead. On the barber's iPad: open
 the admin in Safari, Share → Add to Home Screen, open it from that icon,
-then Үйлчилгээ → Мэдэгдэл асаах. A Safari tab can't receive them, and
+then Тохиргоо → Мэдэгдэл асаах. A Safari tab can't receive them, and
 neither can a LAN address like `http://192.168.…`: push needs HTTPS, so
 test on staging, not a local dev server.
 

@@ -8,6 +8,7 @@ import { notFound } from '../api/errors'
 import { inBackground } from '../background'
 import { getQpayProvider } from '../payments/qpay'
 import { sendConfirmation } from './emails/confirmation'
+import { notifyNewBooking } from './notifications'
 
 /**
  * Confirms a booking when QPay says its fee is paid — the only way a booking
@@ -55,6 +56,8 @@ export async function checkBookingFee(appointmentId: string) {
   }
 
   inBackground(`booking confirmation ${appointmentId}`, sendConfirmation(appointmentId))
+  // Only the one caller that confirmed it gets here, so the barber hears once.
+  inBackground(`new booking notification ${appointmentId}`, notifyNewBooking(appointmentId))
   return { status: 'booked' as const, checked: true, outcome: result.outcome }
 }
 

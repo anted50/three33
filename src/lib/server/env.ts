@@ -90,6 +90,15 @@ const schema = z.object({
    * 503 and only the in-process timers run them; see docs/scheduled-jobs.md.
    */
   JOBS_API_TOKEN: optional(z.string().min(32)),
+
+  /**
+   * Web Push (VAPID) key pair for admin notifications on the barber's iPad,
+   * base64url — make one with `npm run vapid-keys`. The public key is not
+   * secret (the browser is given it); the private key is. Unset means
+   * notifications are printed to the server log instead of sent.
+   */
+  VAPID_PUBLIC_KEY: optional(z.string().length(87)),
+  VAPID_PRIVATE_KEY: optional(z.string().length(43)),
 })
 
 const parsed = schema.safeParse(process.env)

@@ -7,6 +7,7 @@ is not scheduled.
 |---|---|---|---|---|
 | `reconcile` | `7 * * * *` | hourly, at :07 | `POST /api/v1/jobs/reconcile` | `src/lib/server/orders/reconcile.ts` |
 | `booking-sweep` | `*/5 * * * *` | every 5 minutes (production), and on demand | `POST /api/v1/jobs/booking-sweep` | `src/lib/server/booking/sweep.ts` |
+| `booking-reminders` | `*/5 * * * *`, after the sweep | every 5 minutes (production) | `POST /api/v1/jobs/booking-reminders` | `src/lib/server/booking/notifications.ts` |
 | `cleanup` | `17 19 * * *` | daily, 03:17 Ulaanbaatar | `POST /api/v1/jobs/cleanup` | `src/lib/server/maintenance.ts` |
 
 Each job has two ways in, both calling the same function through `runJob`
@@ -125,6 +126,19 @@ up to 5 holds inline. That is all staging and a local dev server have; they
 have no cron. Cheap when there is nothing to do: one indexed select and no
 QPay call. Production's 5-minute cron is a backstop for holds nobody looks
 at, so their invoices don't stay open.
+
+## `booking-reminders` — every 5 minutes in production
+
+In `src/lib/server/booking/notifications.ts`. Notifies the admin's devices
+(the barber's iPad) about each booked client starting within the reminder
+lead time, admin's choice of 10, 15, 30 or 60 minutes, so a reminder lands
+within 5 minutes of it. Each booking is claimed (`reminded_at`) before it is
+sent, so it is announced once; moving a booking clears the claim. A failed
+push isn't retried, since a late "coming in 15 minutes" would be wrong.
+
+It shares the sweep's cron entry (`CRON_JOBS` in `src/server.ts` maps one
+expression to both). Staging has no cron, so reminders there only go out
+when the job is run by hand.
 
 ## `cleanup` — daily
 

@@ -42,7 +42,7 @@
    */
   "triggers": {
     "crons": [
-      "*/5 * * * *", // booking-sweep: backstop; holds are also retired on demand
+      "*/5 * * * *", // booking-sweep (backstop; holds are also retired on demand), then booking-reminders
       "7 * * * *",   // reconcile: hourly net under the payment callbacks
       "17 19 * * *"  // cleanup: 03:17 Ulaanbaatar, when the shop is closed
     ]

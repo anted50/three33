@@ -24,6 +24,8 @@ vi.mock('./emails/confirmation', () => ({ sendConfirmation }))
 const sendRescheduled = vi.fn(async () => 'sent' as const)
 const sendCancelled = vi.fn(async () => 'sent' as const)
 vi.mock('./emails/changes', () => ({ sendRescheduled, sendCancelled }))
+const notifyAdmins = vi.fn(async () => ({ sent: 1, failed: 0 }))
+vi.mock('../push/notify', () => ({ notifyAdmins }))
 
 const { saveBookingFee, saveHoldMinutes, saveSlotStep } = await import('../settings')
 const { createService, updateService } = await import('./services')
@@ -34,6 +36,8 @@ const { checkBookingFee } = await import('./fee')
 const { bookingStatus } = await import('./status')
 const { listAppointments, reschedule, cancel, resendConfirmation, createAdminBooking } = await import('./appointments')
 const { sweepBooking } = await import('./sweep')
+const { sendReminders } = await import('./notifications')
+const { saveReminderMinutes } = await import('../settings')
 
 const rejection = (p: Promise<unknown>) =>
   p.then(
@@ -69,6 +73,7 @@ beforeEach(() => {
   sendConfirmation.mockClear()
   sendRescheduled.mockClear()
   sendCancelled.mockClear()
+  notifyAdmins.mockClear()
 })
 
 describe('setup by the barber', () => {
@@ -419,5 +424,49 @@ describe('the sweep', () => {
     }
     // The lease free again, the next sweep retires it.
     expect(await sweepBooking()).toMatchObject({ holdsDeleted: 1 })
+  })
+})
+
+describe('notifying the barber', () => {
+  it('announces a new online booking once, when its fee is paid', async () => {
+    await confirmedBooking(haircut.id, at(27, '16:00'))
+    await vi.waitFor(() => expect(notifyAdmins).toHaveBeenCalledTimes(1))
+    expect(notifyAdmins).toHaveBeenCalledWith(expect.objectContaining({ title: 'Шинэ захиалга', url: '/admin/bookings' }))
+  })
+
+  /** A booked admin appointment `minutes` from now (admin bookings may be any time). */
+  const bookIn = (minutes: number) =>
+    createAdminBooking({
+      serviceId: haircut.id,
+      startsAt: new Date(Math.ceil((Date.now() + minutes * 60_000) / 60_000) * 60_000).toISOString(),
+      customerName: `Client in ${minutes}`,
+      customerPhone: String(phoneSeq++),
+    })
+
+  it('reminds about the next client once, inside the lead time only, and again after a move', async () => {
+    await saveReminderMinutes(15)
+    const soon = await bookIn(10)
+    const later = await bookIn(56) // after soon ends (45-minute haircut)
+    const cancelledSoon = await bookIn(12 * 60) // well away from `soon`, then moved into range below
+    await cancel(cancelledSoon.id)
+    expect(notifyAdmins).not.toHaveBeenCalled() // admin bookings aren't announced
+
+    expect(await sendReminders()).toEqual({ reminded: 1 })
+    expect(notifyAdmins).toHaveBeenCalledWith(expect.objectContaining({ body: expect.stringContaining('Client in 10'), tag: `reminder-${soon.id}` }))
+    expect(await sendReminders()).toEqual({ reminded: 0 })
+
+    // 56 minutes out is inside a 60-minute lead.
+    await saveReminderMinutes(60)
+    expect(await sendReminders()).toEqual({ reminded: 1 })
+    expect(notifyAdmins).toHaveBeenLastCalledWith(expect.objectContaining({ tag: `reminder-${later.id}` }))
+
+    // Moved: a new time gets a new reminder. Later goes first, to make room.
+    await cancel(later.id)
+    await reschedule(soon.id, { startsAt: new Date(Math.ceil((Date.now() + 50 * 60_000) / 60_000) * 60_000).toISOString() })
+    expect(await sendReminders()).toEqual({ reminded: 1 })
+    expect(notifyAdmins).toHaveBeenCalledTimes(3)
+
+    await saveReminderMinutes(15)
+    await cancel(soon.id)
   })
 })

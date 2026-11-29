@@ -1,6 +1,7 @@
 import { assert } from '~/lib/assert'
 import { apiCall } from './api'
 import type { HoldMinutes } from './hold-time'
+import type { ReminderMinutes } from './reminder'
 import type { SlotStep } from './slot-step'
 
 /**
@@ -78,6 +79,17 @@ export const adminBookingApi = {
   holdMinutes: () => apiCall<{ holdMinutes: HoldMinutes }>('/admin/hold-minutes'),
   setHoldMinutes: (holdMinutes: HoldMinutes) =>
     apiCall<{ holdMinutes: HoldMinutes }>('/admin/hold-minutes', json('PUT', { holdMinutes })),
+  reminderMinutes: () => apiCall<{ reminderMinutes: ReminderMinutes }>('/admin/reminder-minutes'),
+  setReminderMinutes: (reminderMinutes: ReminderMinutes) =>
+    apiCall<{ reminderMinutes: ReminderMinutes }>('/admin/reminder-minutes', json('PUT', { reminderMinutes })),
+
+  /** This device's notifications (lib/admin-push.ts). publicKey null = not set up on the server. */
+  push: (endpoint?: string) =>
+    apiCall<{ publicKey: string | null; subscribed: boolean }>(`/admin/push${endpoint ? `?${new URLSearchParams({ endpoint })}` : ''}`),
+  savePush: (subscription: { endpoint: string; keys: { p256dh: string; auth: string } }) =>
+    apiCall<{ subscribed: boolean }>('/admin/push', json('POST', subscription)),
+  removePush: (endpoint: string) => apiCall<{ subscribed: boolean }>('/admin/push', json('DELETE', { endpoint })),
+  testPush: (endpoint: string) => apiCall<{ sent: number; failed: number }>('/admin/push', json('PUT', { endpoint })),
 
   appointments: (from: string, to: string, status?: AppointmentStatus) =>
     apiCall<Appointment[]>(`/admin/appointments?${new URLSearchParams({ from, to, ...(status ? { status } : {}) })}`),

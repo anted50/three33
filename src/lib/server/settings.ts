@@ -5,6 +5,8 @@ import { settings } from '~/db/schema'
 import { assert } from '~/lib/assert'
 import { HOLD_MINUTES_DEFAULT, isHoldMinutes } from '~/lib/booking/hold-time'
 import type { HoldMinutes } from '~/lib/booking/hold-time'
+import { REMINDER_MINUTES_DEFAULT, isReminderMinutes } from '~/lib/booking/reminder'
+import type { ReminderMinutes } from '~/lib/booking/reminder'
 import { SLOT_STEP_DEFAULT, isSlotStep } from '~/lib/booking/slot-step'
 import type { SlotStep } from '~/lib/booking/slot-step'
 import type { ShippingRates } from './cart/pricing'
@@ -20,6 +22,7 @@ const FREE_THRESHOLD = 'shipping_free_threshold'
 const BOOKING_FEE = 'booking_fee'
 const SLOT_STEP = 'booking_slot_step'
 const HOLD_MINUTES = 'booking_hold_minutes'
+const REMINDER_MINUTES = 'booking_reminder_minutes'
 
 /** Mungu. Used until the shop saves its own numbers. */
 const DEFAULT_RATES: ShippingRates = {
@@ -129,3 +132,7 @@ export const saveSlotStep = (minutes: SlotStep): Promise<void> => saveChoice(SLO
 /** Minutes a customer has to pay the booking fee before the time is let go. */
 export const loadHoldMinutes = (): Promise<HoldMinutes> => loadChoice(HOLD_MINUTES, isHoldMinutes, HOLD_MINUTES_DEFAULT)
 export const saveHoldMinutes = (minutes: HoldMinutes): Promise<void> => saveChoice(HOLD_MINUTES, isHoldMinutes, minutes)
+
+/** Minutes before a booking that the barber's "next client" reminder goes out. */
+export const loadReminderMinutes = (): Promise<ReminderMinutes> => loadChoice(REMINDER_MINUTES, isReminderMinutes, REMINDER_MINUTES_DEFAULT)
+export const saveReminderMinutes = (minutes: ReminderMinutes): Promise<void> => saveChoice(REMINDER_MINUTES, isReminderMinutes, minutes)

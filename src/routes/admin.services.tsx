@@ -1,10 +1,14 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { createFileRoute, useRouter } from '@tanstack/react-router'
 import { BookingLoadFailed } from '~/components/admin-booking'
 import { clearValidity, localizeValidity } from '~/lib/form-messages'
 import { adminBookingApi } from '~/lib/booking/admin-api'
 import type { AdminService, ServiceInput } from '~/lib/booking/admin-api'
 import { formatDuration } from '~/lib/booking/calendar'
+import { pushState, sendTest, turnOff, turnOn } from '~/lib/admin-push'
+import type { PushState } from '~/lib/admin-push'
+import { REMINDER_MINUTES_CHOICES } from '~/lib/booking/reminder'
+import type { ReminderMinutes } from '~/lib/booking/reminder'
 import { HOLD_MINUTES_CHOICES } from '~/lib/booking/hold-time'
 import type { HoldMinutes } from '~/lib/booking/hold-time'
 import { SLOT_STEP_CHOICES } from '~/lib/booking/slot-step'
@@ -22,13 +26,20 @@ export const Route = createFileRoute('/admin/services')({
   // Reads /api/v1/admin from the browser, with the admin's session cookie.
   ssr: false,
   loader: async () => {
-    const [services, fee, step, hold] = await Promise.all([
+    const [services, fee, step, hold, reminder] = await Promise.all([
       adminBookingApi.services(),
       adminBookingApi.bookingFee(),
       adminBookingApi.slotStep(),
       adminBookingApi.holdMinutes(),
+      adminBookingApi.reminderMinutes(),
     ])
-    return { services, bookingFee: fee.bookingFee, slotStep: step.slotStep, holdMinutes: hold.holdMinutes }
+    return {
+      services,
+      bookingFee: fee.bookingFee,
+      slotStep: step.slotStep,
+      holdMinutes: hold.holdMinutes,
+      reminderMinutes: reminder.reminderMinutes,
+    }
   },
   errorComponent: BookingLoadFailed,
   component: Services,
@@ -42,7 +53,7 @@ const isDurationMinutes = (minutes: number) => Number.isInteger(minutes) && minu
 const isSortOrder = (sortOrder: number) => Number.isInteger(sortOrder) && sortOrder >= 0 && sortOrder <= 10_000
 
 function Services() {
-  const { services, bookingFee, slotStep, holdMinutes } = Route.useLoaderData()
+  const { services, bookingFee, slotStep, holdMinutes, reminderMinutes } = Route.useLoaderData()
 
   return (
     <>
@@ -87,6 +98,7 @@ function Services() {
         <BookingFeeCard bookingFee={bookingFee} />
         <SlotStepCard slotStep={slotStep} />
         <HoldMinutesCard holdMinutes={holdMinutes} />
+        <NotificationsCard reminderMinutes={reminderMinutes} />
       </div>
     </>
   )
@@ -464,4 +476,102 @@ function stepExample(step: SlotStep): string {
     return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
   })
   return `${times.join(', ')}…`
+}
+
+/** What the card says for each state of this device. */
+const PUSH_TEXT: Record<PushState, string> = {
+  unsupported: 'Энэ хөтөч мэдэгдэл хүлээн авах боломжгүй.',
+  'needs-install':
+    'iPad дээр: Safari-д Share (дөрвөлжин сум) → "Add to Home Screen" дарж, үүссэн Three33 Admin дүрсээр нээгээд энд буцаж ирнэ үү.',
+  'not-configured': 'Сервер дээр мэдэгдлийн түлхүүр (VAPID) тохируулаагүй байна.',
+  blocked: 'Мэдэгдлийг хориглосон байна. Төхөөрөмжийн Settings → Notifications → Three33 Admin хэсгээс зөвшөөрнө үү.',
+  off: 'Энэ төхөөрөмж дээр мэдэгдэл унтраастай.',
+  on: 'Энэ төхөөрөмж дээр мэдэгдэл ирнэ.',
+}
+
+/**
+ * Notifications on this device: new paid bookings and the next client's
+ * reminder (lib/admin-push.ts). Per device, so each iPad or phone turns
+ * them on for itself; the reminder lead time is shared.
+ */
+function NotificationsCard({ reminderMinutes }: { reminderMinutes: ReminderMinutes }) {
+  const [state, setState] = useState<PushState | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
+
+  useEffect(() => {
+    let live = true
+    pushState()
+      .then((s) => live && setState(s))
+      .catch((err: unknown) => live && setNote({ kind: 'error', text: errorText(err, 'Төлөв шалгаж чадсангүй') }))
+    return () => {
+      live = false
+    }
+  }, [])
+
+  async function run(action: () => Promise<void>) {
+    setBusy(true)
+    setNote(null)
+    try {
+      await action()
+    } catch (err) {
+      setNote({ kind: 'error', text: errorText(err, 'Алдаа гарлаа') })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <>
+      <section className="adm__card adm__pad bka-side">
+        <div className="bka-side__head">
+          <h2>Мэдэгдэл</h2>
+          {state === 'on' && (
+            <span className="badge2" data-tone="done">
+              Асаалттай
+            </span>
+          )}
+        </div>
+        <p className="adm__muted bka-note">
+          Шинэ захиалга төлөгдөхөд болон дараагийн үйлчлүүлэгч ирэхээс өмнө энэ төхөөрөмж рүү мэдэгдэл ирнэ.
+        </p>
+        <p className="bka-note">{state ? PUSH_TEXT[state] : 'Шалгаж байна…'}</p>
+
+        {state === 'off' && (
+          <button type="button" className="btn" disabled={busy} onClick={() => void run(async () => setState(await turnOn()))}>
+            {busy ? 'Асааж байна…' : 'Мэдэгдэл асаах'}
+          </button>
+        )}
+        {state === 'on' && (
+          <div className="bka-side__actions">
+            <button
+              type="button"
+              className="btn"
+              disabled={busy}
+              onClick={() =>
+                void run(async () => {
+                  const delivered = await sendTest()
+                  setNote(delivered ? { kind: 'ok', text: 'Туршилтын мэдэгдэл илгээлээ.' } : { kind: 'error', text: 'Илгээж чадсангүй. Дахин асааж үзнэ үү.' })
+                })
+              }
+            >
+              Туршиж үзэх
+            </button>
+            <button type="button" className="btn btn--ghost" disabled={busy} onClick={() => void run(async () => setState(await turnOff()))}>
+              Унтраах
+            </button>
+          </div>
+        )}
+        {note && <p className={note.kind === 'error' ? 'error' : 'adm__muted bka-note'}>{note.text}</p>}
+      </section>
+
+      <MinutesCard
+        title="Сануулах хугацаа"
+        choices={REMINDER_MINUTES_CHOICES}
+        current={reminderMinutes}
+        save={adminBookingApi.setReminderMinutes}
+        note="Дараагийн үйлчлүүлэгчийн цаг эхлэхээс хэдэн минутын өмнө мэдэгдэл ирэх вэ. Хамгийн ихдээ 5 минутын зөрүүтэй ирнэ."
+      />
+    </>
+  )
 }

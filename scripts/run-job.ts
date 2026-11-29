@@ -14,7 +14,7 @@ import { loadDotEnv } from '../src/lib/load-dot-env'
 
 loadDotEnv()
 
-const JOBS = ['reconcile', 'booking-sweep', 'cleanup']
+const JOBS = ['reconcile', 'booking-sweep', 'booking-reminders', 'cleanup']
 const args = process.argv.slice(2)
 const job = args.find((a) => JOBS.includes(a))
 const urlFlag = args.indexOf('--url')

@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
+import { addDays, localDateOf, shortDay, slotTime, todayUb } from '~/lib/booking/calendar'
 import { formatDate } from '~/lib/dates'
 import { formatMnt } from '~/lib/money'
 import { sizeSuffix } from '~/lib/product-name'
@@ -30,6 +31,11 @@ function Dashboard() {
   return (
     <>
       <MetricCards data={data} />
+
+      <div className="adm__cols adm__cols--even">
+        <UpcomingBookings bookings={data.upcomingBookings} />
+        <LatestBookings bookings={data.latestBookings} />
+      </div>
 
       <div className="adm__cols adm__cols--dash">
         <BestSellers best={data.best} bestTotal={data.bestTotal} />
@@ -130,6 +136,114 @@ function BestSellers({
           </>
         )}
       </div>
+    </section>
+  )
+}
+
+type DashboardBooking = DashboardData['upcomingBookings'][number]
+
+/** "Өнөөдөр 14:30", "Маргааш 10:00", else "12.03 Пүрэв 14:30" — in Ulaanbaatar time. */
+function whenLabel(startsAt: Date | string): string {
+  const date = localDateOf(new Date(startsAt))
+  const today = todayUb()
+  const day = date === today ? 'Өнөөдөр' : date === addDays(today, 1) ? 'Маргааш' : shortDay(date)
+  return `${day} ${slotTime(startsAt)}`
+}
+
+/** Opens the bookings page on that day with this booking selected. */
+function BookingLink({ booking, children }: { booking: DashboardBooking; children: React.ReactNode }) {
+  const day = localDateOf(new Date(booking.startsAt))
+  return (
+    <Link
+      to="/admin/bookings"
+      search={{ from: day, to: day, id: booking.id, show: booking.status === 'cancelled' ? 'cancelled' : undefined }}
+    >
+      {children}
+    </Link>
+  )
+}
+
+/** The next clients, soonest first; one in the chair now is marked so. */
+function UpcomingBookings({ bookings }: { bookings: DashboardBooking[] }) {
+  const now = Date.now()
+  return (
+    <section className="adm__card">
+      <div className="adm__cardhead">
+        <h2>Ирэх цаг захиалга</h2>
+        <Link to="/admin/bookings" className="pillbtn">
+          Бүгдийг үзэх
+        </Link>
+      </div>
+
+      {bookings.length === 0 ? (
+        <p className="adm__muted adm__pad">Ирэх захиалга алга.</p>
+      ) : (
+        <table className="adm__table adm__table--fit">
+          <thead>
+            <tr>
+              <th>Цаг</th>
+              <th>Үйлчлүүлэгч</th>
+              <th className="adm__wide">Үйлчилгээ</th>
+            </tr>
+          </thead>
+          <tbody>
+            {bookings.map((b) => (
+              <tr key={b.id}>
+                <td className="adm__nowrap">
+                  {new Date(b.startsAt).getTime() <= now ? <strong>Одоо</strong> : whenLabel(b.startsAt)}
+                </td>
+                <td>
+                  <BookingLink booking={b}>{b.customerName}</BookingLink>
+                  <div className="adm__muted">{b.customerPhone}</div>
+                </td>
+                <td className="adm__muted adm__wide">{b.serviceName}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </section>
+  )
+}
+
+/** The newest bookings made, online or entered in admin, with their state now. */
+function LatestBookings({ bookings }: { bookings: DashboardBooking[] }) {
+  return (
+    <section className="adm__card">
+      <div className="adm__cardhead">
+        <h2>Сүүлийн цаг захиалга</h2>
+        <Link to="/admin/bookings" search={{ show: 'all' }} className="pillbtn">
+          Бүгдийг үзэх
+        </Link>
+      </div>
+
+      {bookings.length === 0 ? (
+        <p className="adm__muted adm__pad">Цаг захиалга алга.</p>
+      ) : (
+        <table className="adm__table adm__table--fit">
+          <thead>
+            <tr>
+              <th>Үйлчлүүлэгч</th>
+              <th>Цаг</th>
+              <th className="adm__wide">Эх сурвалж</th>
+              <th className="adm__wide">Төлөв</th>
+            </tr>
+          </thead>
+          <tbody>
+            {bookings.map((b) => (
+              <tr key={b.id}>
+                <td>
+                  <BookingLink booking={b}>{b.customerName}</BookingLink>
+                  <div className="adm__muted">{b.serviceName}</div>
+                </td>
+                <td className="adm__nowrap">{whenLabel(b.startsAt)}</td>
+                <td className="adm__muted adm__wide">{b.source === 'online' ? 'Онлайн' : 'Гараар'}</td>
+                <td className="adm__muted adm__wide">{b.status === 'cancelled' ? 'Цуцалсан' : 'Баталгаажсан'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
     </section>
   )
 }

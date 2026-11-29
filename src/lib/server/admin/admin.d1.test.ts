@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { atomic, insertRows } from '~/db/atomic'
 import { db } from '~/db'
-import { orderItems, orders, payments, productImages, productVariants, products } from '~/db/schema'
+import { appointments, orderItems, orders, payments, productImages, productVariants, products, services } from '~/db/schema'
 
 /**
  * The admin read paths on a real local D1: that the queries the admin pages
@@ -73,6 +73,52 @@ describe('dashboard', () => {
     expect(recent?.lines).toBe(3)
     expect(result.salesSeries.length).toBeGreaterThan(0)
     expect(result.salesSeries.length).toBeLessThanOrEqual(31)
+  })
+
+  it('lists upcoming bookings soonest first, and the latest bookings made, without unpaid holds', async () => {
+    const serviceId = crypto.randomUUID()
+    await db.insert(services).values({ id: serviceId, name: 'Haircut', durationMinutes: 45 })
+    const hour = 60 * 60 * 1000
+    const now = Date.now()
+    let n = 0
+    const booking = (startsInHours: number, extra: Partial<typeof appointments.$inferInsert> = {}) => {
+      const startsAt = new Date(now + startsInHours * hour)
+      return {
+        id: crypto.randomUUID(),
+        bookingNo: `BK-DASH-${++n}`,
+        serviceId,
+        serviceName: 'Haircut',
+        durationMinutes: 45,
+        startsAt,
+        endsAt: new Date(startsAt.getTime() + 45 * 60 * 1000),
+        customerName: `Dash ${n}`,
+        customerPhone: '99000000',
+        source: 'admin' as const,
+        status: 'booked' as const,
+        bookingFee: 0,
+        accessTokenHash: 'h',
+        ...extra,
+      }
+    }
+    const past = booking(-5)
+    const later = booking(30)
+    const sooner = booking(20)
+    const cancelled = booking(25, { status: 'cancelled', cancelledAt: new Date() })
+    const hold = booking(35, {
+      source: 'online',
+      status: 'pending',
+      bookingFee: 1_000_000,
+      customerEmail: 'hold@example.com',
+      expiresAt: new Date(now + hour),
+    })
+    await db.insert(appointments).values([past, later, sooner, cancelled, hold])
+
+    const { upcomingBookings, latestBookings } = await dashboard()
+    const mine = (rows: { bookingNo: string }[]) => rows.map((r) => r.bookingNo).filter((no) => no.startsWith('BK-DASH-'))
+    expect(mine(upcomingBookings)).toEqual([sooner.bookingNo, later.bookingNo])
+    expect(mine(latestBookings)).not.toContain(hold.bookingNo)
+    expect(mine(latestBookings)).toContain(cancelled.bookingNo)
+    expect(latestBookings.length).toBeLessThanOrEqual(5)
   })
 })
 

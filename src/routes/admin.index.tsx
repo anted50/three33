@@ -176,7 +176,7 @@ function UpcomingBookings({ bookings }: { bookings: DashboardBooking[] }) {
       </div>
 
       {bookings.length === 0 ? (
-        <p className="adm__muted adm__pad">Ирэх захиалга алга.</p>
+        <p className="adm__muted adm__pad">Дараагийн захиалга алга.</p>
       ) : (
         <table className="adm__table adm__table--fit">
           <thead>

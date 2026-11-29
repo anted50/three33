@@ -81,7 +81,10 @@ npx wrangler secret put NAME --env staging
   Migrate both when the schema changes: `npm run db:migrate:staging`, then
   `npm run db:migrate:remote`. Admins are per database:
   `npm run admin:add -- <email> --staging`.
-- **No crons** on staging (`triggers.crons: []`).
+- **No crons** on staging (`triggers.crons: []`). Expired unpaid holds
+  don't need one: they are retired (invoice cancelled, slot freed) when
+  someone next lists free times or books. Other jobs run by hand:
+  `npm run job -- <name> --url <staging url>`.
 - **First deploy.** `secret put --env staging` refuses until the Worker
   exists, and the Worker can't be uploaded without its secrets — so the first
   deploy carries them in a file: put them in `staging.secrets.env`

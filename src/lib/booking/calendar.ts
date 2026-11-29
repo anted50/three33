@@ -54,6 +54,37 @@ export function dayTitle(date: IsoDate): string {
   return `${WEEKDAY[isoWeekday(date) - 1]}, ${Number(date.slice(5, 7))}-р сарын ${dayOfMonth(date)}`
 }
 
+/** "Мягмар" */
+export function weekdayLong(date: IsoDate): string {
+  return WEEKDAY[isoWeekday(date) - 1] ?? ''
+}
+
+/** "10.27 Мягмар" — the V1 designs' short date. */
+export function shortDay(date: IsoDate): string {
+  return `${date.slice(5, 7)}.${date.slice(8, 10)} ${weekdayLong(date)}`
+}
+
+/** "2026.10.24 Бямба" — the phone's city strip. */
+export function longDay(date: IsoDate): string {
+  return `${date.slice(0, 4)}.${date.slice(5, 7)}.${date.slice(8, 10)} ${weekdayLong(date)}`
+}
+
+/** "2026 · 10-р сар" — the phone's day-row heading. */
+export function monthShort(date: IsoDate): string {
+  return `${date.slice(0, 4)} · ${Number(date.slice(5, 7))}-р сар`
+}
+
+export type DayPart = 'morning' | 'day' | 'evening'
+
+export const DAY_PART_LABEL: Record<DayPart, string> = { morning: 'Өглөө', day: 'Өдөр', evening: 'Орой' }
+
+/** Before 12:00, before 18:00, then evening — the time grid's three groups. */
+export function dayPart(instant: string | Date): DayPart {
+  const hour = Number(slotTime(instant).slice(0, 2))
+  if (hour < 12) return 'morning'
+  return hour < 18 ? 'day' : 'evening'
+}
+
 /** "45 мин", "1 цаг", "1 цаг 15 мин" */
 export function formatDuration(minutes: number): string {
   const h = Math.floor(minutes / 60)

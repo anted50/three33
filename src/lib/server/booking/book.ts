@@ -11,9 +11,10 @@ import { email, phone } from '../api/input'
 import { env } from '../env'
 import { signCallbackToken } from '../payments/callback-token'
 import { getQpayProvider } from '../payments/qpay'
-import { loadBookingFee } from '../settings'
+import { loadBookingFee, loadHoldMinutes } from '../settings'
 import { generateBookingNo } from './refs'
 import { bookableService } from './services'
+import { sweepExpiredHoldsNow } from './sweep'
 import { addMinutes } from './time'
 
 /**
@@ -27,9 +28,6 @@ import { addMinutes } from './time'
  * Only inside a window the barber opened (schedule.ts).
  */
 
-/** How long the customer has to pay the fee. Matches the QR's useful life. */
-export const HOLD_MS = 15 * 60 * 1000
-
 export const bookingInput = z.object({
   serviceId: z.uuid(),
   startsAt: z.iso.datetime({ offset: true }),
@@ -41,7 +39,9 @@ export const bookingInput = z.object({
 })
 
 export async function createBooking(input: z.infer<typeof bookingInput>) {
-  const fee = await loadBookingFee()
+  // How long the customer has to pay is admin's choice (settings); this hold
+  // keeps the deadline it gets now, whatever admin picks later.
+  const [fee, holdMinutes] = await Promise.all([loadBookingFee(), loadHoldMinutes()])
   if (!fee) throw conflict('BOOKING_OFF', 'Online booking is not open yet')
   assert(Number.isInteger(fee), 'loadBookingFee returns whole mungu')
 
@@ -50,6 +50,10 @@ export async function createBooking(input: z.infer<typeof bookingInput>) {
   const endsAt = addMinutes(startsAt, service.durationMinutes)
   assert(endsAt > startsAt, 'a service has a positive length')
   if (startsAt <= new Date()) throw badRequest('That time has passed')
+
+  // An expired unpaid hold on this time (or this customer's own, from an
+  // earlier try) would refuse the booking until retired: retire it first.
+  await sweepExpiredHoldsNow()
 
   // Read first for the clear error; the same two checks run again inside the
   // batch, since a schedule edit or a second tab may land in between.
@@ -61,7 +65,7 @@ export async function createBooking(input: z.infer<typeof bookingInput>) {
   const token = randomBytes(24).toString('base64url')
   const id = crypto.randomUUID()
   const bookingNo = generateBookingNo()
-  const expiresAt = new Date(Date.now() + HOLD_MS)
+  const expiresAt = addMinutes(new Date(), holdMinutes)
 
   try {
     // A clash with another booking or hold aborts here with TIME_TAKEN

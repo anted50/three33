@@ -2,17 +2,16 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { createFileRoute, Link, useRouter } from '@tanstack/react-router'
 import { z } from 'zod'
-import { BookingBar, BookingShell, BookingTitle, PhoneCopyBar, useIsDesktop } from '~/components/booking/shell'
+import { BookingBar, BookingDock, BookingShell, BookingTitle, PhoneCopyBar, SectionHead, Steps, useIsDesktop } from '~/components/booking/shell'
 import { PhoneCopy } from '~/components/phone-copy'
-import { CheckIcon, PlusIcon, ScissorsIcon } from '~/components/booking/icons'
+import { ClockIcon, InfoIcon, ScissorsIcon } from '~/components/booking/icons'
 import { DayPicker } from '~/components/booking/day-picker'
 import { TimeGrid } from '~/components/booking/time-grid'
-import { DateTile, SummaryCard, whenLine } from '~/components/booking/summary'
+import { OrderCard, SummaryCard, dayOf, timeRange } from '~/components/booking/summary'
 import { BookingApiError, bookingApi, loadFailureHint } from '~/lib/booking/api'
 import type { BookableService, SlotDays } from '~/lib/booking/api'
-import { dayTitle, formatDuration, slotTime, todayUb } from '~/lib/booking/calendar'
+import { formatDuration, shortDay, slotTime, todayUb } from '~/lib/booking/calendar'
 import { heldBooking, rememberBooking } from '~/lib/booking/held'
-import { SHOP } from '~/lib/booking/shop'
 import { assert } from '~/lib/assert'
 import { formatMnt } from '~/lib/money'
 
@@ -127,9 +126,15 @@ function OpenBookingFlow({ services, fee, days }: { services: BookableService[];
   const pickService = (s: BookableService) =>
     void go({ service: s.id, date: undefined, time: undefined, taken: undefined, step: desktop ? 'time' : 'service' }, true)
 
+  // Desktop shows service and time together, so it is on step 2 once a service is picked.
+  const current = step === 'details' ? 3 : step === 'time' || (desktop && service) ? 2 : 1
+
   return (
     <BookingShell>
       <div className="bk-flow" data-step={step}>
+        <div className="bk-flow__steps">
+          <Steps current={current} />
+        </div>
         <div className="bk-flow__main">
           {step === 'details' && service && time && endsAt ? (
             <DetailsStep
@@ -137,7 +142,6 @@ function OpenBookingFlow({ services, fee, days }: { services: BookableService[];
               service={service}
               time={time}
               endsAt={endsAt}
-              fee={fee}
               onBack={() => void go({ step: 'time' })}
             />
           ) : (
@@ -159,13 +163,20 @@ function OpenBookingFlow({ services, fee, days }: { services: BookableService[];
           )}
         </div>
 
-        <SummaryCard service={service?.name ?? null} startsAt={time} endsAt={endsAt} price={service?.price ?? null} fee={fee}>
+        <SummaryCard
+          service={service?.name ?? null}
+          durationMinutes={service?.durationMinutes ?? null}
+          startsAt={time}
+          endsAt={endsAt}
+          price={service?.price ?? null}
+          fee={fee}
+          dock={<StepDock step={step} service={service} time={time} endsAt={endsAt} fee={fee} />}
+        >
           <StepBar
             step={step}
             desktop={desktop}
             service={service}
             time={time}
-            fee={fee}
             submitting={booking.submitting}
             onNext={(next) => void go({ step: next })}
           />
@@ -240,7 +251,18 @@ function useCreateBooking(go: Go) {
     }
   }
 
-  return { form, setForm, errors, problem, submitting, submit }
+  /**
+   * Typing into a field. Errors appear only on submit; once one is showing,
+   * it is re-checked on each keystroke so it goes away as soon as the field
+   * is right, and no new errors appear for fields not yet touched.
+   */
+  function update(field: keyof Form, value: string) {
+    const next = { ...form, [field]: value }
+    setForm(next)
+    if (errors[field]) setErrors({ ...errors, [field]: validate(next)[field] })
+  }
+
+  return { form, update, errors, problem, submitting, submit }
 }
 
 type BookingForm = ReturnType<typeof useCreateBooking>
@@ -250,68 +272,81 @@ function DetailsStep({
   service,
   time,
   endsAt,
-  fee,
   onBack,
 }: {
   booking: BookingForm
   service: BookableService
   time: string
   endsAt: string
-  fee: number
   onBack: () => void
 }) {
-  const { form, setForm, errors, problem } = booking
+  const { form, update, errors, problem } = booking
 
   function onSubmit(event: FormEvent) {
     event.preventDefault()
     void booking.submit(service, time)
   }
 
+  const edit = (
+    <button type="button" className="bk-link" onClick={onBack}>
+      Засах
+    </button>
+  )
+
   return (
     <form id="bk-details" className="bk-sec" onSubmit={onSubmit} noValidate>
-      <BookingTitle onBack={onBack}>Таны мэдээлэл</BookingTitle>
+      <BookingTitle className="bk-only-mobile" onBack={onBack} backLabel="Цаг">
+        Таны мэдээлэл
+      </BookingTitle>
+      <SectionHead n={3} title="Таны мэдээлэл" hint={edit} />
 
-      <div className="bk-card bk-row bk-only-mobile">
-        <DateTile startsAt={time} />
-        <div>
-          <div className="bk-row__v">{service.name}</div>
-          <div className="bk-row__k">{whenLine(time, endsAt)}</div>
-        </div>
+      <div className="bk-only-mobile">
+        <OrderCard
+          service={service.name}
+          durationMinutes={service.durationMinutes}
+          startsAt={time}
+          endsAt={endsAt}
+          price={null}
+          action={edit}
+        />
       </div>
 
       <div className="bk-fields">
         <Field label="Нэр" error={errors.name}>
-          <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} autoComplete="name" maxLength={120} />
+          <input value={form.name} onChange={(e) => update('name', e.target.value)} autoComplete="name" maxLength={120} />
         </Field>
-        <Field label="Утас" error={errors.phone}>
-          <input
-            value={form.phone}
-            onChange={(e) => setForm({ ...form, phone: e.target.value })}
-            inputMode="numeric"
-            autoComplete="tel-national"
-            maxLength={9}
+        <Field label="Утас" hint="8 оронтой" error={errors.phone}>
+          <span className="bk-input bk-input--phone">
+            <span className="bk-input__prefix">+976</span>
+            <input
+              value={form.phone}
+              onChange={(e) => update('phone', e.target.value)}
+              inputMode="numeric"
+              autoComplete="tel-national"
+              maxLength={9}
+            />
+          </span>
+        </Field>
+        <Field label="И-мэйл" hint="Баталгаажуулалт энд ирнэ" error={errors.email} wide>
+          <input type="email" value={form.email} onChange={(e) => update('email', e.target.value)} autoComplete="email" maxLength={255} />
+        </Field>
+        <Field label="Тэмдэглэл" hint="Заавал биш" wide>
+          <textarea
+            value={form.note}
+            onChange={(e) => update('note', e.target.value)}
+            placeholder="Тэмдэглэл"
+            maxLength={500}
+            rows={2}
           />
-        </Field>
-        <Field label="И-мэйл" error={errors.email} wide>
-          <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} autoComplete="email" maxLength={255} />
-        </Field>
-        <Field label="Тэмдэглэл" wide>
-          <input value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} placeholder="Заавал биш" maxLength={500} />
         </Field>
       </div>
 
       {problem === 'hold' && <HoldExists />}
       {problem === 'failed' && (
-        <div className="bk-alert" role="alert">
-          <b>Төлбөр эхлүүлж чадсангүй</b>
-          <span>Цаг тань хадгалагдаагүй. Хэсэг хүлээгээд дахин оролдоно уу.</span>
-        </div>
+        <Alert tone="red" title="Төлбөр эхлүүлж чадсангүй">
+          Цаг тань хадгалагдаагүй. Хэсэг хүлээгээд дахин оролдоно уу.
+        </Alert>
       )}
-
-      <p className="bk-fine bk-only-mobile">
-        {formatMnt(fee)} урьдчилгаа буцаагдахгүй.
-        {service.price !== null && ` Үйлчилгээний ${formatMnt(service.price)}-ийг газар дээр нь төлнө.`}
-      </p>
     </form>
   )
 }
@@ -327,23 +362,24 @@ function ServiceSection({
 }) {
   return (
     <section className="bk-sec bk-sec--service">
-      <BookingTitle sub={`${SHOP.name} · нэг сандал`}>Үйлчилгээ сонгох</BookingTitle>
+      <BookingTitle className="bk-only-mobile">Цаг захиалах</BookingTitle>
+      <SectionHead n={1} title="Үйлчилгээ" hint="Үнийг газар дээр төлнө" />
       <ul className="bk-services">
         {services.map((s) => {
           const on = s.id === selected?.id
           return (
             <li key={s.id}>
               <button type="button" className="bk-service" aria-pressed={on} onClick={() => onPick(s)}>
+                <span className="bk-radio" data-on={on} />
                 <span className="bk-service__text">
                   <span className="bk-service__name">{s.name}</span>
+                  {s.description && <span className="bk-service__desc">{s.description}</span>}
                   <span className="bk-service__meta">
+                    <ClockIcon size={16} />
                     {formatDuration(s.durationMinutes)}
-                    {s.price !== null && ` · ${formatMnt(s.price)}`}
                   </span>
                 </span>
-                <span className="bk-add" data-on={on}>
-                  {on ? <CheckIcon /> : <PlusIcon />}
-                </span>
+                {s.price !== null && <span className="bk-service__price">{formatMnt(s.price)}</span>}
               </button>
             </li>
           )
@@ -378,12 +414,22 @@ function TimeSection({
 }) {
   return (
     <section className="bk-sec bk-sec--time">
-      <BookingTitle onBack={onBack}>Цаг сонгох</BookingTitle>
+      <BookingTitle className="bk-only-mobile" onBack={onBack} backLabel="Үйлчилгээ">
+        Цагаа сонгоно уу
+      </BookingTitle>
+      {service && (
+        <span className="bk-chip bk-only-mobile">
+          <ClockIcon size={20} />
+          <b>{service.name}</b>
+          <span>· {formatDuration(service.durationMinutes)}</span>
+        </span>
+      )}
+      <SectionHead n={2} title="Огноо, цаг" hint="Улаанбаатарын цагаар" />
       {!service ? (
         <p className="bk-muted bk-empty">Эхлээд үйлчилгээгээ сонгоно уу.</p>
       ) : open.size === 0 ? (
         <div className="bk-empty">
-          <p>Ойрын {SLOT_DAYS} хоногт сул цаг алга.</p>
+          <p>Энэ сар цаг алга.</p>
           <p className="bk-muted">
             Утсаар холбогдоно уу: <PhoneCopy />
           </p>
@@ -393,17 +439,13 @@ function TimeSection({
           <DayPicker dates={days.map((d) => d.date)} open={open} selected={date} onSelect={onPickDate} />
           <div className="bk-when__times">
             {taken && (
-              <div className="bk-alert" role="alert">
-                <b>{slotTime(taken)} дөнгөж сая захиалагдлаа</b>
-                <span>Өөр цаг сонгоно уу.</span>
-              </div>
+              <Alert tone="red" title={`${slotTime(taken)} дөнгөж сая захиалагдлаа`}>
+                Өөр хүн таныг түрүүлж авлаа. Өөр цаг сонгоно уу.
+              </Alert>
             )}
             {date && (
               <>
-                <div className="bk-dayhead">
-                  <h3>{dayTitle(date)}</h3>
-                  <p>{daySlots.length} сул цаг</p>
-                </div>
+                <h4 className="bk-dayhead">{shortDay(date)}</h4>
                 <TimeGrid slots={daySlots} selected={time} onSelect={onPickTime} />
               </>
             )}
@@ -414,13 +456,63 @@ function TimeSection({
   )
 }
 
-/** The bar under the summary: submit on details, otherwise the next step. */
+/** The line above the phone's button: the fee note, then the picked time, then the fee. */
+function StepDock({
+  step,
+  service,
+  time,
+  endsAt,
+  fee,
+}: {
+  step: Step
+  service: BookableService | null
+  time: string | null
+  endsAt: string | null
+  fee: number
+}) {
+  if (step === 'details') {
+    return (
+      <div className="bk-dock__info">
+        <div>
+          <small>Захиалгын төлбөр</small>
+          <b className="bk-dock__big">{formatMnt(fee)}</b>
+        </div>
+      </div>
+    )
+  }
+  if (step === 'time' && service && time && endsAt) {
+    return (
+      <div className="bk-dock__info">
+        <div>
+          <small>{dayOf(time)}</small>
+          <b>{timeRange(time, endsAt)}</b>
+        </div>
+        <div data-end>
+          <small>{service.name}</small>
+          <b>{formatDuration(service.durationMinutes)}</b>
+        </div>
+      </div>
+    )
+  }
+  if (step === 'service') {
+    return (
+      <p className="bk-note">
+        <InfoIcon />
+        <span>
+          Урьдчилгаа <b>{formatMnt(fee)}</b> төлнө.
+        </span>
+      </p>
+    )
+  }
+  return null
+}
+
+/** The button: submit on details, otherwise on to the next step. */
 function StepBar({
   step,
   desktop,
   service,
   time,
-  fee,
   submitting,
   onNext,
 }: {
@@ -428,49 +520,68 @@ function StepBar({
   desktop: boolean
   service: BookableService | null
   time: string | null
-  fee: number
   submitting: boolean
   onNext: (step: Step) => void
 }) {
+  // Each bar has its own key so React mounts a new <button> per step. Reused,
+  // the "next" button would turn into the form's submit button while its own
+  // click is still being handled, and the browser would finish that click by
+  // submitting the empty form — showing every field error on arrival.
   if (step === 'details') {
     return (
       <BookingBar
+        key="pay"
         type="submit"
         form="bk-details"
         tone="red"
         label={submitting ? 'Төлбөр үүсгэж байна…' : 'QPay-р төлөх'}
-        value={formatMnt(fee)}
+        arrow={!submitting}
         disabled={submitting}
       />
     )
   }
   if (step === 'service' && !desktop) {
-    return (
-      <BookingBar
-        label={service ? 'Цаг сонгох' : 'Үйлчилгээ сонгоно уу'}
-        value={service ? formatDuration(service.durationMinutes) : undefined}
-        disabled={!service}
-        onClick={() => onNext('time')}
-      />
-    )
+    return <BookingBar key="to-time" label="Үргэлжлүүлэх" arrow disabled={!service} onClick={() => onNext('time')} />
   }
-  return (
-    <BookingBar
-      label={desktop ? 'Үргэлжлүүлэх' : 'Захиалга харах'}
-      value={formatMnt(fee)}
-      disabled={!time}
-      onClick={() => onNext('details')}
-    />
-  )
+  return <BookingBar key="to-details" label="Үргэлжлүүлэх" arrow disabled={!time} onClick={() => onNext('details')} />
 }
 
-function Field({ label, error, wide, children }: { label: string; error?: string; wide?: boolean; children: React.ReactNode }) {
+/** Label above the input, a hint to its right, the error under it. */
+function Field({
+  label,
+  hint,
+  error,
+  wide,
+  children,
+}: {
+  label: string
+  hint?: string
+  error?: string
+  wide?: boolean
+  children: React.ReactNode
+}) {
   return (
     <label className="bk-field" data-invalid={Boolean(error)} data-wide={wide}>
-      <span className="bk-field__label">{label}</span>
+      <span className="bk-field__top">
+        <span className="bk-field__label">{label}</span>
+        {hint && <span className="bk-field__hint">{hint}</span>}
+      </span>
       {children}
       {error && <span className="bk-field__error">{error}</span>}
     </label>
+  )
+}
+
+/** A boxed message: red for what went wrong, grey for what to know. */
+function Alert({ tone, title, children }: { tone: 'red' | 'grey'; title: string; children: React.ReactNode }) {
+  return (
+    <div className="bk-alert" data-tone={tone} role="alert">
+      <InfoIcon size={18} />
+      <div>
+        <b>{title}</b>
+        <span>{children}</span>
+      </div>
+    </div>
   )
 }
 
@@ -478,19 +589,16 @@ function Field({ label, error, wide, children }: { label: string; error?: string
 function HoldExists() {
   const held = heldBooking()
   return (
-    <div className="bk-alert" role="alert">
-      <b>Танд төлбөр хүлээж буй захиалга байна</b>
-      <span>
-        Энэ утас эсвэл и-мэйлээр 15 минутын дотор хадгалсан цаг бий.{' '}
-        {held ? (
-          <Link to="/booking/$bookingNo" params={{ bookingNo: held.bookingNo }} search={{ t: held.token }}>
-            Түүнийг төлөх
-          </Link>
-        ) : (
-          'Түүнийгээ төлөх эсвэл хугацаа дуусахыг хүлээнэ үү.'
-        )}
-      </span>
-    </div>
+    <>
+      <Alert tone="grey" title="Танд төлөгдөөгүй захиалга байна">
+        Энэ утас/и-мэйлээр төлбөр хүлээж буй цаг бий. Түүнийгээ төлөх эсвэл хугацаа дуусахыг хүлээнэ үү.
+      </Alert>
+      {held && (
+        <Link to="/booking/$bookingNo" params={{ bookingNo: held.bookingNo }} search={{ t: held.token }} className="bk-bar" data-tone="light">
+          <span>Хадгалсан захиалга руу</span>
+        </Link>
+      )}
+    </>
   )
 }
 
@@ -499,13 +607,13 @@ function BookingClosed() {
   return (
     <BookingShell>
       <div className="bk-center">
-        <ScissorsIcon />
+        <ScissorsIcon size={24} />
         <h2 className="bk-center__title">Онлайн захиалга түр хаалттай</h2>
-        <p className="bk-muted">Цаг авах бол утсаар холбогдоно уу.</p>
-        <div className="bk-center__actions">
-          <PhoneCopyBar />
-        </div>
+        <p className="bk-muted">Удахгүй нээгдэнэ. Одоо цаг авах бол утсаар холбогдоно уу.</p>
       </div>
+      <BookingDock>
+        <PhoneCopyBar />
+      </BookingDock>
     </BookingShell>
   )
 }
@@ -529,10 +637,10 @@ function BookingFailed({ error }: { error: unknown }) {
       <div className="bk-center">
         <h2 className="bk-center__title">Ачаалж чадсангүй</h2>
         <p className="bk-muted">{loadFailureHint(error)}</p>
-        <div className="bk-center__actions">
-          <BookingBar label="Дахин оролдох" onClick={() => void router.invalidate()} />
-        </div>
       </div>
+      <BookingDock>
+        <BookingBar label="Дахин оролдох" onClick={() => void router.invalidate()} />
+      </BookingDock>
     </BookingShell>
   )
 }

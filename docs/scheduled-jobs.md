@@ -6,7 +6,7 @@ is not scheduled.
 | Job | Cron (UTC) | Runs | HTTP trigger | Work lives in |
 |---|---|---|---|---|
 | `reconcile` | `7 * * * *` | hourly, at :07 | `POST /api/v1/jobs/reconcile` | `src/lib/server/orders/reconcile.ts` |
-| `booking-sweep` | `*/5 * * * *` | every 5 minutes | `POST /api/v1/jobs/booking-sweep` | `src/lib/server/booking/sweep.ts` |
+| `booking-sweep` | `*/5 * * * *` | every 5 minutes (production), and on demand | `POST /api/v1/jobs/booking-sweep` | `src/lib/server/booking/sweep.ts` |
 | `cleanup` | `17 19 * * *` | daily, 03:17 Ulaanbaatar | `POST /api/v1/jobs/cleanup` | `src/lib/server/maintenance.ts` |
 
 Each job has two ways in, both calling the same function through `runJob`
@@ -78,7 +78,11 @@ coordination:
   the unique index `payments_payment_id_key` backs it up, so exactly one
   settlement lands no matter how many callers arrive at once. It is the same
   guarantee that makes the sweep safe alongside a live payment callback.
-- `booking-sweep` guards every confirmation with `status = 'pending'`.
+- `booking-sweep` guards every confirmation with `status = 'pending'`, and
+  is the one job that *does* coordinate across isolates: it also runs on
+  demand from customer requests, so every run first takes a lease (a
+  `settings` row, `booking_sweep_lease`) and a busy lease means skip. A hold
+  is deleted only after the sweep's own QPay check says unpaid.
 - `cleanup` is idempotent `DELETE`s over expired rows.
 
 The cost of overlap is duplicate provider calls (QPay `payment/check`,
@@ -106,17 +110,21 @@ Most orders never reach this job: the customer's own payment page polls, and
 the provider's callback usually arrives. This catches dropped callbacks, closed
 tabs, and exhausted provider retries.
 
-## `booking-sweep` — every 5 minutes
+## `booking-sweep` — on demand, plus every 5 minutes in production
 
 In `src/lib/server/booking/sweep.ts`. **Unpaid booking holds are deleted.**
 A booking is only a hold until its fee is paid; past `expires_at` the sweep
 asks QPay one last time (a last-second payment still confirms the booking),
 cancels the invoice, and only then deletes the hold. If QPay won't cancel,
-the hold stays for the next run, so a payment can never land with nothing to
-match it.
+or the sweep didn't get QPay's answer itself, the hold stays for the next
+run, so a payment can never land with nothing to match it.
 
-Frequent because a hold blocks a real time from other customers. Cheap when
-there is nothing to do — one indexed select and no QPay call.
+It runs **on demand** before free times are listed and before a booking is
+created — the two moments an expired hold gets in someone's way — retiring
+up to 5 holds inline. That is all staging and a local dev server have; they
+have no cron. Cheap when there is nothing to do: one indexed select and no
+QPay call. Production's 5-minute cron is a backstop for holds nobody looks
+at, so their invoices don't stay open.
 
 ## `cleanup` — daily
 

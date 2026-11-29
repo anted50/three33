@@ -169,7 +169,7 @@ function UpcomingBookings({ bookings }: { bookings: DashboardBooking[] }) {
   return (
     <section className="adm__card">
       <div className="adm__cardhead">
-        <h2>Ирэх цаг захиалга</h2>
+        <h2>Дараагийн цаг захиалга</h2>
         <Link to="/admin/bookings" className="pillbtn">
           Бүгдийг үзэх
         </Link>

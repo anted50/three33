@@ -6,6 +6,7 @@ import { assert } from '~/lib/assert'
 import { isoDate } from '../api/input'
 import { loadBookingFee, loadSlotStep } from '../settings'
 import { freeStarts } from './availability'
+import { sweepExpiredHoldsNow } from './sweep'
 import { bookableService, listServices } from './services'
 import { addDays, atLocal, datesBetween, localDateOf } from './time'
 
@@ -41,6 +42,9 @@ export async function availableSlots(input: z.infer<typeof slotsQuery>) {
   const to = addDays(input.from, input.days - 1)
   const start = atLocal(input.from, '00:00')
   const end = atLocal(addDays(to, 1), '00:00')
+  // Expired unpaid holds still block their slots until retired; retire them
+  // first so this list doesn't hide times that are really free.
+  await sweepExpiredHoldsNow()
   const [windows, busy, stepMinutes] = await Promise.all([readWindows(start, end), readBusy(start, end), loadSlotStep()])
 
   const now = new Date()

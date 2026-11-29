@@ -42,7 +42,7 @@
    */
   "triggers": {
     "crons": [
-      "*/5 * * * *", // booking-sweep: unpaid holds block real slots, so often
+      "*/5 * * * *", // booking-sweep: backstop; holds are also retired on demand
       "7 * * * *",   // reconcile: hourly net under the payment callbacks
       "17 19 * * *"  // cleanup: 03:17 Ulaanbaatar, when the shop is closed
     ]
@@ -137,18 +137,11 @@
         { "name": "BOOKING_CREATE_LIMIT", "namespace_id": "2001", "simple": { "limit": 5, "period": 60 } },
         { "name": "BOOKING_READ_LIMIT", "namespace_id": "2002", "simple": { "limit": 60, "period": 60 } }
       ],
-      // Only the booking sweep. Staging shares production's live QPay
-      // merchant, so a test hold left unpaid holds its slot and leaves a real
-      // invoice open until something retires it; the sweep cancels that
-      // invoice and frees the slot. It asks QPay only about holds already
-      // past their deadline, so an idle staging makes no QPay calls.
-      // reconcile and cleanup stay manual here:
+      // No crons. Expired unpaid holds are retired on demand, when someone
+      // next lists free times or books (booking/sweep.ts), which cancels
+      // their QPay invoices too. Run a job by hand with
       // `npm run job -- <name> --url <staging url>`.
-      "triggers": {
-        "crons": [
-          "*/5 * * * *" // booking-sweep (same expression as above, so CRON_JOBS maps it)
-        ]
-      }
+      "triggers": { "crons": [] }
     }
   }
 }

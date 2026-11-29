@@ -14,6 +14,7 @@ import { getQpayProvider } from '../payments/qpay'
 import { loadBookingFee, loadHoldMinutes } from '../settings'
 import { generateBookingNo } from './refs'
 import { bookableService } from './services'
+import { sweepExpiredHoldsNow } from './sweep'
 import { addMinutes } from './time'
 
 /**
@@ -49,6 +50,10 @@ export async function createBooking(input: z.infer<typeof bookingInput>) {
   const endsAt = addMinutes(startsAt, service.durationMinutes)
   assert(endsAt > startsAt, 'a service has a positive length')
   if (startsAt <= new Date()) throw badRequest('That time has passed')
+
+  // An expired unpaid hold on this time (or this customer's own, from an
+  // earlier try) would refuse the booking until retired: retire it first.
+  await sweepExpiredHoldsNow()
 
   // Read first for the clear error; the same two checks run again inside the
   // batch, since a schedule edit or a second tab may land in between.

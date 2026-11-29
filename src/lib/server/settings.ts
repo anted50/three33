@@ -3,6 +3,10 @@ import { db } from '~/db'
 import { atomic } from '~/db/atomic'
 import { settings } from '~/db/schema'
 import { assert } from '~/lib/assert'
+import { HOLD_MINUTES_DEFAULT, isHoldMinutes } from '~/lib/booking/hold-time'
+import type { HoldMinutes } from '~/lib/booking/hold-time'
+import { SLOT_STEP_DEFAULT, isSlotStep } from '~/lib/booking/slot-step'
+import type { SlotStep } from '~/lib/booking/slot-step'
 import type { ShippingRates } from './cart/pricing'
 
 /**
@@ -14,6 +18,8 @@ import type { ShippingRates } from './cart/pricing'
 const SHIPPING_FEE = 'shipping_fee'
 const FREE_THRESHOLD = 'shipping_free_threshold'
 const BOOKING_FEE = 'booking_fee'
+const SLOT_STEP = 'booking_slot_step'
+const HOLD_MINUTES = 'booking_hold_minutes'
 
 /** Mungu. Used until the shop saves its own numbers. */
 const DEFAULT_RATES: ShippingRates = {
@@ -94,3 +100,32 @@ export async function saveBookingFee(fee: number): Promise<void> {
     .values({ key: BOOKING_FEE, value: String(fee) })
     .onConflictDoUpdate({ target: settings.key, set: { value: String(fee) } })
 }
+
+/**
+ * A setting that is one of a fixed list of minute counts. Anything stored
+ * that isn't one of the choices (a hand-edited row) reads as the default, so
+ * the booking flow never runs on a number nobody picked.
+ */
+async function loadChoice<T extends number>(key: string, isChoice: (value: number) => value is T, fallback: T): Promise<T> {
+  assert(isChoice(fallback), 'the default is one of the choices')
+  const [row] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, key)).limit(1)
+  const value = row ? Number(row.value) : Number.NaN
+  return isChoice(value) ? value : fallback
+}
+
+async function saveChoice<T extends number>(key: string, isChoice: (value: number) => value is T, value: T): Promise<void> {
+  // Paired with loadChoice, which treats anything else as the default.
+  assert(isChoice(value), `${key} is one of its choices`)
+  await db
+    .insert(settings)
+    .values({ key, value: String(value) })
+    .onConflictDoUpdate({ target: settings.key, set: { value: String(value) } })
+}
+
+/** Minutes between the start times customers are offered. */
+export const loadSlotStep = (): Promise<SlotStep> => loadChoice(SLOT_STEP, isSlotStep, SLOT_STEP_DEFAULT)
+export const saveSlotStep = (minutes: SlotStep): Promise<void> => saveChoice(SLOT_STEP, isSlotStep, minutes)
+
+/** Minutes a customer has to pay the booking fee before the time is let go. */
+export const loadHoldMinutes = (): Promise<HoldMinutes> => loadChoice(HOLD_MINUTES, isHoldMinutes, HOLD_MINUTES_DEFAULT)
+export const saveHoldMinutes = (minutes: HoldMinutes): Promise<void> => saveChoice(HOLD_MINUTES, isHoldMinutes, minutes)

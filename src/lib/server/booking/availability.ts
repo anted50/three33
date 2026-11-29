@@ -1,4 +1,5 @@
 import { assert } from '~/lib/assert'
+import { SLOT_STEP_DEFAULT } from '~/lib/booking/slot-step'
 import { addMinutes } from './time'
 
 /**
@@ -16,8 +17,11 @@ export interface Window {
   endsAt: Date
 }
 
-/** The grid free start times sit on, unless a caller asks for another. */
-export const SLOT_STEP_MINUTES = 15
+/**
+ * The grid free start times sit on, unless a caller asks for another. The
+ * public slots API passes the one admin chose (settings.loadSlotStep).
+ */
+export const SLOT_STEP_MINUTES = SLOT_STEP_DEFAULT
 
 export interface FreeStartsQuery {
   /** The barber's open windows. */

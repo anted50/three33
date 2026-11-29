@@ -39,6 +39,8 @@ export async function bookingStatus(bookingNo: string, token: string) {
     customerName: appointment.customerName,
     bookingFee: appointment.bookingFee,
     feePaid: appointment.paidAt !== null,
-    ...(state === 'holding' ? { expiresAt: appointment.expiresAt, invoice: appointment.invoicePayload } : {}),
+    // heldAt lets the payment page draw the time left as a share of the whole
+    // hold, which is as long as admin's setting was when it was made.
+    ...(state === 'holding' ? { heldAt: appointment.createdAt, expiresAt: appointment.expiresAt, invoice: appointment.invoicePayload } : {}),
   }
 }

@@ -1,17 +1,9 @@
 import type { ReactNode } from 'react'
-import { dayOfMonth, localDateOf, monthLabel, slotTime, weekdayShort } from '~/lib/booking/calendar'
+import { dayOfMonth, formatDuration, localDateOf, monthLabel, shortDay, slotTime } from '~/lib/booking/calendar'
 import { formatMnt } from '~/lib/money'
 
-/** The black date tile: "10-р сар / 29". Empty until a time is picked. */
-export function DateTile({ startsAt }: { startsAt: string | null }) {
-  if (!startsAt) {
-    return (
-      <span className="bk-date" data-empty="true">
-        <small>—</small>
-        <b>—</b>
-      </span>
-    )
-  }
+/** The date tile: a black "10-р сар" band over a big "27", in a black frame. */
+export function DateTile({ startsAt }: { startsAt: string }) {
   const date = localDateOf(new Date(startsAt))
   return (
     <span className="bk-date">
@@ -21,56 +13,98 @@ export function DateTile({ startsAt }: { startsAt: string | null }) {
   )
 }
 
-/** "Пү · 14:30 — 15:15" */
-export function whenLine(startsAt: string, endsAt: string): string {
-  return `${weekdayShort(localDateOf(new Date(startsAt)))} · ${slotTime(startsAt)} — ${slotTime(endsAt)}`
+/** "14:30 — 15:15" */
+export function timeRange(startsAt: string, endsAt: string): string {
+  return `${slotTime(startsAt)} — ${slotTime(endsAt)}`
 }
 
-/**
- * Desktop's right-hand column: what's being booked, what's paid now and what
- * at the shop, then the bar. Phones get the bar alone (fixed to the bottom)
- * and a compact version of the card in the flow where it's needed.
- */
-export function SummaryCard({
-  service,
-  startsAt,
-  endsAt,
-  price,
-  fee,
-  children,
-  note,
-}: {
+/** "10.27 Мягмар" for an instant. */
+export function dayOf(instant: string): string {
+  return shortDay(localDateOf(new Date(instant)))
+}
+
+/** A label-left, value-right row; consecutive rows are split by a dashed line. */
+export function KvRow({ k, v, tone }: { k: ReactNode; v: ReactNode; tone?: 'ok' }) {
+  return (
+    <div className="bk-kv">
+      <span>{k}</span>
+      <b data-tone={tone}>{v}</b>
+    </div>
+  )
+}
+
+interface Order {
   service: string | null
+  durationMinutes: number | null
   startsAt: string | null
   endsAt: string | null
   price: number | null
+}
+
+/** Үйлчилгээ, Огноо, Цаг and, when known, what is paid at the shop. */
+function OrderRows({ service, durationMinutes, startsAt, endsAt, price }: Order) {
+  const what = service && durationMinutes ? `${service} · ${formatDuration(durationMinutes)}` : (service ?? '—')
+  return (
+    <>
+      <KvRow k="Үйлчилгээ" v={what} />
+      <KvRow k="Огноо" v={startsAt ? dayOf(startsAt) : '—'} />
+      <KvRow k="Цаг" v={startsAt && endsAt ? timeRange(startsAt, endsAt) : '—'} />
+      {price !== null && <KvRow k="Газар дээр" v={formatMnt(price)} />}
+    </>
+  )
+}
+
+/** The "ТАНЫ ЗАХИАЛГА" card: what is booked, row by row. */
+export function OrderCard({ action, ...order }: Order & { action?: ReactNode }) {
+  return (
+    <div className="bk-card">
+      <div className="bk-card__head">
+        <span>Таны захиалга</span>
+        {action}
+      </div>
+      <OrderRows {...order} />
+    </div>
+  )
+}
+
+/**
+ * The right-hand column. On desktop: the order, what's paid now, the button
+ * and a note. On a phone the column is the fixed dock at the bottom of the
+ * screen: `dock` (a line of context) and the button, nothing else.
+ */
+export function SummaryCard({
+  bookingNo,
+  fee,
+  dock,
+  children,
+  note,
+  ...order
+}: Order & {
+  bookingNo?: string
   fee: number
+  dock?: ReactNode
   children: ReactNode
   note?: ReactNode
 }) {
   return (
     <aside className="bk-side">
-      <div className="bk-card bk-side__card">
-        <div className="bk-row">
-          <DateTile startsAt={startsAt} />
-          <div>
-            <div className="bk-row__v">{startsAt && endsAt ? whenLine(startsAt, endsAt) : 'Цаг сонгоогүй'}</div>
-            <div className="bk-row__k">{service ?? 'Үйлчилгээ сонгоогүй'}</div>
-          </div>
+      <div className="bk-side__card">
+        <div className="bk-card__head">
+          <span>Таны захиалга</span>
+          {bookingNo && <b>№ {bookingNo}</b>}
         </div>
-        {price !== null && (
-          <div className="bk-row bk-row--split">
-            <span className="bk-muted">Газар дээр</span>
-            <span className="bk-row__v">{formatMnt(price)}</span>
-          </div>
-        )}
-        <div className="bk-row bk-row--split">
-          <span className="bk-muted">Одоо төлөх урьдчилгаа</span>
-          <span className="bk-row__v bk-row__v--big">{formatMnt(fee)}</span>
+        <OrderRows {...order} />
+        <div className="bk-side__total">
+          <span>Одоо төлөх урьдчилгаа</span>
+          <b>{formatMnt(fee)}</b>
         </div>
+        <div className="bk-side__action">{children}</div>
+        <p className="bk-side__note">{note ?? 'Урьдчилгаа QPay-р төлснөөр захиалга баталгаажна. Буцаагдахгүй. Үлдэгдлийг газар дээр нь төлнө.'}</p>
       </div>
-      {children}
-      <p className="bk-fine bk-side__note">{note ?? `${formatMnt(fee)} урьдчилгаа буцаагдахгүй. Үйлчилгээний үнийг газар дээр нь төлнө.`}</p>
+      <div className="bk-dock">
+        {dock}
+        {children}
+      </div>
     </aside>
   )
 }

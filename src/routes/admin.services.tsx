@@ -5,6 +5,10 @@ import { clearValidity, localizeValidity } from '~/lib/form-messages'
 import { adminBookingApi } from '~/lib/booking/admin-api'
 import type { AdminService, ServiceInput } from '~/lib/booking/admin-api'
 import { formatDuration } from '~/lib/booking/calendar'
+import { HOLD_MINUTES_CHOICES } from '~/lib/booking/hold-time'
+import type { HoldMinutes } from '~/lib/booking/hold-time'
+import { SLOT_STEP_CHOICES } from '~/lib/booking/slot-step'
+import type { SlotStep } from '~/lib/booking/slot-step'
 import { formatMnt, munguToTugrik, tugrikToMungu } from '~/lib/money'
 
 /**
@@ -18,8 +22,13 @@ export const Route = createFileRoute('/admin/services')({
   // Reads /api/v1/admin from the browser, with the admin's session cookie.
   ssr: false,
   loader: async () => {
-    const [services, fee] = await Promise.all([adminBookingApi.services(), adminBookingApi.bookingFee()])
-    return { services, bookingFee: fee.bookingFee }
+    const [services, fee, step, hold] = await Promise.all([
+      adminBookingApi.services(),
+      adminBookingApi.bookingFee(),
+      adminBookingApi.slotStep(),
+      adminBookingApi.holdMinutes(),
+    ])
+    return { services, bookingFee: fee.bookingFee, slotStep: step.slotStep, holdMinutes: hold.holdMinutes }
   },
   errorComponent: BookingLoadFailed,
   component: Services,
@@ -33,7 +42,7 @@ const isDurationMinutes = (minutes: number) => Number.isInteger(minutes) && minu
 const isSortOrder = (sortOrder: number) => Number.isInteger(sortOrder) && sortOrder >= 0 && sortOrder <= 10_000
 
 function Services() {
-  const { services, bookingFee } = Route.useLoaderData()
+  const { services, bookingFee, slotStep, holdMinutes } = Route.useLoaderData()
 
   return (
     <>
@@ -76,6 +85,8 @@ function Services() {
         </section>
 
         <BookingFeeCard bookingFee={bookingFee} />
+        <SlotStepCard slotStep={slotStep} />
+        <HoldMinutesCard holdMinutes={holdMinutes} />
       </div>
     </>
   )
@@ -354,4 +365,103 @@ function BookingFeeCard({ bookingFee }: { bookingFee: number | null }) {
       </button>
     </form>
   )
+}
+
+/**
+ * Minutes between the start times customers are offered: 10:00, 10:15… at
+ * 15; 10:00, 10:45… at 45. The booking page uses it on its next load.
+ */
+function SlotStepCard({ slotStep }: { slotStep: SlotStep }) {
+  return (
+    <MinutesCard
+      title="Цагийн завсар"
+      choices={SLOT_STEP_CHOICES}
+      current={slotStep}
+      save={adminBookingApi.setSlotStep}
+      note={`${stepExample(slotStep)} Хэрэглэгчийн сонгох эхлэх цагуудын хоорондох зай. Өмнөх захиалгууд хэвээр үлдэнэ.`}
+    />
+  )
+}
+
+/**
+ * How long a customer has to pay the booking fee before the time is let go.
+ * Applies to new holds; one already waiting keeps its deadline.
+ */
+function HoldMinutesCard({ holdMinutes }: { holdMinutes: HoldMinutes }) {
+  return (
+    <MinutesCard
+      title="Төлөх хугацаа"
+      choices={HOLD_MINUTES_CHOICES}
+      current={holdMinutes}
+      save={adminBookingApi.setHoldMinutes}
+      note="Хэрэглэгч урьдчилгаагаа энэ хугацаанд төлөөгүй бол цаг нь чөлөөлөгдөнө. Шинэ захиалгад үйлчилнө. Хугацаа дууссаны дараа орж ирсэн төлбөрийг систем шалгаж баталгаажуулна."
+    />
+  )
+}
+
+/** A card with one row of minute choices, saved on tap like a toggle. */
+function MinutesCard<T extends number>({
+  title,
+  choices,
+  current,
+  save,
+  note,
+}: {
+  title: string
+  choices: readonly T[]
+  current: T
+  save: (minutes: T) => Promise<unknown>
+  note: string
+}) {
+  const router = useRouter()
+  const [busy, setBusy] = useState<T | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  async function choose(minutes: T) {
+    if (minutes === current || busy !== null) return
+    setError(null)
+    setBusy(minutes)
+    try {
+      await save(minutes)
+      await router.invalidate()
+    } catch (err) {
+      setError(errorText(err, 'Хадгалахад алдаа гарлаа'))
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  return (
+    <section className="adm__card adm__pad bka-side">
+      <div className="bka-side__head">
+        <h2>{title}</h2>
+      </div>
+      <div className="bka-seg" role="radiogroup" aria-label={title}>
+        {choices.map((minutes) => (
+          <button
+            key={minutes}
+            type="button"
+            role="radio"
+            aria-checked={minutes === current}
+            data-active={minutes === current}
+            disabled={busy !== null}
+            onClick={() => void choose(minutes)}
+          >
+            {busy === minutes ? '…' : `${minutes} мин`}
+          </button>
+        ))}
+      </div>
+      <p className="adm__muted bka-note">{note}</p>
+      {error && <p className="error">{error}</p>}
+    </section>
+  )
+}
+
+/** "10:00, 10:45, 11:30…" — what the current gap looks like on the booking page. */
+function stepExample(step: SlotStep): string {
+  const times = [0, 1, 2].map((i) => {
+    const minutes = 10 * 60 + i * step
+    return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
+  })
+  return `${times.join(', ')}…`
 }

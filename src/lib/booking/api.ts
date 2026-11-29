@@ -66,6 +66,8 @@ export interface BookingStatus {
   bookingFee: number
   feePaid: boolean
   /** Only while holding. */
+  /** When the hold was made; with expiresAt, how long it is. Holding only. */
+  heldAt?: string
   expiresAt?: string
   invoice?: FeeInvoice | null
 }

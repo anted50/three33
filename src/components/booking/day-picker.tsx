@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { addMonths, dayOfMonth, monthGrid, monthOf, monthTitle, todayUb, weekdayShort } from '~/lib/booking/calendar'
+import { addMonths, dayOfMonth, monthGrid, monthOf, monthShort, todayUb, weekdayShort } from '~/lib/booking/calendar'
 import type { IsoDate } from '~/lib/booking/calendar'
-import { ChevronDown, ChevronLeft, ChevronRight } from './icons'
+import { ChevronLeft, ChevronRight } from './icons'
 
 interface PickerProps {
   /** Every date we have slots for (open or not), in order. */
@@ -12,47 +12,50 @@ interface PickerProps {
   onSelect: (date: IsoDate) => void
 }
 
-/** Day squares in the phone's row, before the arrow to the month calendar. */
-const STRIP_DAYS = 6
+/** Day squares in the phone's row; the arrows page a week at a time. */
+const ROW_DAYS = 7
 
 /**
- * Phone: a row of day squares (Squire's circles, made square) with an arrow
- * that opens the month calendar. Desktop shows only the month calendar —
- * booking.css hides the row there.
+ * Phone: "2026 · 10-р сар" with ‹ › arrows over a row of seven day squares,
+ * the weekday above each and a green dot under the open ones. Desktop: the
+ * month calendar. booking.css shows one or the other.
  */
 export function DayPicker(props: PickerProps) {
-  const [expanded, setExpanded] = useState(false)
-  // The row starts at today; if the chosen day is further out, start there so
-  // it's never hidden.
-  const selectedIndex = props.selected ? props.dates.indexOf(props.selected) : -1
-  const firstShown = selectedIndex >= STRIP_DAYS ? selectedIndex : 0
-  const strip = props.dates.slice(firstShown, firstShown + STRIP_DAYS)
-
   return (
     <div className="bk-days">
-      <div className="bk-strip">
-        {strip.map((date) => (
+      <DayRow {...props} />
+      <div className="bk-days__month">
+        <MonthCalendar {...props} />
+      </div>
+    </div>
+  )
+}
+
+function DayRow(props: PickerProps) {
+  const { dates, selected } = props
+  // Start on the week that holds the chosen day, so it is never off screen.
+  const selectedIndex = selected ? dates.indexOf(selected) : -1
+  const [page, setPage] = useState(() => Math.max(0, Math.floor(selectedIndex / ROW_DAYS)))
+  const lastPage = Math.max(0, Math.ceil(dates.length / ROW_DAYS) - 1)
+  const row = dates.slice(page * ROW_DAYS, (page + 1) * ROW_DAYS)
+
+  return (
+    <div className="bk-row7">
+      <div className="bk-row7__head">
+        <span className="bk-row7__month">{monthShort(row[0] ?? todayUb())}</span>
+        <div className="bk-nav">
+          <button type="button" aria-label="Өмнөх 7 хоног" disabled={page === 0} onClick={() => setPage(page - 1)}>
+            <ChevronLeft size={16} />
+          </button>
+          <button type="button" aria-label="Дараах 7 хоног" disabled={page >= lastPage} onClick={() => setPage(page + 1)}>
+            <ChevronRight size={16} />
+          </button>
+        </div>
+      </div>
+      <div className="bk-row7__days">
+        {row.map((date) => (
           <DaySquare key={date} date={date} {...props} />
         ))}
-        <button
-          type="button"
-          className="bk-strip__more"
-          aria-label={expanded ? 'Календарь хаах' : 'Бүх өдрийг харах'}
-          aria-expanded={expanded}
-          data-open={expanded}
-          onClick={() => setExpanded((v) => !v)}
-        >
-          <ChevronDown />
-        </button>
-      </div>
-      <div className="bk-days__month" data-expanded={expanded}>
-        <MonthCalendar
-          {...props}
-          onSelect={(date) => {
-            props.onSelect(date)
-            setExpanded(false)
-          }}
-        />
       </div>
     </div>
   )
@@ -61,7 +64,6 @@ export function DayPicker(props: PickerProps) {
 function DaySquare({ date, open, selected, onSelect }: { date: IsoDate } & Omit<PickerProps, 'dates'>) {
   const isOpen = open.has(date)
   const isSelected = date === selected
-  const isToday = date === todayUb()
   return (
     <button
       type="button"
@@ -73,16 +75,14 @@ function DaySquare({ date, open, selected, onSelect }: { date: IsoDate } & Omit<
       aria-pressed={isSelected}
       aria-label={`${weekdayShort(date)} ${dayOfMonth(date)}${isOpen ? '' : ' — сул цаггүй'}`}
     >
-      <span className="bk-day__sq">
-        {dayOfMonth(date)}
-        {isToday && <i className="bk-day__dot" />}
-      </span>
       <span className="bk-day__wd">{weekdayShort(date)}</span>
+      <span className="bk-day__sq">{dayOfMonth(date)}</span>
+      <i className="bk-day__dot" />
     </button>
   )
 }
 
-/** The month grid from desktop v1: struck-through when closed, a dot when open. */
+/** The month grid: struck through when closed, a green dot when open. */
 export function MonthCalendar({ dates, open, selected, onSelect }: PickerProps) {
   const today = todayUb()
   const first = monthOf(dates[0] ?? today)
@@ -92,14 +92,14 @@ export function MonthCalendar({ dates, open, selected, onSelect }: PickerProps) 
 
   return (
     <div className="bk-cal">
-      <div className="bk-cal__head">
-        <span className="bk-cal__title">{monthTitle(month)}</span>
-        <div className="bk-cal__nav">
+      <div className="bk-row7__head">
+        <span className="bk-row7__month">{monthShort(`${month}-01`)}</span>
+        <div className="bk-nav">
           <button type="button" aria-label="Өмнөх сар" disabled={month <= first} onClick={() => setMonth(addMonths(month, -1))}>
-            <ChevronLeft />
+            <ChevronLeft size={16} />
           </button>
           <button type="button" aria-label="Дараах сар" disabled={month >= last} onClick={() => setMonth(addMonths(month, 1))}>
-            <ChevronRight />
+            <ChevronRight size={16} />
           </button>
         </div>
       </div>
@@ -117,9 +117,7 @@ export function MonthCalendar({ dates, open, selected, onSelect }: PickerProps) 
               key={date}
               type="button"
               className="bk-cal__day"
-              data-state={
-                date === selected ? 'selected' : open.has(date) ? 'open' : known.has(date) ? 'closed' : 'out'
-              }
+              data-state={date === selected ? 'selected' : open.has(date) ? 'open' : known.has(date) ? 'closed' : 'out'}
               data-today={date === today}
               disabled={!open.has(date)}
               onClick={() => onSelect(date)}

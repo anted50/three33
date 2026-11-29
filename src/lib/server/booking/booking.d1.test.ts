@@ -24,7 +24,7 @@ const sendRescheduled = vi.fn(async () => 'sent' as const)
 const sendCancelled = vi.fn(async () => 'sent' as const)
 vi.mock('./emails/changes', () => ({ sendRescheduled, sendCancelled }))
 
-const { saveBookingFee } = await import('../settings')
+const { saveBookingFee, saveHoldMinutes, saveSlotStep } = await import('../settings')
 const { createService, updateService } = await import('./services')
 const { applySchedule, deleteWindow, getSchedule } = await import('./schedule')
 const { bookingOptions, availableSlots } = await import('./public')
@@ -138,6 +138,34 @@ describe('setup by the barber', () => {
 })
 
 describe('a customer booking', () => {
+  it('offers start times on the gap admin chose', async () => {
+    await saveSlotStep(45)
+    try {
+      const { days } = await availableSlots({ serviceId: haircut.id, from: '2030-01-26', days: 1 })
+      expect(days[0]!.slots.slice(0, 3).map((slot) => slot.toISOString())).toEqual([at(26, '10:00'), at(26, '10:45'), at(26, '11:30')])
+    } finally {
+      await saveSlotStep(15)
+    }
+  })
+
+  it('gives a new hold the payment time admin chose; a waiting hold keeps its own', async () => {
+    await saveHoldMinutes(5)
+    try {
+      const before = Date.now()
+      const held = await createBooking({ serviceId: haircut.id, startsAt: at(25, '10:00'), ...customer() })
+      const length = new Date(held.expiresAt).getTime() - before
+      expect(length).toBeGreaterThan(4.9 * 60_000)
+      expect(length).toBeLessThanOrEqual(5 * 60_000 + 2000)
+
+      await saveHoldMinutes(30)
+      const status = await bookingStatus(held.bookingNo, held.token)
+      expect(status.expiresAt).toEqual(held.expiresAt)
+      expect(status.heldAt).toBeInstanceOf(Date)
+    } finally {
+      await saveHoldMinutes(15)
+    }
+  })
+
   it('only offers times inside open windows, around existing bookings', async () => {
     await confirmedBooking(haircut.id, at(3, '11:00'))
     const { days } = await availableSlots({ serviceId: haircut.id, from: '2030-01-03', days: 1 })

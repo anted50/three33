@@ -1,5 +1,7 @@
 import { assert } from '~/lib/assert'
 import { apiCall } from './api'
+import type { HoldMinutes } from './hold-time'
+import type { SlotStep } from './slot-step'
 
 /**
  * Admin pages' client for /api/v1/admin/* (booking: services, schedule,
@@ -71,6 +73,11 @@ export const adminBookingApi = {
 
   bookingFee: () => apiCall<{ bookingFee: number | null }>('/admin/booking-fee'),
   setBookingFee: (bookingFee: number) => apiCall<{ bookingFee: number }>('/admin/booking-fee', json('PUT', { bookingFee })),
+  slotStep: () => apiCall<{ slotStep: SlotStep }>('/admin/slot-step'),
+  setSlotStep: (slotStep: SlotStep) => apiCall<{ slotStep: SlotStep }>('/admin/slot-step', json('PUT', { slotStep })),
+  holdMinutes: () => apiCall<{ holdMinutes: HoldMinutes }>('/admin/hold-minutes'),
+  setHoldMinutes: (holdMinutes: HoldMinutes) =>
+    apiCall<{ holdMinutes: HoldMinutes }>('/admin/hold-minutes', json('PUT', { holdMinutes })),
 
   appointments: (from: string, to: string, status?: AppointmentStatus) =>
     apiCall<Appointment[]>(`/admin/appointments?${new URLSearchParams({ from, to, ...(status ? { status } : {}) })}`),

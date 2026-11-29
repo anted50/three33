@@ -4,7 +4,7 @@ import { db } from '~/db'
 import { appointments, availability } from '~/db/schema'
 import { assert } from '~/lib/assert'
 import { isoDate } from '../api/input'
-import { loadBookingFee } from '../settings'
+import { loadBookingFee, loadSlotStep } from '../settings'
 import { freeStarts } from './availability'
 import { bookableService, listServices } from './services'
 import { addDays, atLocal, datesBetween, localDateOf } from './time'
@@ -41,12 +41,12 @@ export async function availableSlots(input: z.infer<typeof slotsQuery>) {
   const to = addDays(input.from, input.days - 1)
   const start = atLocal(input.from, '00:00')
   const end = atLocal(addDays(to, 1), '00:00')
-  const [windows, busy] = await Promise.all([readWindows(start, end), readBusy(start, end)])
+  const [windows, busy, stepMinutes] = await Promise.all([readWindows(start, end), readBusy(start, end), loadSlotStep()])
 
   const now = new Date()
   const days = datesBetween(input.from, to, SLOT_DAYS_MAX).map((date) => {
     const open = windows.filter((window) => localDateOf(window.startsAt) === date)
-    return { date, slots: freeStarts({ windows: open, busy, durationMinutes: service.durationMinutes, notBefore: now }) }
+    return { date, slots: freeStarts({ windows: open, busy, durationMinutes: service.durationMinutes, notBefore: now, stepMinutes }) }
   })
   assert(days.length === input.days, 'one entry per day asked for')
   return {

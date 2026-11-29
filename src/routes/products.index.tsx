@@ -123,7 +123,7 @@ function FlatListing({
           <>
             <p className="crumbs">
               {products.length} бүтээгдэхүүн
-              {q ? ` — "${q}"` : ''}
+              {q ? `, "${q}" хайлтаар` : ''}
             </p>
             <div className="grid">
               {products.map((product) => (

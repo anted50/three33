@@ -27,7 +27,7 @@ export function Header() {
           announces as "link" and the site loses its name in the a11y tree, in
           search results' link context, and to anyone with images off.
         */}
-        <Link to="/" className="logo" aria-label="Three33 Barber — нүүр">
+        <Link to="/" className="logo" aria-label="Three33 Barber, нүүр">
           <Logo className="logo__mark" />
         </Link>
 
@@ -38,7 +38,7 @@ export function Header() {
 
         {/*
           Left to right: booking, the catalogue, the cart. Booking is the one
-          red control (a dashed red outline), so it leads and the two plain
+          red control (a red outline), so it leads and the two plain
           icons sit together after it. On a phone it is a square with
           scissors; from 900px it spells out "Цаг захиалах" instead.
         */}
@@ -48,7 +48,7 @@ export function Header() {
             <span className="header__booklabel">Цаг захиалах</span>
           </Link>
           {/*
-            The shop's two controls, framed together in the dashed line the
+            The shop's two controls, framed together in the thin line the
             product cards use. Whichever is in use is filled: products on any
             /products page (TanStack marks the link data-status="active"), the
             cart while its drawer is open.
@@ -189,7 +189,7 @@ function FooterSocial() {
           target="_blank"
           rel="noreferrer"
         >
-          Facebook — Three33barber
+          Facebook · Three33barber
         </a> */}
         {/* <br /> */}
         <a
@@ -317,7 +317,7 @@ export function ProductsIcon({ className }: { className?: string }) {
 
 /**
  * Booking's glyph: the scissors from the booking pages, in red inside the
- * dashed red square. Hidden once the label shows.
+ * red square. Hidden once the label shows.
  */
 function ScissorsIcon() {
   return (

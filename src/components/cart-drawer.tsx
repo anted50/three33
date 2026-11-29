@@ -562,7 +562,7 @@ function CheckoutForm({
           rows={3}
           maxLength={500}
           minLength={5}
-          placeholder="Дүүрэг, хороо, байр, орц, тоот — хүргэлтийн жолооч олоход хангалттай бичнэ үү"
+          placeholder="Дүүрэг, хороо, байр, орц, тоот. Хүргэлтийн жолооч олоход хангалттай бичнэ үү"
           autoComplete="street-address"
         />
       </label>

@@ -863,7 +863,7 @@
 }
 
 .bk-kv + .bk-kv {
-  border-top: 1px dashed var(--bk-line);
+  border-top: 1px solid var(--bk-line);
 }
 
 .bk-kv span {

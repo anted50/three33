@@ -293,7 +293,7 @@ function NewServiceFields({ draft, onChange }: { draft: NewService; onChange: (f
           <input value={draft.minutes} required inputMode="numeric" onChange={(e) => onChange({ minutes: e.target.value })} />
         </label>
         <label className="field">
-          <span>Үнэ (₮, газар дээр төлнө — заавал биш)</span>
+          <span>Үнэ (₮, газар дээр төлнө, заавал биш)</span>
           <input value={draft.price} inputMode="numeric" onChange={(e) => onChange({ price: e.target.value })} />
         </label>
       </div>
@@ -354,7 +354,7 @@ function BookingFeeCard({ bookingFee }: { bookingFee: number | null }) {
       <label className="field">
         <span>QPay-р урьдчилж төлөх дүн (₮)</span>
         <input value={value} inputMode="numeric" onChange={(e) => edit(e.target.value)} />
-        <small>{bookingFee === null ? 'Тохируулаагүй — онлайн захиалга хаалттай байна.' : `Одоо: ${formatMnt(bookingFee)}`}</small>
+        <small>{bookingFee === null ? 'Тохируулаагүй. Онлайн захиалга хаалттай байна.' : `Одоо: ${formatMnt(bookingFee)}`}</small>
       </label>
       <p className="adm__muted bka-note">Шинэ захиалгад үйлчилнө. Өмнөх захиалгууд төлсөн дүнгээ хадгална. Урьдчилгаа буцаагдахгүй.</p>
 

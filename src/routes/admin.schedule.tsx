@@ -102,7 +102,7 @@ function Schedule() {
       {closing && (
         <ConfirmDialog
           title="Цонх хаах уу?"
-          message={`${closing.label}. Энэ цонхонд хийсэн захиалгууд хэвээр үлдэнэ — шинээр захиалах боломжгүй болно.`}
+          message={`${closing.label}. Энэ цонхонд хийсэн захиалгууд хэвээр үлдэнэ. Шинээр захиалах боломжгүй болно.`}
           confirmLabel="Хаах"
           cancelLabel="Үгүй"
           busy={busy}
@@ -170,7 +170,7 @@ function WeekGrid({ days, today, onCloseWindow }: { days: ScheduleDay[]; today: 
             Төлбөр хүлээж буй
           </span>
         </div>
-        <span className="adm__muted bka-note">Цонхны × — тэр цонхыг хаана</span>
+        <span className="adm__muted bka-note">Цонхны × товч тэр цонхыг хаана</span>
       </div>
 
       <div className="bka-week" style={{ ['--hours' as string]: hours.length, ['--hour-px' as string]: `${HOUR_PX}px` }}>
@@ -349,7 +349,7 @@ function ScheduleForm({ defaultFrom }: { defaultFrom: string }) {
       setSaved(mode === 'open' ? `${days.length} өдрийг нээлээ.` : `${days.length} өдрийг хаалаа.`)
       await router.invalidate()
     } catch (err) {
-      setError(`${bookingErrorText(err)} Хэсэг өдөр хадгалагдсан байж магадгүй — хуваарийг шалгана уу.`)
+      setError(`${bookingErrorText(err)} Хэсэг өдөр хадгалагдсан байж магадгүй. Хуваарийг шалгана уу.`)
     } finally {
       setBusy(false)
     }

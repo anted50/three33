@@ -73,7 +73,7 @@ function DaySquare({ date, open, selected, onSelect }: { date: IsoDate } & Omit<
       disabled={!isOpen}
       onClick={() => onSelect(date)}
       aria-pressed={isSelected}
-      aria-label={`${weekdayShort(date)} ${dayOfMonth(date)}${isOpen ? '' : ' — сул цаггүй'}`}
+      aria-label={`${weekdayShort(date)} ${dayOfMonth(date)}${isOpen ? '' : ', сул цаггүй'}`}
     >
       <span className="bk-day__wd">{weekdayShort(date)}</span>
       <span className="bk-day__sq">{dayOfMonth(date)}</span>

@@ -106,7 +106,7 @@ function PendingPayment({ data }: { data: PaymentData }) {
         </p>
         <p className="crumbs">
           Төлсний дараа энэ хуудас автоматаар шинэчлэгдэнэ. Хаачихсан бол санаа
-          зоволтгүй — сагсанд тань буцаж орох холбоос үлдэнэ.
+          зоволтгүй. Сагсанд тань буцаж орох холбоос үлдэнэ.
         </p>
       </div>
     </Page>
@@ -260,7 +260,7 @@ function QpayQr({
       </p>
       <img
         src={`data:image/png;base64,${invoice.qrImage}`}
-        alt={`QPay QR — ${orderNo}`}
+        alt={`QPay QR ${orderNo}`}
         width={240}
         height={240}
       />

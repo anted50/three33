@@ -23,7 +23,7 @@ export function dayOf(instant: string): string {
   return shortDay(localDateOf(new Date(instant)))
 }
 
-/** A label-left, value-right row; consecutive rows are split by a dashed line. */
+/** A label-left, value-right row; consecutive rows are split by a hairline. */
 export function KvRow({ k, v, tone }: { k: ReactNode; v: ReactNode; tone?: 'ok' }) {
   return (
     <div className="bk-kv">

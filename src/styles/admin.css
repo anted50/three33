@@ -502,6 +502,21 @@
   gap: 14px;
 }
 
+/* A section title between cards on one page, e.g. Тохиргоо's Хүргэлт and
+   Цаг захиалга: smaller than the page's h1, with room above it. */
+.adm__subhead {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  margin: 28px 0 12px;
+}
+
+.adm__subhead:first-of-type {
+  margin-top: 4px;
+}
+
 .adm__card {
   background: #fff;
   border: 1px solid var(--border);

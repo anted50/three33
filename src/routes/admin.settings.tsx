@@ -1,10 +1,22 @@
 import { useState } from 'react'
 import { createFileRoute, useRouter } from '@tanstack/react-router'
+import { BookingLoadFailed } from '~/components/admin-booking'
+import { BookingSettings, loadBookingSettings } from '~/components/admin-booking-settings'
 import { formatMnt, munguToTugrik, tugrikToMungu } from '~/lib/money'
 import { getShopSettings, setShippingRates } from '~/lib/server/admin/admin'
 
+/**
+ * The shop's settings: delivery rates, and the online booking settings
+ * (components/admin-booking-settings). Loaded in the browser, as the booking
+ * ones come from /api/v1/admin with the admin's cookie.
+ */
 export const Route = createFileRoute('/admin/settings')({
-  loader: () => getShopSettings(),
+  ssr: false,
+  loader: async () => {
+    const [rates, booking] = await Promise.all([getShopSettings(), loadBookingSettings()])
+    return { rates, booking }
+  },
+  errorComponent: BookingLoadFailed,
   component: Settings,
 })
 
@@ -36,7 +48,7 @@ function parseRates(feeText: string, thresholdText: string) {
 }
 
 function Settings() {
-  const rates = Route.useLoaderData()
+  const { rates, booking } = Route.useLoaderData()
   const router = useRouter()
   const [fee, setFee] = useState(String(munguToTugrik(rates.fee)))
   const [threshold, setThreshold] = useState(
@@ -70,6 +82,7 @@ function Settings() {
         </div>
       </header>
 
+      <h2 className="adm__subhead">Хүргэлт</h2>
       {error && <p className="error">{error}</p>}
 
       <form
@@ -104,6 +117,9 @@ function Settings() {
           {busy ? 'Хадгалж байна…' : saved ? '✓ Хадгалсан' : 'Хадгалах'}
         </button>
       </form>
+
+      <h2 className="adm__subhead">Цаг захиалга</h2>
+      <BookingSettings {...booking} />
     </>
   )
 }

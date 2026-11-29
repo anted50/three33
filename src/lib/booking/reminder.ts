@@ -1,6 +1,6 @@
 /**
  * How long before a booking the barber is told the next client is coming.
- * Set in admin (Үйлчилгээ page); read by the reminder job, which runs every
+ * Set in admin (Тохиргоо page); read by the reminder job, which runs every
  * 5 minutes on production, so a reminder lands within 5 minutes of this.
  * Shared by the server and the admin page, so it holds no server code.
  */

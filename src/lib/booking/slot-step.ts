@@ -1,6 +1,6 @@
 /**
  * The gap between the start times a customer is offered — 10:00, 10:15,
- * 10:30… at 15. Set in admin (Үйлчилгээ page) and read by the public slots
+ * 10:30… at 15. Set in admin (Тохиргоо page) and read by the public slots
  * API. Shared by the server and the admin page, so it holds no server code.
  */
 

@@ -128,7 +128,8 @@ export async function reschedule(id: string, input: z.infer<typeof rescheduleInp
     // Conditional on still being booked: a cancel in between wins.
     db
       .update(appointments)
-      .set({ startsAt, endsAt })
+      // A new time needs its own "next client" reminder.
+      .set({ startsAt, endsAt, remindedAt: null })
       .where(and(eq(appointments.id, id), eq(appointments.status, 'booked'))),
     changed('NOT_BOOKED'),
   ])

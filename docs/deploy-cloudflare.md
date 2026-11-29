@@ -33,6 +33,8 @@ npx wrangler secret put QPAY_INVOICE_CODE
 npx wrangler secret put QPAY_CALLBACK_SECRET     # openssl rand -base64 48
 npx wrangler secret put RESEND_API_KEY           # for any email at all
 npx wrangler secret put JOBS_API_TOKEN           # openssl rand -hex 32, optional
+npx wrangler secret put VAPID_PUBLIC_KEY         # npm run vapid-keys, for admin notifications
+npx wrangler secret put VAPID_PRIVATE_KEY        # the same run's private key
 
 # 2. the code
 npm run deploy
@@ -43,6 +45,15 @@ npm run db:migrate:remote
 # 4. the first admin, so someone can sign in
 npm run admin:add -- you@three33barber.com "Your Name" --remote
 ```
+
+**Admin notifications** (new bookings, the next client) need the two VAPID
+keys above: one pair per environment, made once with `npm run vapid-keys`.
+Without them the admin's Мэдэгдэл card says notifications aren't set up,
+and the server logs each notification instead. On the barber's iPad: open
+the admin in Safari, Share → Add to Home Screen, open it from that icon,
+then Үйлчилгээ → Мэдэгдэл асаах. A Safari tab can't receive them, and
+neither can a LAN address like `http://192.168.…`: push needs HTTPS, so
+test on staging, not a local dev server.
 
 The D1 databases already exist (`database_id` in `wrangler.jsonc`), both in
 Asia-Pacific. On a new account, create them first with the location hint —

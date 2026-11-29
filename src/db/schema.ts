@@ -196,6 +196,29 @@ export const sessions = sqliteTable(
 )
 
 /**
+ * A device an admin turned notifications on for: the Web Push subscription
+ * its browser handed out (lib/server/push). One row per device; the push
+ * service's endpoint is unique to it. Deleted when the push service says
+ * the subscription is gone, or when the admin turns notifications off.
+ */
+export const pushSubscriptions = sqliteTable(
+  'push_subscriptions',
+  {
+    id: id(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    endpoint: text('endpoint').notNull(),
+    /** The browser's P-256 public key and auth secret, base64url. */
+    p256dh: text('p256dh').notNull(),
+    auth: text('auth').notNull(),
+    userAgent: text('user_agent'),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex('push_subscriptions_endpoint_key').on(t.endpoint), index('push_subscriptions_user_id_idx').on(t.userId)],
+)
+
+/**
  * One-time login codes for the admin OTP flow. Not tied to a user_id — a code
  * is requested by email before we know (or want to reveal) whether an admin
  * account exists for it, so the lookup at verification time goes through
@@ -705,6 +728,9 @@ export const appointments = sqliteTable(
     /** Set once the confirmation email has gone out, so a QPay callback and
      * a poll confirming the same booking can't send it twice. */
     confirmationSentAt: timestamp('confirmation_sent_at'),
+    /** Set when the barber's "next client" reminder is claimed, so each
+     * booking is announced once. Cleared when the booking is moved. */
+    remindedAt: timestamp('reminded_at'),
     cancelledAt: timestamp('cancelled_at'),
     /** SHA-256 of the token that opens the customer's booking page. */
     accessTokenHash: text('access_token_hash').notNull(),

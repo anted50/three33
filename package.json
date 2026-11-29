@@ -25,6 +25,7 @@
     "db:migrate:staging": "wrangler d1 migrations apply DB --remote --env staging",
     "db:studio": "drizzle-kit studio",
     "db:seed": "tsx --import ./scripts/lib/register.mjs scripts/seed.ts",
+    "vapid-keys": "tsx --import ./scripts/lib/register.mjs scripts/vapid-keys.ts",
     "admin:add": "tsx scripts/add-admin.ts",
     "import:railway": "tsx scripts/import-railway.ts",
     "order:inspect": "tsx --import ./scripts/lib/register.mjs scripts/order-inspect.ts",

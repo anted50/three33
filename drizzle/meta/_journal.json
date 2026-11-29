@@ -22,6 +22,13 @@
       "when": 1795608840868,
       "tag": "0002_drop_reviews",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1795934931203,
+      "tag": "0003_push_notifications",
+      "breakpoints": true
     }
   ]
 }

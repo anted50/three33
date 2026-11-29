@@ -1,4 +1,5 @@
 import { ApiError, conflict } from './api/errors'
+import { sendReminders } from './booking/notifications'
 import { sweepBooking } from './booking/sweep'
 import { runCleanup } from './maintenance'
 import { reconcileOrders } from './orders/reconcile'
@@ -15,7 +16,7 @@ import { reconcileOrders } from './orders/reconcile'
  * order, not the run.
  */
 
-export type JobName = 'reconcile' | 'booking-sweep' | 'cleanup'
+export type JobName = 'reconcile' | 'booking-sweep' | 'booking-reminders' | 'cleanup'
 
 interface JobReport {
   /** False when some part failed — a run that counts as failed. */
@@ -32,6 +33,9 @@ const JOBS: Record<JobName, () => Promise<JobReport>> = {
     const tally = await sweepBooking()
     return { ok: tally.errors === 0, result: tally }
   },
+  // A failed push is logged and not counted: a notification is a courtesy,
+  // and retrying would only make a late reminder.
+  'booking-reminders': async () => ({ ok: true, result: await sendReminders() }),
   cleanup: async () => {
     const outcomes = await runCleanup()
     return {

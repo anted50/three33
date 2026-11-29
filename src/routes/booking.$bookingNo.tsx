@@ -139,7 +139,7 @@ function Waiting() {
         <i />
         <i />
       </span>
-      Төлбөр хүлээж байна — автоматаар шалгана
+      Төлбөр хүлээж байна, автоматаар шалгана
     </p>
   )
 }
@@ -249,7 +249,7 @@ function FeeInvoice({ booking }: { booking: BookingStatus }) {
     <div className="bk-pay">
       {invoice?.qrImage && (
         <div className="bk-qr">
-          <img src={`data:image/png;base64,${invoice.qrImage}`} alt={`QPay QR — ${booking.bookingNo}`} width={196} height={196} />
+          <img src={`data:image/png;base64,${invoice.qrImage}`} alt={`QPay QR ${booking.bookingNo}`} width={196} height={196} />
           <b className="bk-qr__amount">{formatMnt(booking.bookingFee)}</b>
           <small className="bk-only-mobile">
             QPay · {booking.service} · {dayOf(booking.startsAt).slice(0, 5)} {slotTime(booking.startsAt)}

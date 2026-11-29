@@ -149,7 +149,7 @@ function BookingsHeader({ bookingFee, onAdd }: { bookingFee: number | null; onAd
         <p className="adm__muted">
           {bookingFee === null ? (
             <>
-              Онлайн захиалга хаалттай — <Link to="/admin/services">захиалгын төлбөр тохируулна уу</Link>.
+              Онлайн захиалга хаалттай. <Link to="/admin/services">Захиалгын төлбөр тохируулна уу</Link>.
             </>
           ) : (
             `Онлайн захиалга нээлттэй · урьдчилгаа ${formatMnt(bookingFee)}`
@@ -381,7 +381,7 @@ function BookingDetail({ appointment: a, onClose }: { appointment: Appointment; 
   async function rescheduled() {
     setDialog(null)
     // The API sends the email in the background and doesn't report back, so promise no more than that.
-    setMessage({ kind: 'ok', text: a.customerEmail ? 'Цагийг өөрчиллөө — үйлчлүүлэгчид и-мэйлээр мэдэгдэнэ.' : 'Цагийг өөрчиллөө. И-мэйлгүй тул утсаар мэдэгдэнэ үү.' })
+    setMessage({ kind: 'ok', text: a.customerEmail ? 'Цагийг өөрчиллөө. Үйлчлүүлэгчид и-мэйлээр мэдэгдэнэ.' : 'Цагийг өөрчиллөө. И-мэйлгүй тул утсаар мэдэгдэнэ үү.' })
     await router.invalidate()
   }
 
@@ -458,7 +458,7 @@ function BookingWhen({ appointment: a }: { appointment: Appointment }) {
 function feeText(a: Appointment): string {
   if (a.source === 'admin') return 'Байхгүй'
   if (a.paidAt) return `${formatMnt(a.bookingFee)} · ${formatDateTime(a.paidAt)}`
-  return `${formatMnt(a.bookingFee)} — төлөгдөөгүй`
+  return `${formatMnt(a.bookingFee)}, төлөгдөөгүй`
 }
 
 function BookingFacts({ appointment: a }: { appointment: Appointment }) {

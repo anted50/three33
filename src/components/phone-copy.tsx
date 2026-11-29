@@ -95,7 +95,7 @@ export function PhoneCopy({
         className={className}
         data-copied={copied}
         onClick={copy}
-        aria-label={`${display} — дугаар хуулах`}
+        aria-label={`${display}, дугаар хуулах`}
       >
         <span ref={numberRef}>{display}</span>
         {copied ? <CopiedIcon /> : <CopyIcon />}

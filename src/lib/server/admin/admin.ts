@@ -248,7 +248,7 @@ export const setOrderStatus = createServerFn({ method: 'POST' })
       ])
     } catch (error) {
       if (isGuardFailure(error, 'ORDER_CHANGED')) {
-        throw new Error('Захиалгын төлөв өөрчлөгдсөн байна — хуудсаа шинэчилнэ үү')
+        throw new Error('Захиалгын төлөв өөрчлөгдсөн байна. Хуудсаа шинэчилнэ үү')
       }
       throw error
     }
@@ -311,7 +311,7 @@ export const setVariant = createServerFn({ method: 'POST' })
       ])
     } catch (error) {
       if (isGuardFailure(error, 'STOCK_CHANGED')) {
-        throw new Error('Үлдэгдэл энэ хооронд өөрчлөгдсөн байна — хуудсаа шинэчлээд дахин оролдоно уу')
+        throw new Error('Үлдэгдэл энэ хооронд өөрчлөгдсөн байна. Хуудсаа шинэчлээд дахин оролдоно уу')
       }
       throw error
     }

@@ -35,11 +35,11 @@ export function SourceBadge({ source }: { source: Appointment['source'] }) {
 export function bookingErrorText(err: unknown): string {
   if (err instanceof BookingApiError) {
     if (err.code === 'NETWORK') return 'Холболт тасарлаа. Интернэтээ шалгаад дахин оролдоно уу.'
-    if (err.status === 401) return 'Нэвтрэх хугацаа дууссан — дахин нэвтэрнэ үү.'
+    if (err.status === 401) return 'Нэвтрэх хугацаа дууссан. Дахин нэвтэрнэ үү.'
     if (err.code === 'TIME_TAKEN') return 'Энэ цаг өөр захиалгатай давхцаж байна.'
     if (err.code === 'NOT_BOOKED') return 'Зөвхөн баталгаажсан захиалгад үйлдэл хийнэ.'
     if (err.status === 404) return 'Олдсонгүй (идэвхгүй үйлчилгээ байж магадгүй).'
-    if (err.code === 'VALIDATION') return 'Мэдээлэл буруу байна — талбаруудаа шалгана уу.'
+    if (err.code === 'VALIDATION') return 'Мэдээлэл буруу байна. Талбаруудаа шалгана уу.'
     return err.message
   }
   return 'Алдаа гарлаа. Дахин оролдоно уу.'
@@ -224,7 +224,7 @@ export function AddBookingDialog({
       <form onInvalidCapture={localizeValidity} onInput={clearValidity} onSubmit={submit}>
         <div className="modal__body">
           {active.length === 0 ? (
-            <p className="error">Идэвхтэй үйлчилгээ алга — эхлээд Үйлчилгээ хэсэгт нэмнэ үү.</p>
+            <p className="error">Идэвхтэй үйлчилгээ алга. Эхлээд Үйлчилгээ хэсэгт нэмнэ үү.</p>
           ) : (
             <AddBookingFields services={active} draft={draft} onChange={change} />
           )}
@@ -234,7 +234,7 @@ export function AddBookingDialog({
           <span className="adm__muted">
             {service && draft.time && ISO_DATE.test(draft.date)
               ? `${dayTitle(draft.date)} · ${draft.time} · ${formatDuration(service.durationMinutes)}`
-              : 'Хуваарьт баригдахгүй — зөвхөн давхцал хориглоно.'}
+              : 'Хуваарьт баригдахгүй. Зөвхөн давхцал хориглоно.'}
           </span>
           <div className="adm__actions">
             <button type="button" className="btn btn--sm btn--ghost" disabled={busy} onClick={onClose}>
@@ -298,7 +298,7 @@ function AddBookingFields({
       </div>
       <div className="adm__cols">
         <label className="field">
-          <span>И-мэйл (заавал биш — байвал баталгаа очно)</span>
+          <span>И-мэйл (заавал биш, байвал баталгаа очно)</span>
           <input type="email" value={draft.email} maxLength={255} onChange={(e) => onChange({ email: e.target.value })} />
         </label>
         <label className="field">
@@ -362,7 +362,7 @@ export function RescheduleDialog({
           {error && <p className="error">{error}</p>}
         </div>
         <div className="modal__foot">
-          <span className="adm__muted">{appointment.customerEmail ? 'Үйлчлүүлэгчид и-мэйл очно.' : 'И-мэйлгүй — утсаар мэдэгдэнэ үү.'}</span>
+          <span className="adm__muted">{appointment.customerEmail ? 'Үйлчлүүлэгчид и-мэйл очно.' : 'И-мэйлгүй. Утсаар мэдэгдэнэ үү.'}</span>
           <div className="adm__actions">
             <button type="button" className="btn btn--sm btn--ghost" disabled={busy} onClick={onClose}>
               Болих

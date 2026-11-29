@@ -104,7 +104,7 @@ function RootComponent() {
                 }}
             >
                 <PostHogErrorBoundary
-                    fallback={<p>Something went wrong. Please refresh the page.</p>}
+                    fallback={<p>Алдаа гарлаа. Хуудсаа шинэчилнэ үү.</p>}
                 >
                     {content}
                 </PostHogErrorBoundary>

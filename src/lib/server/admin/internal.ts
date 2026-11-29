@@ -94,7 +94,7 @@ const MONTH_DAYS_MAX = 31
  */
 function enforceListCap<Row>(rows: Row[], rowsMax: number, listName: string): Row[] {
   if (rows.length > rowsMax) {
-    throw new Error(`${listName}: ${rowsMax}-аас олон мөр байна — жагсаалтыг хуудаслах шаардлагатай`)
+    throw new Error(`${listName}: ${rowsMax}-аас олон мөр байна. Жагсаалтыг хуудаслах шаардлагатай`)
   }
   return rows
 }
@@ -366,7 +366,7 @@ export async function listOrdersForExport(filter: OrdersFilter) {
   // One row past the cap, to tell "exactly the cap" from "more than fits".
   const rows = await ordersQuery(ordersWhereClause(filter)).limit(ORDER_EXPORT_ROWS_MAX + 1)
   if (rows.length > ORDER_EXPORT_ROWS_MAX) {
-    throw new Error(`Нэг удаад ${ORDER_EXPORT_ROWS_MAX}-аас олон захиалга татах боломжгүй — шүүлтүүрээ нарийсгана уу`)
+    throw new Error(`Нэг удаад ${ORDER_EXPORT_ROWS_MAX}-аас олон захиалга татах боломжгүй. Шүүлтүүрээ нарийсгана уу`)
   }
   return rows
 }
@@ -643,7 +643,7 @@ export async function removeCategory(categoryId: string) {
 
   if (inUse) {
     throw new Error(
-      'Энэ ангилалд бүтээгдэхүүн хамаарч байгаа тул устгах боломжгүй — эхлээд өөр ангилалд шилжүүлнэ үү',
+      'Энэ ангилалд бүтээгдэхүүн хамаарч байгаа тул устгах боломжгүй. Эхлээд өөр ангилалд шилжүүлнэ үү',
     )
   }
 
@@ -804,7 +804,7 @@ export async function removeVariant(variantId: string) {
   return { ok: true as const }
 }
 
-const VARIANT_SOLD_MESSAGE = 'Энэ хувилбараар захиалга орсон тул устгах боломжгүй — идэвхгүй болгоно уу'
+const VARIANT_SOLD_MESSAGE = 'Энэ хувилбараар захиалга орсон тул устгах боломжгүй. Идэвхгүй болгоно уу'
 const LAST_VARIANT_MESSAGE = 'Бүтээгдэхүүнд ядаж нэг хувилбар байх ёстой'
 
 /** Batch guard: the product still has more than one variant. */
@@ -933,7 +933,7 @@ async function readSplitSource(variantId: string) {
 }
 
 const SPLIT_SINGLE_MESSAGE =
-  'Ганц хувилбартай бүтээгдэхүүнийг салгах шаардлагагүй — энэ нь өөрөө тусдаа бараа'
+  'Ганц хувилбартай бүтээгдэхүүнийг салгах шаардлагагүй. Энэ нь өөрөө тусдаа бараа'
 
 /**
  * Finds a free slug near `base`, appending -2, -3 … until one is unused. The
@@ -950,7 +950,7 @@ async function uniqueProductSlug(base: string): Promise<string> {
   const takenSlugs = new Set(taken.map((row) => row.slug))
 
   const free = candidates.find((candidate) => !takenSlugs.has(candidate))
-  if (!free) throw new Error('Чөлөөтэй slug олдсонгүй — гараар үүсгэнэ үү')
+  if (!free) throw new Error('Чөлөөтэй slug олдсонгүй. Гараар үүсгэнэ үү')
   return free
 }
 

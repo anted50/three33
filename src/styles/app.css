@@ -244,26 +244,25 @@ h3 {
   position: relative;
 }
 
-/* A subtle dashed red (the booking button's line, faded) that goes solid
-   on focus. Header and phone bar alike. */
+/* A plain field, ink on focus. Red is kept for the booking button alone, so
+   search doesn't compete with it. Header and phone bar alike. */
 .search-box__field {
   display: flex;
   align-items: center;
   gap: 8px;
-  border: 1px dashed rgba(216, 31, 38, 0.45);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
   background: #fff;
   padding: 0 12px;
 }
 
 .search-box__field:focus-within {
-  border-style: solid;
-  border-color: var(--accent);
+  border-color: var(--ink);
 }
 
 .search-box__field svg {
   flex: 0 0 17px;
-  color: var(--accent);
+  color: var(--muted);
 }
 
 .search-box__field input {
@@ -276,9 +275,8 @@ h3 {
   font-size: 16px;
 }
 
-/* The prompt in the booking red, softened, to match the dashed red frame. */
 .search-box__field input::placeholder {
-  color: rgba(216, 31, 38, 0.7);
+  color: var(--muted);
   opacity: 1;
 }
 
@@ -362,7 +360,7 @@ h3 {
   height: 44px;
   display: grid;
   place-items: center;
-  border: 1px dashed var(--border);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
   overflow: hidden;
   background: #fff;
@@ -399,7 +397,7 @@ h3 {
   width: 100%;
   padding: 12px 14px;
   border: 0;
-  border-top: 1px dashed var(--border);
+  border-top: 1px solid var(--border);
   background: none;
   text-align: left;
   font: inherit;
@@ -434,14 +432,14 @@ h3 {
 }
 
 /*
- * Products and cart, framed together in the subtle dashed line the product
- * cards use, with a dashed rule between them. 40px tall overall, the height
+ * Products and cart, framed together in the same thin line as the product
+ * cards, with a rule between them. 40px tall overall, the height
  * of the red booking square beside it. The frame's right edge sits on the
  * content edge, the line the product grid ends on.
  */
 .header__shop {
   display: flex;
-  border: 1px dashed var(--border);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
 }
 
@@ -454,7 +452,7 @@ h3 {
 }
 
 .header__shop .icon-btn + .icon-btn {
-  border-left: 1px dashed var(--border);
+  border-left: 1px solid var(--border);
 }
 
 /* In use: the products link on a /products page, the cart while it is open. */
@@ -486,7 +484,7 @@ h3 {
 }
 
 /* Booking is the barber's main business, so it gets the one red control:
-   a dashed red outline, in the same dashed line as the products-and-cart
+   a thin red outline, the same line as the products-and-cart
    frame beside it, around red scissors (red text from 900px). On a phone it is a square, the
    frame's height; from 900px the label replaces the glyph. Filled with the
    red tint on hover and on the booking pages themselves. */
@@ -498,7 +496,7 @@ h3 {
   min-height: 40px;
   padding: 0;
   margin-right: 4px;
-  border: 1px dashed var(--accent);
+  border: 1px solid var(--accent);
   background: transparent;
   color: var(--accent);
   font-size: 12px;
@@ -1190,9 +1188,8 @@ h3 {
   display: flex;
   flex-direction: column;
   background: var(--bg);
-  /* Dashed and lighter than --border, so the tile reads as an outline
-     rather than a box. Hover firms it up (below). */
-  border: 1px dashed var(--border);
+  /* A hairline outline with a soft shadow; hover darkens it (below). */
+  border: 1px solid var(--border);
   border-radius: var(--radius);
   box-shadow:
     0 1px 2px rgba(18, 18, 18, 0.03),
@@ -1216,7 +1213,7 @@ h3 {
 
 .card__body {
   padding: 12px 14px 14px;
-  border-top: 1px dashed var(--border);
+  border-top: 1px solid var(--border);
 }
 
 .card__media img {
@@ -1772,7 +1769,7 @@ h3 {
    between blocks, so a long description reads as sections, not a wall. */
 /* No heading above it: the description is the reading text of the page, so
    it is set larger and darker than the 14px UI text. Full width, so the
-   dashed section rules span the page like the solid rule above. */
+   section rules span the page like the rule above. */
 .prose__body {
   font-size: 15px;
   line-height: 1.8;
@@ -1791,7 +1788,7 @@ h3 {
 
 /* Section headings. lib/product-description turns every way admins mark a
    section (a bold-only line, a bold label with a colon) into one of these,
-   so each section after the first gets a dashed rule above it. */
+   so each section after the first gets a rule above it. */
 .prose__body h3 {
   font-size: 14px;
   font-weight: 600;
@@ -1804,7 +1801,7 @@ h3 {
 .prose__body > h3:not(:first-child) {
   margin-top: 28px;
   padding-top: 24px;
-  border-top: 1px dashed #d4d4d8;
+  border-top: 1px solid var(--border);
 }
 
 .prose__body ul,

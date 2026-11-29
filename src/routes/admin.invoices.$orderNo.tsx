@@ -133,7 +133,7 @@ function PaymentCard({
 
       {pending && expired && (
         <p className="adm__muted">
-          Хугацаа дууссан. Удахгүй автоматаар цуцлагдана — шинээр үүсгэнэ үү.
+          Хугацаа дууссан. Удахгүй автоматаар цуцлагдана. Шинээр үүсгэнэ үү.
         </p>
       )}
 
@@ -221,7 +221,7 @@ function PaymentPrompt({ invoice, provider }: { invoice: Invoice; provider: Invo
       <img
         className="invoice-pay__qr"
         src={`data:image/png;base64,${payload.qrImage}`}
-        alt={`QPay QR — ${invoice.orderNo}`}
+        alt={`QPay QR ${invoice.orderNo}`}
         width={240}
         height={240}
       />

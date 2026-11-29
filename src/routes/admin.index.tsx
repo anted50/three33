@@ -116,7 +116,7 @@ function BestSellers({
             <ul className="best__list">
               {top.map((row) => (
                 <li key={row.name}>
-                  {row.name} — <strong>{formatMnt(row.revenue)}</strong>
+                  {row.name} · <strong>{formatMnt(row.revenue)}</strong>
                 </li>
               ))}
             </ul>

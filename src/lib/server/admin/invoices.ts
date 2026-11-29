@@ -159,7 +159,7 @@ async function variantSnapshots(lines: readonly InvoiceLineInput[]): Promise<Map
   const snapshots = new Map<string, Snapshot>()
   for (const line of variantLines) {
     const variant = variantById.get(line.variantId)
-    if (!variant) throw new Error('Бараа олдсонгүй — хуудсаа шинэчилнэ үү')
+    if (!variant) throw new Error('Бараа олдсонгүй. Хуудсаа шинэчилнэ үү')
     const label = variant.size ? `${variant.name} ${variant.size}` : variant.name
     if (variant.stockQty < line.qty) {
       throw new Error(`${label}: нөөцөд ${variant.stockQty} ширхэг үлдсэн`)

@@ -618,6 +618,11 @@
   .adm__cols--dash {
     grid-template-columns: 1fr 2.4fr;
   }
+
+  /* Two lists of equal weight, like the dashboard's upcoming and latest bookings. */
+  .adm__cols--even {
+    grid-template-columns: 1fr 1fr;
+  }
 }
 
 /* ------------------------------------------------------- metric cards */
@@ -902,6 +907,12 @@
 }
 
 .adm__num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* A short value that reads wrong split, like "Өнөөдөр 14:30". */
+.adm__nowrap {
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 

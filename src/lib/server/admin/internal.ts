@@ -4,6 +4,7 @@ import {
   count,
   desc,
   eq,
+  gt,
   gte,
   inArray,
   lte,
@@ -24,6 +25,7 @@ import {
   productVariants,
   products,
   categories,
+  appointments,
   type OrderStatus,
 } from '~/db/schema'
 import { assertAdminSession } from './auth-internal'
@@ -222,6 +224,45 @@ function recentOrdersQuery() {
     .limit(5)
 }
 
+/** Rows per bookings card on the dashboard. */
+const DASHBOARD_BOOKINGS_MAX = 5
+
+const bookingRow = {
+  id: appointments.id,
+  bookingNo: appointments.bookingNo,
+  status: appointments.status,
+  source: appointments.source,
+  startsAt: appointments.startsAt,
+  endsAt: appointments.endsAt,
+  customerName: appointments.customerName,
+  customerPhone: appointments.customerPhone,
+  serviceName: appointments.serviceName,
+  createdAt: appointments.createdAt,
+}
+
+/**
+ * The dashboard's two booking lists. Upcoming: booked and not yet over (one
+ * in the chair counts), soonest first. Latest: the newest bookings made,
+ * booked or cancelled since; unpaid holds aren't bookings yet, and the
+ * bookings page shows them on their own.
+ */
+function dashboardBookings(now: Date) {
+  return Promise.all([
+    db
+      .select(bookingRow)
+      .from(appointments)
+      .where(and(eq(appointments.status, 'booked'), gt(appointments.endsAt, now)))
+      .orderBy(asc(appointments.startsAt))
+      .limit(DASHBOARD_BOOKINGS_MAX),
+    db
+      .select(bookingRow)
+      .from(appointments)
+      .where(inArray(appointments.status, ['booked', 'cancelled']))
+      .orderBy(desc(appointments.createdAt))
+      .limit(DASHBOARD_BOOKINGS_MAX),
+  ]).then(([upcoming, latest]) => ({ upcoming, latest }))
+}
+
 export async function dashboard() {
   await assertAdmin()
 
@@ -231,8 +272,8 @@ export async function dashboard() {
   monthStart.setUTCHours(0, 0, 0, 0)
   const range = { monthStart, now }
 
-  const [[revenue], salesByDay, [customers], customersByDay, [pending], [toFulfil], recent, lowStock, best] =
-    await db.batch(dashboardQueries(monthStart))
+  const [[[revenue], salesByDay, [customers], customersByDay, [pending], [toFulfil], recent, lowStock, best], bookings] =
+    await Promise.all([db.batch(dashboardQueries(monthStart)), dashboardBookings(now)])
 
   const bestRows = best.map((row) => ({ ...row, revenue: Number(row.revenue) }))
   const ordersThisMonth = revenue?.orders ?? 0
@@ -257,6 +298,8 @@ export async function dashboard() {
     recent,
     lowStock,
     best: bestRows,
+    upcomingBookings: bookings.upcoming,
+    latestBookings: bookings.latest,
     // Mungu, summed with the integer and overflow checks money needs.
     bestTotal: sumMungu(bestRows.map((row) => row.revenue)),
   }

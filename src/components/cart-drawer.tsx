@@ -12,6 +12,7 @@ import { usePostHog } from '@posthog/react'
 import { assert } from '~/lib/assert'
 import { formatMnt } from '~/lib/money'
 import { sizeSuffix } from '~/lib/product-name'
+import { usePageScrollLock } from '~/lib/scroll-lock'
 import {
   addToCart,
   getCart,
@@ -297,20 +298,12 @@ function useDrawerChrome(open: boolean, closeCart: () => void) {
       if (event.key === 'Escape') closeCart()
     }
     window.addEventListener('keydown', onKey)
-
-    /**
-     * Lock the page behind the drawer. Without this, scrolling inside the
-     * drawer on a phone scrolls the product grid underneath it instead once
-     * the drawer's own list hits its end.
-     */
-    const previous = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-
-    return () => {
-      window.removeEventListener('keydown', onKey)
-      document.body.style.overflow = previous
-    }
+    return () => window.removeEventListener('keydown', onKey)
   }, [open, closeCart])
+
+  // Without this, a swipe on the scrim, the drawer's head or foot, or its list
+  // once at an end, scrolls the product grid underneath on a phone.
+  usePageScrollLock(open)
 }
 
 /**

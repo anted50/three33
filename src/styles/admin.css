@@ -1488,8 +1488,23 @@
   border-radius: var(--radius);
   width: min(760px, 100%);
   max-height: 85vh;
+  /* dvh where known: on a phone, 85vh is measured with the browser's bars
+     hidden and runs under them while they show. */
+  max-height: 85dvh;
   display: flex;
   flex-direction: column;
+}
+
+/*
+ * The booking dialogs wrap body and foot in a <form>. Left a plain block, it
+ * cannot shrink, so a tall form pushed the foot (and its submit button) past
+ * the card's bottom edge, out of reach, with nothing able to scroll to it.
+ * As a flex column it gives the card's height to .modal__body, which scrolls.
+ */
+.modal__card > form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
 
 /* Confirm dialogs don't need the picker's 760px width — a line or two of
@@ -1532,8 +1547,11 @@
   padding: 4px 8px;
 }
 
+/* contain: a wheel at the list's end stops there instead of scrolling the
+   page under the modal. Touch is held by usePageScrollLock (scroll-lock.ts). */
 .modal__body {
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 14px var(--gutter);
 }
 

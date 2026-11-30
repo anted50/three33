@@ -9,6 +9,7 @@ import {
   useRouterState,
 } from '@tanstack/react-router'
 import adminCss from '~/styles/admin.css?url'
+import { usePageScrollLock } from '~/lib/scroll-lock'
 import { adminLogout, checkAdminSession } from '~/lib/server/admin/auth'
 import {
   BoxIcon,
@@ -168,21 +169,19 @@ function usePhoneMenu() {
     setMenuOpen(false)
   }, [pathname])
 
-  // While the menu is open: Escape closes it, and the page behind is held
-  // still, so a swipe in the menu cannot scroll it.
+  // While the menu is open, Escape closes it.
   useEffect(() => {
     if (!menuOpen) return
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setMenuOpen(false)
     }
     window.addEventListener('keydown', onKey)
-    const previous = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    return () => {
-      window.removeEventListener('keydown', onKey)
-      document.body.style.overflow = previous
-    }
+    return () => window.removeEventListener('keydown', onKey)
   }, [menuOpen])
+
+  // And the page behind is held still, so a swipe in the menu, or on the bar
+  // above it, cannot scroll it.
+  usePageScrollLock(menuOpen)
 
   return [menuOpen, setMenuOpen] as const
 }

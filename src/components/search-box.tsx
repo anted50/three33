@@ -4,6 +4,7 @@ import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { assert } from '~/lib/assert'
 import { formatMnt } from '~/lib/money'
 import { sizeSuffix } from '~/lib/product-name'
+import { useContainedTouchScroll } from '~/lib/scroll-lock'
 import {
   listProducts,
   type ProductCard,
@@ -63,6 +64,9 @@ export function SearchBox({
   const expanded = open && query !== ''
 
   useCloseOnOutsidePointer({ open, rootRef, setOpen })
+  // A swipe on the results scrolls only the results. Not a page lock: the
+  // page stays free to scroll from anywhere outside the box.
+  useContainedTouchScroll(rootRef, expanded)
 
   const close = () => {
     setOpen(false)

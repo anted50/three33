@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { formatMnt, type Mungu } from '~/lib/money'
+import { usePageScrollLock } from '~/lib/scroll-lock'
 
 export interface PickableVariant {
   id: string
@@ -28,6 +29,8 @@ export function VariantPicker({
 }) {
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState<string[]>([])
+  // Mounted only while open, so it holds the page for as long as it is shown.
+  usePageScrollLock(true)
 
   const needle = query.trim().toLowerCase()
   const matches = variants.filter(

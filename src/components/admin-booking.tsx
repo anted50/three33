@@ -6,6 +6,7 @@ import { adminBookingApi, ubInstant } from '~/lib/booking/admin-api'
 import type { AdminService, Appointment, ScheduleDay } from '~/lib/booking/admin-api'
 import { dayTitle, formatDuration, localDateOf, slotTime, todayUb } from '~/lib/booking/calendar'
 import { clearValidity, localizeValidity } from '~/lib/form-messages'
+import { usePageScrollLock } from '~/lib/scroll-lock'
 
 /** Pieces the admin booking pages share: the add/reschedule dialogs and labels. */
 
@@ -136,6 +137,7 @@ function Dialog({ title, onClose, children, busy }: { title: string; onClose: ()
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [busy, onClose])
+  usePageScrollLock(true)
   return (
     <div className="modal" role="dialog" aria-modal="true" aria-label={title}>
       <div className="modal__card bka-dialog">

@@ -70,6 +70,9 @@ function holdLengthMs(booking: BookingStatus, expiresAt: number): number {
  */
 const POLL_STEPS_MS = [7000, 7000, 7000, 7000, 7000]
 const POLL_MAX_MS = 15000
+
+/** The least time between two checks from the "Төлбөр шалгах" button. */
+const CHECK_BUTTON_MS = 2000
 const pollDelay = (attempt: number) => POLL_STEPS_MS[attempt] ?? POLL_MAX_MS
 
 /**
@@ -191,12 +194,20 @@ function useFeeCheck(bookingNo: string, token: string) {
     return true
   }
 
+  /**
+   * The "Төлбөр шалгах" button. It stays busy for at least CHECK_BUTTON_MS,
+   * so tapping it repeatedly sends at most one check per CHECK_BUTTON_MS:
+   * every tap counts against the booking API's per-IP limit.
+   */
   async function checkNow() {
     if (checking) return
     setChecking(true)
+    const started = Date.now()
     try {
       await check()
     } finally {
+      const left = CHECK_BUTTON_MS - (Date.now() - started)
+      if (left > 0) await new Promise((resolve) => setTimeout(resolve, left))
       setChecking(false)
     }
   }

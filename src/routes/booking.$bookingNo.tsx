@@ -57,17 +57,24 @@ function holdLengthMs(booking: BookingStatus, expiresAt: number): number {
 }
 
 /**
- * Poll cadence, backing off — the same reasoning as checkout: fast while the
- * customer is in their bank app, slower if the page was left open. The server
+ * Poll cadence, backing off: every 7 s for the first 35 s (the customer is
+ * likely in their bank app), then every 15 s if the page was left open. The
+ * customer can always check at once with "Төлбөр шалгах", and the server
  * asks QPay at most every 3 s per booking whatever this does.
+ *
+ * Kept this slow because every device on one connection shares the booking
+ * API's 60-requests-a-minute limit (BOOKING_READ_LIMIT), and each reload of
+ * this page starts the cadence over: 7 requests in a fresh page's first minute
+ * (the load and 6 checks), and a reload costs one more before its first check
+ * is due.
  */
-const POLL_STEPS_MS = [3000, 3000, 3000, 3000, 3000, 6000, 6000, 12000]
+const POLL_STEPS_MS = [7000, 7000, 7000, 7000, 7000]
 const POLL_MAX_MS = 15000
 const pollDelay = (attempt: number) => POLL_STEPS_MS[attempt] ?? POLL_MAX_MS
 
 /**
  * A backstop, not the usual stop: polling ends when the hold expires. The
- * longest hold admin can choose, 30 minutes, is under 130 polls at this cadence.
+ * longest hold admin can choose, 30 minutes, is under 125 polls at this cadence.
  */
 const POLL_ATTEMPTS_MAX = 140
 

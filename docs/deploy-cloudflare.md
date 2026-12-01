@@ -33,6 +33,8 @@ npx wrangler secret put QPAY_INVOICE_CODE
 npx wrangler secret put QPAY_CALLBACK_SECRET     # openssl rand -base64 48
 npx wrangler secret put RESEND_API_KEY           # for any email at all
 npx wrangler secret put JOBS_API_TOKEN           # openssl rand -hex 32, optional
+npx wrangler secret put VAPID_PUBLIC_KEY         # npm run vapid-keys, for admin notifications
+npx wrangler secret put VAPID_PRIVATE_KEY        # the same run's private key
 
 # 2. the code
 npm run deploy
@@ -43,6 +45,15 @@ npm run db:migrate:remote
 # 4. the first admin, so someone can sign in
 npm run admin:add -- you@three33barber.com "Your Name" --remote
 ```
+
+**Admin notifications** (new bookings, the next client) need the two VAPID
+keys above: one pair per environment, made once with `npm run vapid-keys`.
+Without them the admin's Мэдэгдэл card says notifications aren't set up,
+and the server logs each notification instead. On the barber's iPad: open
+the admin in Safari, Share → Add to Home Screen, open it from that icon,
+then Тохиргоо → Мэдэгдэл асаах. A Safari tab can't receive them, and
+neither can a LAN address like `http://192.168.…`: push needs HTTPS, so
+test on staging, not a local dev server.
 
 The D1 databases already exist (`database_id` in `wrangler.jsonc`), both in
 Asia-Pacific. On a new account, create them first with the location hint —
@@ -81,7 +92,10 @@ npx wrangler secret put NAME --env staging
   Migrate both when the schema changes: `npm run db:migrate:staging`, then
   `npm run db:migrate:remote`. Admins are per database:
   `npm run admin:add -- <email> --staging`.
-- **No crons** on staging (`triggers.crons: []`).
+- **No crons** on staging (`triggers.crons: []`). Expired unpaid holds
+  don't need one: they are retired (invoice cancelled, slot freed) when
+  someone next lists free times or books. Other jobs run by hand:
+  `npm run job -- <name> --url <staging url>`.
 - **First deploy.** `secret put --env staging` refuses until the Worker
   exists, and the Worker can't be uploaded without its secrets — so the first
   deploy carries them in a file: put them in `staging.secrets.env`
@@ -182,13 +196,13 @@ dashboard. See [scheduled-jobs.md](./scheduled-jobs.md).
 ```bash
 npm run db:generate          # after editing src/db/schema.ts
 npm run db:migrate           # local
-npm run db:migrate:remote    # deployed — run before deploying code that needs it
+npm run db:migrate:remote    # production, by hand (CI normally does this)
 ```
 
-wrangler records applied migrations in the `d1_migrations` table, so both are
-safe to re-run. Unlike the old Railway setup there is no pre-deploy hook:
-apply remote migrations yourself, before `npm run deploy`, whenever the schema
-changed.
+wrangler records applied migrations in the `d1_migrations` table, so they are
+safe to re-run. CI applies the deployed environment's migrations right before
+deploying its Worker, and a failed migration stops the deploy. Only a manual
+`npm run deploy` needs `db:migrate:remote` run first.
 
 ## Things that are different from Postgres
 

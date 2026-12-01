@@ -1,7 +1,9 @@
-import { type SQL, type SQLWrapper, sql } from 'drizzle-orm'
+import { getTableColumns, type SQL, type SQLWrapper, sql } from 'drizzle-orm'
 import type { BatchItem } from 'drizzle-orm/batch'
-import { isGuardFailure } from '~/lib/server/api/db-errors'
+import type { SQLiteInsertValue, SQLiteTable } from 'drizzle-orm/sqlite-core'
+import { assert } from '~/lib/assert'
 import { db } from './index'
+import { D1_BOUND_PARAMETERS_MAX } from './limits'
 import { batchGuards } from './schema'
 
 /**
@@ -48,9 +50,30 @@ export type Statement = BatchItem<'sqlite'>
  * An empty list is a no-op, so callers can build the list conditionally.
  */
 export async function atomic(statements: ReadonlyArray<Statement | null | undefined | false>): Promise<unknown[]> {
-  const list = statements.filter((s): s is Statement => Boolean(s))
+  const list = statements.filter((statement): statement is Statement => Boolean(statement))
   if (list.length === 0) return []
-  return db.batch(list as [Statement, ...Statement[]])
+  const results = await db.batch(list as [Statement, ...Statement[]])
+  assert(results.length === list.length, 'a batch answers once per statement')
+  return results
+}
+
+/**
+ * Inserts `rows` as as many statements as D1's parameter limit needs, for one
+ * atomic batch. Chunked by the table's column count, which bounds the
+ * parameters a row can bind (columns with a SQL default bind none).
+ */
+export function insertRows<T extends SQLiteTable>(table: T, rows: ReadonlyArray<SQLiteInsertValue<T>>): Statement[] {
+  assert(rows.length > 0, 'insertRows needs at least one row')
+  const columnCount = Object.keys(getTableColumns(table)).length
+  const rowsPerStatement = Math.floor(D1_BOUND_PARAMETERS_MAX / columnCount)
+  assert(rowsPerStatement >= 1, `a ${columnCount}-column row cannot fit in one D1 statement`)
+
+  const statements: Statement[] = []
+  for (let start = 0; start < rows.length; start += rowsPerStatement) {
+    statements.push(db.insert(table).values(rows.slice(start, start + rowsPerStatement) as SQLiteInsertValue<T>[]))
+  }
+  assert(statements.length === Math.ceil(rows.length / rowsPerStatement), 'insertRows chunk count')
+  return statements
 }
 
 /**
@@ -61,7 +84,7 @@ export async function atomic(statements: ReadonlyArray<Statement | null | undefi
  * `code` must be an UPPER_SNAKE API error code; it becomes the 409's `code`.
  */
 export function guard(condition: SQL, code: string): Statement {
-  if (!/^[A-Z0-9_]+$/.test(code)) throw new Error(`guard code must be UPPER_SNAKE: ${code}`)
+  assert(/^[A-Z0-9_]+$/.test(code), `guard code must be UPPER_SNAKE: ${code}`)
   // A query builder, not db.run(sql`...`): Drizzle's D1 batch cannot bind
   // parameters on raw statements (it has no prepared statement for them).
   return db.insert(batchGuards).select(sql`select ${`guard:${code}`} where not (${condition})`)
@@ -82,21 +105,4 @@ export function exists(query: SQLWrapper): SQL {
  */
 export function changed(code: string): Statement {
   return guard(sql`changes() > 0`, code)
-}
-
-/**
- * Re-runs `attempt` when its batch was stopped by the guard `code` — for
- * writes computed from state that another request may have changed in the
- * moment between reading it and the batch running (two payments landing on
- * one sale at once, say). Each attempt must re-read what it depends on.
- * After `tries` attempts the guard failure is thrown as is (a 409).
- */
-export async function retryOnGuard<T>(code: string, attempt: () => Promise<T>, tries = 3): Promise<T> {
-  for (let i = 1; ; i++) {
-    try {
-      return await attempt()
-    } catch (error) {
-      if (i >= tries || !isGuardFailure(error, code)) throw error
-    }
-  }
 }

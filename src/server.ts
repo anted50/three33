@@ -14,14 +14,15 @@ import { type JobName, runJob } from '~/lib/server/jobs'
  */
 
 /**
- * Cron expression -> job. Must match `triggers.crons` in wrangler.jsonc
- * exactly — Cloudflare hands the expression back verbatim, and an unmatched
- * one is logged as an error rather than guessed at.
+ * Cron expression -> jobs, run one after another. Must match
+ * `triggers.crons` in wrangler.jsonc exactly — Cloudflare hands the
+ * expression back verbatim, and an unmatched one is logged as an error
+ * rather than guessed at. Sharing a tick saves a trigger.
  */
-const CRON_JOBS: Record<string, JobName> = {
-  '*/5 * * * *': 'booking-sweep',
-  '7 * * * *': 'reconcile',
-  '17 19 * * *': 'cleanup',
+const CRON_JOBS: Record<string, JobName[]> = {
+  '*/5 * * * *': ['booking-sweep', 'booking-reminders'],
+  '7 * * * *': ['reconcile'],
+  '17 19 * * *': ['cleanup'],
 }
 
 /**
@@ -37,12 +38,25 @@ function wwwToApex(request: Request): Response | null {
 }
 
 async function runScheduled(cron: string): Promise<void> {
-  const job = CRON_JOBS[cron]
-  if (!job) {
+  const jobs = CRON_JOBS[cron]
+  if (!jobs) {
     console.error(`[cron] no job mapped to "${cron}" — check CRON_JOBS in src/server.ts`)
     return
   }
+  // Each job on its own: one failing still lets the next run, then the tick
+  // is reported failed.
+  const failures: unknown[] = []
+  for (const job of jobs) {
+    try {
+      await runOne(job)
+    } catch (error) {
+      failures.push(error)
+    }
+  }
+  if (failures.length > 0) throw failures[0]
+}
 
+async function runOne(job: JobName): Promise<void> {
   try {
     const run = await runJob(job)
     console.log(JSON.stringify({ event: 'scheduled_job_finished', job, outcome: 'succeeded', durationMs: run.durationMs }))

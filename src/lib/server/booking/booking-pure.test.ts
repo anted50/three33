@@ -3,6 +3,7 @@ import { freeStarts } from './availability'
 import { planSchedule } from './schedule-plan'
 import { addDays, atLocal, datesBetween, isoWeekday, localDateOf } from './time'
 import { apiErrorFromDb, findDbViolation, isUniqueViolation } from '../api/db-errors'
+import { isoDate } from '../api/input'
 
 const t = (hhmm: string, date = '2026-09-29') => atLocal(date, hhmm)
 const hhmm = (d: Date) =>
@@ -20,10 +21,22 @@ describe('time', () => {
   })
 
   it('walks days and weekdays', () => {
-    expect(datesBetween('2026-09-30', '2026-10-02')).toEqual(['2026-09-30', '2026-10-01', '2026-10-02'])
+    expect(datesBetween('2026-09-30', '2026-10-02', 3)).toEqual(['2026-09-30', '2026-10-01', '2026-10-02'])
     expect(addDays('2026-12-31', 1)).toBe('2027-01-01')
     expect(isoWeekday('2026-10-05')).toBe(1) // Monday
     expect(isoWeekday('2026-10-11')).toBe(7) // Sunday
+  })
+})
+
+describe('isoDate', () => {
+  it('accepts real days and refuses ones Date would roll over', () => {
+    // Goal: 2026-02-30 must be a 400, not an assertion failure deep in time.ts.
+    expect(isoDate.safeParse('2028-02-29').success).toBe(true) // leap year
+    expect(isoDate.safeParse('2026-02-29').success).toBe(false)
+    expect(isoDate.safeParse('2026-02-30').success).toBe(false)
+    expect(isoDate.safeParse('2026-04-31').success).toBe(false)
+    expect(isoDate.safeParse('2026-13-01').success).toBe(false)
+    expect(isoDate.safeParse('2026-1-01').success).toBe(false)
   })
 })
 
@@ -77,6 +90,23 @@ describe('planSchedule', () => {
     expect(day?.kind === 'open' && hhmm(day.windows[0]!.endsAt)).toBe('00:00')
   })
 
+  it('refuses one change spanning more than 93 days, even if it touches few', () => {
+    // Goal: the reply re-reads the schedule from the first touched day to
+    // the last, so a two-day change a year apart must be refused up front,
+    // not written and then answered with a 400.
+    expect(() =>
+      planSchedule([
+        { from: '2030-01-01', to: '2030-01-01', closed: true },
+        { from: '2031-01-01', to: '2031-01-01', closed: true },
+      ]),
+    ).toThrow(/span at most 93 days/)
+    const plan = planSchedule([
+      { from: '2030-01-01', to: '2030-01-01', closed: true },
+      { from: '2030-04-03', to: '2030-04-03', closed: true }, // day 93, inclusive
+    ])
+    expect(plan.size).toBe(2)
+  })
+
   it('refuses backwards windows and ranges', () => {
     expect(() => planSchedule([{ from: '2026-10-05', to: '2026-10-05', start: '15:00', end: '09:00' }])).toThrow(/end after/)
     expect(() => planSchedule([{ from: '2026-10-06', to: '2026-10-05', closed: true }])).toThrow(/before/)
@@ -91,7 +121,7 @@ describe('freeStarts', () => {
   ]
 
   it('offers only starts where the whole service fits', () => {
-    const starts = freeStarts(windows, busy, 55, t('00:00')).map(hhmm)
+    const starts = freeStarts({ windows, busy, durationMinutes: 55, notBefore: t('00:00') }).map(hhmm)
     expect(starts[0]).toBe('10:00')
     expect(starts).not.toContain('10:15') // would run into 11:00
     expect(starts[1]).toBe('12:15') // right when the booking ends
@@ -99,12 +129,12 @@ describe('freeStarts', () => {
   })
 
   it('skips the past', () => {
-    const starts = freeStarts(windows, [], 30, t('16:05')).map(hhmm)
+    const starts = freeStarts({ windows, busy: [], durationMinutes: 30, notBefore: t('16:05') }).map(hhmm)
     expect(starts).toEqual(['16:15', '16:30', '16:45', '17:00', '17:15', '17:30'])
   })
 
   it('has nothing to offer without a window', () => {
-    expect(freeStarts([], [], 30, t('00:00'))).toEqual([])
+    expect(freeStarts({ windows: [], busy: [], durationMinutes: 30, notBefore: t('00:00') })).toEqual([])
   })
 })
 

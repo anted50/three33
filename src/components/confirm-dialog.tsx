@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { usePageScrollLock } from '~/lib/scroll-lock'
 
 interface ConfirmDialogProps {
   title: string
@@ -32,6 +33,7 @@ export function ConfirmDialog({
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [busy, onCancel])
+  usePageScrollLock(true)
 
   return (
     <div className="modal" role="alertdialog" aria-modal="true" aria-label={title}>

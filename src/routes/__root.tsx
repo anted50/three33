@@ -14,7 +14,12 @@ const posthogProjectToken = import.meta.env.VITE_PUBLIC_POSTHOG_PROJECT_TOKEN
 const posthogHost = import.meta.env.VITE_PUBLIC_POSTHOG_HOST
 
 export const Route = createRootRoute({
-    head: () => ({
+    head: ({ matches }) => {
+        // Admin installs as its own Home Screen app (the barber's iPad gets
+        // notifications through it): its manifest opens /admin, not the shop.
+        // Only the first manifest link counts, so the root picks one.
+        const inAdmin = matches.some((m) => m.pathname === '/admin' || m.pathname.startsWith('/admin/'))
+        return {
         meta: [
             { charSet: 'utf-8' },
             { name: 'viewport', content: 'width=device-width, initial-scale=1' },
@@ -22,7 +27,7 @@ export const Route = createRootRoute({
             // Tints the browser chrome on Android to match the hero band.
             { name: 'theme-color', content: '#0b0b0b' },
             // Label under the icon when iOS saves the site to the home screen.
-            { name: 'apple-mobile-web-app-title', content: 'Three33' },
+            { name: 'apple-mobile-web-app-title', content: inAdmin ? 'Three33 Admin' : 'Three33' },
         ],
         links: [
             /*
@@ -35,7 +40,7 @@ export const Route = createRootRoute({
             { rel: 'icon', type: 'image/png', sizes: '96x96', href: '/favicon-96x96.png' },
             { rel: 'shortcut icon', href: '/favicon.ico' },
             { rel: 'apple-touch-icon', sizes: '180x180', href: '/apple-touch-icon.png' },
-            { rel: 'manifest', href: '/site.webmanifest' },
+            { rel: 'manifest', href: inAdmin ? '/admin.webmanifest' : '/site.webmanifest' },
 
             // Preconnect before the stylesheet: the CSS request is render-blocking
             // and the font files come from a second origin.
@@ -55,7 +60,8 @@ export const Route = createRootRoute({
             },
             { rel: 'stylesheet', href: appCss },
         ],
-    }),
+        }
+    },
     /**
      * The cart count feeds the header, which is on every page. Loading it
      * here means one query per navigation instead of every route remembering
@@ -104,7 +110,7 @@ function RootComponent() {
                 }}
             >
                 <PostHogErrorBoundary
-                    fallback={<p>Something went wrong. Please refresh the page.</p>}
+                    fallback={<p>Алдаа гарлаа. Хуудсаа шинэчилнэ үү.</p>}
                 >
                     {content}
                 </PostHogErrorBoundary>
@@ -116,7 +122,13 @@ function RootComponent() {
 function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
     // lang="mn" — v1 ships Mongolian-only; the *_en columns exist for later.
     return (
-        <html lang="mn">
+        <html
+            lang="mn"
+            // The admin's head script sets data-adm-side before hydration, so
+            // the server's <html> cannot match; only this element's own
+            // attributes are excused, not anything under it.
+            suppressHydrationWarning
+        >
             <head>
                 <HeadContent />
             </head>

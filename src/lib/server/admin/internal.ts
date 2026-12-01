@@ -4,6 +4,7 @@ import {
   count,
   desc,
   eq,
+  gt,
   gte,
   inArray,
   lte,
@@ -11,7 +12,9 @@ import {
   sql,
 } from 'drizzle-orm'
 import { db } from '~/db'
-import { atomic, changed, exists, guard } from '~/db/atomic'
+import { atomic, changed, exists, guard, insertRows } from '~/db/atomic'
+import { D1_BOUND_PARAMETERS_MAX } from '~/db/limits'
+import { assert } from '~/lib/assert'
 import { isGuardFailure } from '../api/db-errors'
 import {
   inventoryLedger,
@@ -22,10 +25,15 @@ import {
   productVariants,
   products,
   categories,
+  appointments,
+  type OrderStatus,
 } from '~/db/schema'
 import { assertAdminSession } from './auth-internal'
 import { slugify } from '~/lib/slugify'
+import { sumMungu } from '~/lib/money'
 import { sizeSuffix } from '~/lib/product-name'
+import { MAX_CART_LINES } from '../cart/pricing'
+import { INVOICE_LINES_MAX } from './invoice-lines'
 
 /**
  * Server-only admin internals. Never imported from a route — see
@@ -48,23 +56,75 @@ const EARNING = ['paid', 'processing', 'shipped', 'delivered'] as const
 
 /** Orders/month the shop is aiming at. Drives the goal card's progress bar. */
 const MONTHLY_ORDER_GOAL = Number(process.env.MONTHLY_ORDER_GOAL ?? 100)
+// Checked at startup, so a typo in the variable fails the deploy rather than
+// drawing NaN on the dashboard.
+assert(Number.isInteger(MONTHLY_ORDER_GOAL), 'MONTHLY_ORDER_GOAL must be a whole number')
+assert(MONTHLY_ORDER_GOAL > 0, 'MONTHLY_ORDER_GOAL must be positive')
 
-/** Turns sparse `YYYY-MM-DD -> value` rows into one entry per day so far. */
+/** Most rows one Excel export may hold; past it, narrow the filter. */
+export const ORDER_EXPORT_ROWS_MAX = 10_000
+
+/** Slug candidates tried for a split product: base, base-2 … base-N. */
+const SLUG_CANDIDATES_MAX = 50
+
+/**
+ * Caps on the admin lists that load whole, with no pagination. Far above what
+ * the shop holds; past one, the page fails with a clear error instead of
+ * quietly truncating or loading an unbounded result into the Worker.
+ */
+const PRODUCT_LIST_ROWS_MAX = 2_000
+const VARIANT_LIST_ROWS_MAX = 5_000
+const CATEGORY_LIST_ROWS_MAX = 500
+
+/** Per product. Images are capped at 10 on save, but imported ones are not. */
+const PRODUCT_VARIANTS_MAX = 500
+const PRODUCT_IMAGES_MAX = 100
+
+/** Both ways an order gets lines are capped: the cart and the admin invoice. */
+const ORDER_ITEMS_MAX = Math.max(MAX_CART_LINES, INVOICE_LINES_MAX)
+
+const ORDERS_PAGE_SIZE_DEFAULT = 50
+const ORDERS_PAGE_SIZE_MAX = 100
+
+/** The longest month; bounds the dashboard's per-day series. */
+const MONTH_DAYS_MAX = 31
+
+/**
+ * Throws once a whole-list read comes back past its cap. Queries ask for one
+ * row more than the cap, so "exactly the cap" and "more than fits" differ.
+ * An operating error, not an assertion: the data grew, the code is not wrong.
+ */
+function enforceListCap<Row>(rows: Row[], rowsMax: number, listName: string): Row[] {
+  if (rows.length > rowsMax) {
+    throw new Error(`${listName}: ${rowsMax}-аас олон мөр байна. Жагсаалтыг хуудаслах шаардлагатай`)
+  }
+  return rows
+}
+
+/**
+ * Turns sparse `YYYY-MM-DD -> value` rows into one entry per day, from the
+ * first of the month up to `now`. `now` is the same instant monthStart was
+ * taken from, so a request that straddles midnight on the last of the month
+ * still draws one month, not 32 days.
+ */
 function fillDays(
   rows: Array<{ day: string; value: number }>,
-  monthStart: Date,
+  range: { monthStart: Date; now: Date },
 ): number[] {
-  const byDay = new Map(rows.map((r) => [r.day.slice(0, 10), r.value]))
+  assert(range.monthStart.getUTCDate() === 1, 'the series starts on the first of a month')
+  assert(range.monthStart <= range.now, 'the month has started')
+
+  const valueByDay = new Map(rows.map((row) => [row.day.slice(0, 10), row.value]))
   const days: number[] = []
 
-  const cursor = new Date(monthStart)
-  const today = new Date()
-
-  while (cursor <= today) {
-    days.push(byDay.get(cursor.toISOString().slice(0, 10)) ?? 0)
+  const cursor = new Date(range.monthStart)
+  while (cursor <= range.now) {
+    assert(days.length < MONTH_DAYS_MAX, 'a month has at most 31 days')
+    days.push(valueByDay.get(cursor.toISOString().slice(0, 10)) ?? 0)
     cursor.setUTCDate(cursor.getUTCDate() + 1)
   }
 
+  assert(days.length > 0, 'the series includes today')
   return days
 }
 
@@ -77,135 +137,157 @@ function utcDay(column: typeof orders.createdAt) {
   return sql<string>`strftime('%Y-%m-%d', ${column} / 1000, 'unixepoch')`
 }
 
-export async function dashboard() {
-  await assertAdmin()
+/**
+ * `orders.id` with its table name spelled out. Drizzle prints the columns of
+ * a single-table select bare, so inside a correlated subquery a bare "id"
+ * resolves to the subquery's own table (order_items.id) and matches nothing.
+ */
+const outerOrderId = sql`${orders}.${sql.identifier(orders.id.name)}`
 
-  const monthStart = new Date()
-  monthStart.setUTCDate(1)
-  monthStart.setUTCHours(0, 0, 0, 0)
-
-  const earnedThisMonth = and(
-    inArray(orders.status, EARNING),
-    gte(orders.createdAt, monthStart),
-  )
-
-  const [revenue] = await db
-    .select({
-      total: sql<number>`coalesce(sum(${orders.total}), 0)`,
-      orders: count(orders.id),
-    })
-    .from(orders)
-    .where(earnedThisMonth)
-
-  /** Daily revenue, for the bar sparkline on the sales card. */
-  const salesByDay = await db
-    .select({
-      day: utcDay(orders.createdAt),
-      value: sql<number>`coalesce(sum(${orders.total}), 0)`,
-    })
-    .from(orders)
-    .where(earnedThisMonth)
-    .groupBy(utcDay(orders.createdAt))
-
+/**
+ * Every dashboard read, built here and run as one D1 batch: one round trip
+ * to the database instead of nine.
+ */
+function dashboardQueries(monthStart: Date) {
+  const earnedThisMonth = and(inArray(orders.status, EARNING), gte(orders.createdAt, monthStart))
+  const revenueSum = sql<number>`coalesce(sum(${orders.total}), 0)`
   /**
    * "Customers" counts distinct phone numbers, not user accounts — checkout is
-   * guest-only until auth lands, so orders carry no user_id. Phone is the
-   * closest thing to a stable identity we actually collect.
+   * guest-only, so orders carry no user_id. Phone is the closest thing to a
+   * stable identity we actually collect.
    */
-  const [customers] = await db
-    .select({
-      n: sql<number>`count(distinct ${orders.contactPhone})`,
-    })
-    .from(orders)
-    .where(earnedThisMonth)
+  const distinctPhones = sql<number>`count(distinct ${orders.contactPhone})`
 
-  const customersByDay = await db
-    .select({
-      day: utcDay(orders.createdAt),
-      value: sql<number>`count(distinct ${orders.contactPhone})`,
-    })
-    .from(orders)
-    .where(earnedThisMonth)
-    .groupBy(utcDay(orders.createdAt))
+  return [
+    db.select({ total: revenueSum, orders: count(orders.id) }).from(orders).where(earnedThisMonth),
+    /** Daily revenue, for the bar sparkline on the sales card. */
+    db.select({ day: utcDay(orders.createdAt), value: revenueSum }).from(orders).where(earnedThisMonth).groupBy(utcDay(orders.createdAt)),
+    db.select({ n: distinctPhones }).from(orders).where(earnedThisMonth),
+    db.select({ day: utcDay(orders.createdAt), value: distinctPhones }).from(orders).where(earnedThisMonth).groupBy(utcDay(orders.createdAt)),
+    db.select({ n: count(orders.id) }).from(orders).where(eq(orders.status, 'pending_payment')),
+    db.select({ n: count(orders.id) }).from(orders).where(inArray(orders.status, ['paid', 'processing'])),
+    recentOrdersQuery(),
+    /** Stock that will run out first — the thing a shop actually needs to see. */
+    db
+      .select({
+        sku: productVariants.sku,
+        size: productVariants.size,
+        stockQty: productVariants.stockQty,
+        name: products.nameMn,
+        slug: products.slug,
+      })
+      .from(productVariants)
+      .innerJoin(products, eq(products.id, productVariants.productId))
+      .where(eq(productVariants.isActive, true))
+      .orderBy(asc(productVariants.stockQty))
+      .limit(8),
+    db
+      .select({
+        name: orderItems.nameSnapshot,
+        units: sql<number>`sum(${orderItems.qty})`,
+        revenue: sql<number>`sum(${orderItems.unitPrice} * ${orderItems.qty})`,
+      })
+      .from(orderItems)
+      .innerJoin(orders, eq(orders.id, orderItems.orderId))
+      .where(earnedThisMonth)
+      .groupBy(orderItems.nameSnapshot)
+      .orderBy(desc(sql`sum(${orderItems.qty})`))
+      .limit(5),
+  ] as const
+}
 
-  const [pending] = await db
-    .select({ n: count(orders.id) })
-    .from(orders)
-    .where(eq(orders.status, 'pending_payment'))
-
-  const [toFulfil] = await db
-    .select({ n: count(orders.id) })
-    .from(orders)
-    .where(inArray(orders.status, ['paid', 'processing']))
-
-  const recent = await db
+/** The five newest orders, for the dashboard's recent-orders table. */
+function recentOrdersQuery() {
+  return db
     .select({
       orderNo: orders.orderNo,
       status: orders.status,
       total: orders.total,
       createdAt: orders.createdAt,
       address: orders.shippingAddressSnapshot,
-      // The frame's "Item" column shows what was bought, not the order number.
+      // The frame's "Item" column shows what was bought, not the order
+      // number: the first line entered (rowid order; the ids are random).
       item: sql<string | null>`(
         select ${orderItems.nameSnapshot}
         from ${orderItems}
-        where ${orderItems.orderId} = ${orders.id}
-        order by ${orderItems.id}
+        where ${orderItems.orderId} = ${outerOrderId}
+        order by ${orderItems}.rowid
         limit 1
       )`,
       lines: sql<number>`(
         select count(*) from ${orderItems}
-        where ${orderItems.orderId} = ${orders.id}
+        where ${orderItems.orderId} = ${outerOrderId}
       )`,
     })
     .from(orders)
     .orderBy(desc(orders.createdAt))
     .limit(5)
+}
 
-  /** Stock that will run out first — the thing a shop actually needs to see. */
-  const lowStock = await db
-    .select({
-      sku: productVariants.sku,
-      size: productVariants.size,
-      stockQty: productVariants.stockQty,
-      name: products.nameMn,
-      slug: products.slug,
-    })
-    .from(productVariants)
-    .innerJoin(products, eq(products.id, productVariants.productId))
-    .where(eq(productVariants.isActive, true))
-    .orderBy(asc(productVariants.stockQty))
-    .limit(8)
+/** Rows per bookings card on the dashboard. */
+const DASHBOARD_BOOKINGS_MAX = 5
 
-  const best = await db
-    .select({
-      name: orderItems.nameSnapshot,
-      units: sql<number>`sum(${orderItems.qty})`,
-      revenue: sql<number>`sum(${orderItems.unitPrice} * ${orderItems.qty})`,
-    })
-    .from(orderItems)
-    .innerJoin(orders, eq(orders.id, orderItems.orderId))
-    .where(
-      and(inArray(orders.status, EARNING), gte(orders.createdAt, monthStart)),
-    )
-    .groupBy(orderItems.nameSnapshot)
-    .orderBy(desc(sql`sum(${orderItems.qty})`))
-    .limit(5)
+const bookingRow = {
+  id: appointments.id,
+  bookingNo: appointments.bookingNo,
+  status: appointments.status,
+  source: appointments.source,
+  startsAt: appointments.startsAt,
+  endsAt: appointments.endsAt,
+  customerName: appointments.customerName,
+  customerPhone: appointments.customerPhone,
+  serviceName: appointments.serviceName,
+  createdAt: appointments.createdAt,
+}
 
-  const bestRows = best.map((b) => ({ ...b, revenue: Number(b.revenue) }))
-  const bestTotal = bestRows.reduce((sum, b) => sum + b.revenue, 0)
+/**
+ * The dashboard's two booking lists. Upcoming: booked and not yet over (one
+ * in the chair counts), soonest first. Latest: the newest bookings made,
+ * booked or cancelled since; unpaid holds aren't bookings yet, and the
+ * bookings page shows them on their own.
+ */
+function dashboardBookings(now: Date) {
+  return Promise.all([
+    db
+      .select(bookingRow)
+      .from(appointments)
+      .where(and(eq(appointments.status, 'booked'), gt(appointments.endsAt, now)))
+      .orderBy(asc(appointments.startsAt))
+      .limit(DASHBOARD_BOOKINGS_MAX),
+    db
+      .select(bookingRow)
+      .from(appointments)
+      .where(inArray(appointments.status, ['booked', 'cancelled']))
+      .orderBy(desc(appointments.createdAt))
+      .limit(DASHBOARD_BOOKINGS_MAX),
+  ]).then(([upcoming, latest]) => ({ upcoming, latest }))
+}
+
+export async function dashboard() {
+  await assertAdmin()
+
+  const now = new Date()
+  const monthStart = new Date(now)
+  monthStart.setUTCDate(1)
+  monthStart.setUTCHours(0, 0, 0, 0)
+  const range = { monthStart, now }
+
+  const [[[revenue], salesByDay, [customers], customersByDay, [pending], [toFulfil], recent, lowStock, best], bookings] =
+    await Promise.all([db.batch(dashboardQueries(monthStart)), dashboardBookings(now)])
+
+  const bestRows = best.map((row) => ({ ...row, revenue: Number(row.revenue) }))
   const ordersThisMonth = revenue?.orders ?? 0
 
   return {
     revenueThisMonth: Number(revenue?.total ?? 0),
     ordersThisMonth,
     salesSeries: fillDays(
-      salesByDay.map((r) => ({ day: r.day, value: Number(r.value) })),
-      monthStart,
+      salesByDay.map((row) => ({ day: row.day, value: Number(row.value) })),
+      range,
     ),
 
     customersThisMonth: customers?.n ?? 0,
-    customerSeries: fillDays(customersByDay, monthStart),
+    customerSeries: fillDays(customersByDay, range),
 
     orderGoal: MONTHLY_ORDER_GOAL,
     ordersLeft: Math.max(MONTHLY_ORDER_GOAL - ordersThisMonth, 0),
@@ -216,7 +298,10 @@ export async function dashboard() {
     recent,
     lowStock,
     best: bestRows,
-    bestTotal,
+    upcomingBookings: bookings.upcoming,
+    latestBookings: bookings.latest,
+    // Mungu, summed with the integer and overflow checks money needs.
+    bestTotal: sumMungu(bestRows.map((row) => row.revenue)),
   }
 }
 
@@ -229,12 +314,6 @@ export interface OrdersFilter {
 }
 
 /**
- * Runs on orders_status_created_at_idx when a status is given — the common
- * case, since the order list defaults to a status chip. A date-only filter
- * with no status falls back to a plain scan, which is fine at the order
- * volumes this shop sees; worth a dedicated index only if that stops holding.
- */
-/**
  * Checkouts nobody paid for. Kept out of the default view: a rate-limited
  * public endpoint still mints one of these for every abandoned or junk
  * attempt, and a list where real orders have to be picked out from among them
@@ -243,10 +322,18 @@ export interface OrdersFilter {
  */
 const ABANDONED = ['expired', 'cancelled', 'pending_payment'] as const
 
+/**
+ * Runs on orders_status_created_at_idx when a status is given — the common
+ * case, since the order list defaults to a status chip. A date-only filter
+ * with no status falls back to a plain scan, which is fine at the order
+ * volumes this shop sees; worth a dedicated index only if that stops holding.
+ */
 function ordersWhereClause(filter: OrdersFilter) {
   const clauses = []
   if (filter.status && filter.status !== 'all') {
-    clauses.push(eq(orders.status, filter.status as never))
+    // Not checked against the enum: an unknown status (a stale link) simply
+    // matches no orders, which is what the list should show for it.
+    clauses.push(eq(orders.status, filter.status as OrderStatus))
   } else {
     // Reachable through their own status chips, just not mixed into "all".
     clauses.push(notInArray(orders.status, [...ABANDONED]))
@@ -257,7 +344,9 @@ function ordersWhereClause(filter: OrdersFilter) {
   if (filter.dateTo) {
     clauses.push(lte(orders.createdAt, new Date(`${filter.dateTo}T23:59:59.999Z`)))
   }
-  return clauses.length > 0 ? and(...clauses) : undefined
+  // The status clause is always present, so the list is never empty.
+  assert(clauses.length > 0, 'the orders filter always has a status clause')
+  return and(...clauses)
 }
 
 function ordersQuery(where: ReturnType<typeof ordersWhereClause>) {
@@ -269,22 +358,15 @@ function ordersQuery(where: ReturnType<typeof ordersWhereClause>) {
       createdAt: orders.createdAt,
       phone: orders.contactPhone,
       address: orders.shippingAddressSnapshot,
-      // Join + aggregate rather than a correlated subquery: the subquery form
-      // returned 0 for every row here, and this is clearer besides.
+      // Join + aggregate rather than a correlated subquery, which needs its
+      // outer column spelled out to work at all (see outerOrderId).
       items: sql<number>`coalesce(sum(${orderItems.qty}), 0)`,
     })
     .from(orders)
     .leftJoin(orderItems, eq(orderItems.orderId, orders.id))
     .where(where)
-    .groupBy(
-      orders.id,
-      orders.orderNo,
-      orders.status,
-      orders.total,
-      orders.createdAt,
-      orders.contactPhone,
-      orders.shippingAddressSnapshot,
-    )
+    // The primary key alone: every other selected column depends on it.
+    .groupBy(orders.id)
     .orderBy(desc(orders.createdAt))
 }
 
@@ -293,21 +375,28 @@ export async function listOrders(
 ) {
   await assertAdmin()
 
-  const page = filter.page && filter.page > 0 ? filter.page : 1
-  const pageSize =
-    filter.pageSize && filter.pageSize > 0 ? Math.min(filter.pageSize, 100) : 50
+  // getOrdersInput has already range-checked both; these are the defaults.
+  const page = filter.page ?? 1
+  const pageSize = Math.min(filter.pageSize ?? ORDERS_PAGE_SIZE_DEFAULT, ORDERS_PAGE_SIZE_MAX)
+  assert(Number.isInteger(page), 'page is a whole number')
+  assert(page >= 1, 'pages count from 1')
+  assert(Number.isInteger(pageSize), 'pageSize is a whole number')
+  assert(pageSize >= 1, 'a page holds at least one row')
+  const offset = (page - 1) * pageSize
+  assert(Number.isSafeInteger(offset), 'the page offset is a safe integer')
+
   const where = ordersWhereClause(filter)
 
-  // One round trip for the page, one for the count it's paginating against —
-  // not the count query issued once per page-size guess.
-  const [rows, [totalRow]] = await Promise.all([
-    ordersQuery(where)
-      .limit(pageSize)
-      .offset((page - 1) * pageSize),
+  // One batch for the page and the count it paginates against: a single
+  // round trip, and both read the same snapshot, so they cannot disagree.
+  const [rows, [totalRow]] = await db.batch([
+    ordersQuery(where).limit(pageSize).offset(offset),
     db.select({ value: count(orders.id) }).from(orders).where(where),
   ])
+  assert(rows.length <= pageSize, 'the page holds at most pageSize rows')
+  assert(totalRow !== undefined, 'count() always returns a row')
 
-  return { rows, total: totalRow?.value ?? 0, page, pageSize }
+  return { rows, total: totalRow.value, page, pageSize }
 }
 
 /**
@@ -317,57 +406,69 @@ export async function listOrders(
  */
 export async function listOrdersForExport(filter: OrdersFilter) {
   await assertAdmin()
-  return ordersQuery(ordersWhereClause(filter))
+  // One row past the cap, to tell "exactly the cap" from "more than fits".
+  const rows = await ordersQuery(ordersWhereClause(filter)).limit(ORDER_EXPORT_ROWS_MAX + 1)
+  if (rows.length > ORDER_EXPORT_ROWS_MAX) {
+    throw new Error(`Нэг удаад ${ORDER_EXPORT_ROWS_MAX}-аас олон захиалга татах боломжгүй. Шүүлтүүрээ нарийсгана уу`)
+  }
+  return rows
 }
 
 export async function orderDetail(orderNo: string) {
   await assertAdmin()
+  assert(orderNo.length > 0, 'an order is looked up by its number')
 
   const [order] = await db
-    .select()
+    .select({
+      id: orders.id,
+      orderNo: orders.orderNo,
+      status: orders.status,
+      subtotal: orders.subtotal,
+      shippingFee: orders.shippingFee,
+      total: orders.total,
+      contactPhone: orders.contactPhone,
+      note: orders.note,
+      address: orders.shippingAddressSnapshot,
+      createdAt: orders.createdAt,
+    })
     .from(orders)
     .where(eq(orders.orderNo, orderNo))
     .limit(1)
 
   if (!order) return null
 
-  const items = await db
-    .select({
-      name: orderItems.nameSnapshot,
-      sku: orderItems.skuSnapshot,
-      unitPrice: orderItems.unitPrice,
-      qty: orderItems.qty,
-    })
-    .from(orderItems)
-    .where(eq(orderItems.orderId, order.id))
-    .orderBy(asc(orderItems.id))
+  // The lines and the payment in one round trip.
+  const [items, [payment]] = await db.batch([
+    db
+      .select({
+        name: orderItems.nameSnapshot,
+        sku: orderItems.skuSnapshot,
+        unitPrice: orderItems.unitPrice,
+        qty: orderItems.qty,
+      })
+      .from(orderItems)
+      .where(eq(orderItems.orderId, order.id))
+      // Insertion order, i.e. the order the lines were entered in. The ids
+      // are random UUIDs, so ordering by them shuffled the lines.
+      .orderBy(asc(sql`${orderItems}.rowid`))
+      .limit(ORDER_ITEMS_MAX + 1),
+    db
+      .select({
+        status: payments.status,
+        provider: payments.provider,
+        invoiceId: payments.invoiceId,
+        paymentId: payments.paymentId,
+        amount: payments.amount,
+        paidAt: payments.paidAt,
+      })
+      .from(payments)
+      .where(eq(payments.orderId, order.id))
+      .limit(1),
+  ])
+  assert(items.length <= ORDER_ITEMS_MAX, 'an order holds at most ORDER_ITEMS_MAX lines')
 
-  const [payment] = await db
-    .select({
-      status: payments.status,
-      provider: payments.provider,
-      invoiceId: payments.invoiceId,
-      paymentId: payments.paymentId,
-      amount: payments.amount,
-      paidAt: payments.paidAt,
-    })
-    .from(payments)
-    .where(eq(payments.orderId, order.id))
-    .limit(1)
-
-  return {
-    orderNo: order.orderNo,
-    status: order.status,
-    subtotal: order.subtotal,
-    shippingFee: order.shippingFee,
-    total: order.total,
-    contactPhone: order.contactPhone,
-    note: order.note,
-    address: order.shippingAddressSnapshot,
-    createdAt: order.createdAt,
-    items,
-    payment: payment ?? null,
-  }
+  const { id: _id, ...head } = order
+  return { ...head, items, payment: payment ?? null }
 }
 
 export async function listProducts() {
@@ -386,14 +487,18 @@ export async function listProducts() {
     .from(products)
     .leftJoin(productVariants, eq(productVariants.productId, products.id))
     .leftJoin(categories, eq(categories.id, products.categoryId))
-    .groupBy(products.id, products.slug, products.nameMn, products.status, categories.nameMn)
+    // The primary key alone: every other selected column depends on it.
+    .groupBy(products.id)
     .orderBy(asc(products.nameMn))
+    .limit(PRODUCT_LIST_ROWS_MAX + 1)
 
-  return rows.map((r) => ({ ...r, minPrice: Number(r.minPrice) }))
+  enforceListCap(rows, PRODUCT_LIST_ROWS_MAX, 'Бүтээгдэхүүн')
+  return rows.map((row) => ({ ...row, minPrice: Number(row.minPrice) }))
 }
 
 export async function productDetail(slug: string) {
   await assertAdmin()
+  assert(slug.length > 0, 'a product is looked up by its slug')
 
   const [product] = await db
     .select({
@@ -412,24 +517,30 @@ export async function productDetail(slug: string) {
 
   if (!product) return null
 
-  const variants = await db
-    .select({
-      id: productVariants.id,
-      sku: productVariants.sku,
-      size: productVariants.size,
-      price: productVariants.price,
-      stockQty: productVariants.stockQty,
-      isActive: productVariants.isActive,
-    })
-    .from(productVariants)
-    .where(eq(productVariants.productId, product.id))
-    .orderBy(asc(productVariants.price))
-
-  const images = await db
-    .select({ url: productImages.url, alt: productImages.alt })
-    .from(productImages)
-    .where(eq(productImages.productId, product.id))
-    .orderBy(asc(productImages.sortOrder))
+  // The variants and images in one round trip.
+  const [variants, images] = await db.batch([
+    db
+      .select({
+        id: productVariants.id,
+        sku: productVariants.sku,
+        size: productVariants.size,
+        price: productVariants.price,
+        stockQty: productVariants.stockQty,
+        isActive: productVariants.isActive,
+      })
+      .from(productVariants)
+      .where(eq(productVariants.productId, product.id))
+      .orderBy(asc(productVariants.price))
+      .limit(PRODUCT_VARIANTS_MAX + 1),
+    db
+      .select({ url: productImages.url, alt: productImages.alt })
+      .from(productImages)
+      .where(eq(productImages.productId, product.id))
+      .orderBy(asc(productImages.sortOrder))
+      .limit(PRODUCT_IMAGES_MAX + 1),
+  ])
+  enforceListCap(variants, PRODUCT_VARIANTS_MAX, 'Хувилбар')
+  enforceListCap(images, PRODUCT_IMAGES_MAX, 'Зураг')
 
   const { id: _id, ...rest } = product
   return { ...rest, variants, images }
@@ -442,7 +553,7 @@ export async function productDetail(slug: string) {
 export async function listVariants() {
   await assertAdmin()
 
-  return db
+  const rows = await db
     .select({
       id: productVariants.id,
       sku: productVariants.sku,
@@ -456,15 +567,21 @@ export async function listVariants() {
     .from(productVariants)
     .innerJoin(products, eq(products.id, productVariants.productId))
     .orderBy(asc(products.nameMn), asc(productVariants.price))
+    .limit(VARIANT_LIST_ROWS_MAX + 1)
+
+  return enforceListCap(rows, VARIANT_LIST_ROWS_MAX, 'Хувилбар')
 }
 
 export async function categoryOptions() {
   await assertAdmin()
 
-  return db
+  const rows = await db
     .select({ id: categories.id, nameMn: categories.nameMn })
     .from(categories)
     .orderBy(asc(categories.sortOrder))
+    .limit(CATEGORY_LIST_ROWS_MAX + 1)
+
+  return enforceListCap(rows, CATEGORY_LIST_ROWS_MAX, 'Ангилал')
 }
 
 /**
@@ -475,7 +592,7 @@ export async function categoryOptions() {
 export async function listCategories() {
   await assertAdmin()
 
-  return db
+  const rows = await db
     .select({
       id: categories.id,
       slug: categories.slug,
@@ -488,6 +605,9 @@ export async function listCategories() {
     .leftJoin(products, eq(products.categoryId, categories.id))
     .groupBy(categories.id)
     .orderBy(asc(categories.sortOrder))
+    .limit(CATEGORY_LIST_ROWS_MAX + 1)
+
+  return enforceListCap(rows, CATEGORY_LIST_ROWS_MAX, 'Ангилал')
 }
 
 export interface NewCategoryInput {
@@ -566,7 +686,7 @@ export async function removeCategory(categoryId: string) {
 
   if (inUse) {
     throw new Error(
-      'Энэ ангилалд бүтээгдэхүүн хамаарч байгаа тул устгах боломжгүй — эхлээд өөр ангилалд шилжүүлнэ үү',
+      'Энэ ангилалд бүтээгдэхүүн хамаарч байгаа тул устгах боломжгүй. Эхлээд өөр ангилалд шилжүүлнэ үү',
     )
   }
 
@@ -619,7 +739,8 @@ export async function insertProduct(input: NewProductInput) {
       brandLine: input.brandLine,
       status: input.status,
     }),
-    db.insert(productVariants).values(
+    ...insertRows(
+      productVariants,
       input.variants.map((variant) => ({
         productId,
         sku: variant.sku,
@@ -628,15 +749,7 @@ export async function insertProduct(input: NewProductInput) {
         stockQty: variant.stockQty,
       })),
     ),
-    input.images.length > 0 &&
-      db.insert(productImages).values(
-        input.images.map((image, i) => ({
-          productId,
-          url: image.url,
-          alt: image.alt,
-          sortOrder: i,
-        })),
-      ),
+    ...insertImages(productId, input.images),
   ])
 
   return { slug: input.slug }
@@ -706,21 +819,16 @@ export async function removeVariant(variantId: string) {
 
   if (!variant) throw new Error('Хувилбар олдсонгүй')
 
-  const [sold] = await db
-    .select({ id: orderItems.id })
-    .from(orderItems)
-    .where(eq(orderItems.variantId, variantId))
-    .limit(1)
+  // Both refusals read in one round trip.
+  const [sold, [siblings]] = await db.batch([
+    db.select({ id: orderItems.id }).from(orderItems).where(eq(orderItems.variantId, variantId)).limit(1),
+    db.select({ value: count(productVariants.id) }).from(productVariants).where(eq(productVariants.productId, variant.productId)),
+  ])
+  assert(siblings !== undefined, 'count() always returns a row')
 
-  if (sold) throw new Error(VARIANT_SOLD_MESSAGE)
-
-  const [siblings] = await db
-    .select({ value: count(productVariants.id) })
-    .from(productVariants)
-    .where(eq(productVariants.productId, variant.productId))
-
-  // No row at all counts as no siblings, which earns the same refusal.
-  if ((siblings?.value ?? 0) <= 1) throw new Error(LAST_VARIANT_MESSAGE)
+  if (sold.length > 0) throw new Error(VARIANT_SOLD_MESSAGE)
+  // Zero, if this variant was deleted since it was read: the same refusal.
+  if (siblings.value <= 1) throw new Error(LAST_VARIANT_MESSAGE)
 
   try {
     // Both checks again, atomically with the delete: an order or another
@@ -739,7 +847,7 @@ export async function removeVariant(variantId: string) {
   return { ok: true as const }
 }
 
-const VARIANT_SOLD_MESSAGE = 'Энэ хувилбараар захиалга орсон тул устгах боломжгүй — идэвхгүй болгоно уу'
+const VARIANT_SOLD_MESSAGE = 'Энэ хувилбараар захиалга орсон тул устгах боломжгүй. Идэвхгүй болгоно уу'
 const LAST_VARIANT_MESSAGE = 'Бүтээгдэхүүнд ядаж нэг хувилбар байх ёстой'
 
 /** Batch guard: the product still has more than one variant. */
@@ -769,43 +877,7 @@ function hasSiblings(productId: string) {
 export async function splitVariantIntoProduct(variantId: string) {
   await assertAdmin()
 
-  const [variant] = await db
-    .select({
-      id: productVariants.id,
-      productId: productVariants.productId,
-      sku: productVariants.sku,
-      size: productVariants.size,
-    })
-    .from(productVariants)
-    .where(eq(productVariants.id, variantId))
-    .limit(1)
-
-  if (!variant) throw new Error('Хувилбар олдсонгүй')
-
-  const [parent] = await db
-    .select({
-      id: products.id,
-      slug: products.slug,
-      nameMn: products.nameMn,
-      nameEn: products.nameEn,
-      descriptionMn: products.descriptionMn,
-      descriptionEn: products.descriptionEn,
-      categoryId: products.categoryId,
-      brandLine: products.brandLine,
-      status: products.status,
-    })
-    .from(products)
-    .where(eq(products.id, variant.productId))
-    .limit(1)
-
-  if (!parent) throw new Error('Бүтээгдэхүүн олдсонгүй')
-
-  const [siblings] = await db
-    .select({ value: count(productVariants.id) })
-    .from(productVariants)
-    .where(eq(productVariants.productId, parent.id))
-
-  if ((siblings?.value ?? 0) <= 1) throw new Error(SPLIT_SINGLE_MESSAGE)
+  const { variant, parent } = await readSplitSource(variantId)
 
   // The size is what tells the two listings apart; SKU is the fallback for
   // variants that carry no size at all.
@@ -823,6 +895,8 @@ export async function splitVariantIntoProduct(variantId: string) {
     .from(productImages)
     .where(eq(productImages.productId, parent.id))
     .orderBy(asc(productImages.sortOrder))
+    .limit(PRODUCT_IMAGES_MAX + 1)
+  enforceListCap(images, PRODUCT_IMAGES_MAX, 'Зураг')
 
   const productId = crypto.randomUUID()
 
@@ -842,15 +916,7 @@ export async function splitVariantIntoProduct(variantId: string) {
         brandLine: parent.brandLine,
         status: parent.status,
       }),
-      images.length > 0 &&
-        db.insert(productImages).values(
-          images.map((image, i) => ({
-            productId,
-            url: image.url,
-            alt: image.alt,
-            sortOrder: i,
-          })),
-        ),
+      ...insertImages(productId, images),
       // Scoped to the parent it was read under, so a variant moved elsewhere
       // in the meantime is not silently re-parented again.
       db
@@ -868,8 +934,49 @@ export async function splitVariantIntoProduct(variantId: string) {
   return { slug }
 }
 
+/** The variant to split off and the product it hangs off, or a clear refusal. */
+async function readSplitSource(variantId: string) {
+  const [variant] = await db
+    .select({
+      id: productVariants.id,
+      productId: productVariants.productId,
+      sku: productVariants.sku,
+      size: productVariants.size,
+    })
+    .from(productVariants)
+    .where(eq(productVariants.id, variantId))
+    .limit(1)
+
+  if (!variant) throw new Error('Хувилбар олдсонгүй')
+
+  // The parent and its variant count in one round trip.
+  const [[parent], [siblings]] = await db.batch([
+    db
+      .select({
+        id: products.id,
+        slug: products.slug,
+        nameMn: products.nameMn,
+        nameEn: products.nameEn,
+        descriptionMn: products.descriptionMn,
+        descriptionEn: products.descriptionEn,
+        categoryId: products.categoryId,
+        brandLine: products.brandLine,
+        status: products.status,
+      })
+      .from(products)
+      .where(eq(products.id, variant.productId))
+      .limit(1),
+    db.select({ value: count(productVariants.id) }).from(productVariants).where(eq(productVariants.productId, variant.productId)),
+  ])
+  assert(siblings !== undefined, 'count() always returns a row')
+
+  if (!parent) throw new Error('Бүтээгдэхүүн олдсонгүй')
+  if (siblings.value <= 1) throw new Error(SPLIT_SINGLE_MESSAGE)
+  return { variant, parent }
+}
+
 const SPLIT_SINGLE_MESSAGE =
-  'Ганц хувилбартай бүтээгдэхүүнийг салгах шаардлагагүй — энэ нь өөрөө тусдаа бараа'
+  'Ганц хувилбартай бүтээгдэхүүнийг салгах шаардлагагүй. Энэ нь өөрөө тусдаа бараа'
 
 /**
  * Finds a free slug near `base`, appending -2, -3 … until one is unused. The
@@ -878,19 +985,16 @@ const SPLIT_SINGLE_MESSAGE =
  */
 async function uniqueProductSlug(base: string): Promise<string> {
   const seed = base || 'product'
+  const candidates = Array.from({ length: SLUG_CANDIDATES_MAX }, (_, index) => (index === 0 ? seed : `${seed}-${index + 1}`))
+  assert(candidates.length < D1_BOUND_PARAMETERS_MAX, 'the candidate list fits one D1 statement')
 
-  for (let attempt = 1; attempt <= 50; attempt++) {
-    const candidate = attempt === 1 ? seed : `${seed}-${attempt}`
-    const [taken] = await db
-      .select({ id: products.id })
-      .from(products)
-      .where(eq(products.slug, candidate))
-      .limit(1)
+  // One query for every candidate, rather than one round trip per guess.
+  const taken = await db.select({ slug: products.slug }).from(products).where(inArray(products.slug, candidates))
+  const takenSlugs = new Set(taken.map((row) => row.slug))
 
-    if (!taken) return candidate
-  }
-
-  throw new Error('Чөлөөтэй slug олдсонгүй — гараар үүсгэнэ үү')
+  const free = candidates.find((candidate) => !takenSlugs.has(candidate))
+  if (!free) throw new Error('Чөлөөтэй slug олдсонгүй. Гараар үүсгэнэ үү')
+  return free
 }
 
 /**
@@ -914,16 +1018,17 @@ export async function replaceProductImages(
 
   await atomic([
     db.delete(productImages).where(eq(productImages.productId, product.id)),
-    images.length > 0 &&
-      db.insert(productImages).values(
-        images.map((image, i) => ({
-          productId: product.id,
-          url: image.url,
-          alt: image.alt,
-          sortOrder: i,
-        })),
-      ),
+    ...insertImages(product.id, images),
   ])
+}
+
+/** A product's images in list order: the first is what the catalogue shows. */
+function insertImages(productId: string, images: ReadonlyArray<{ url: string; alt: string | null }>) {
+  if (images.length === 0) return []
+  return insertRows(
+    productImages,
+    images.map((image, index) => ({ productId, url: image.url, alt: image.alt, sortOrder: index })),
+  )
 }
 
 export interface ProductUpdate {
@@ -941,7 +1046,7 @@ export interface ProductUpdate {
 export async function updateProductRow(input: ProductUpdate) {
   await assertAdmin()
 
-  await db
+  const updated = await db
     .update(products)
     .set({
       nameMn: input.nameMn,
@@ -952,6 +1057,9 @@ export async function updateProductRow(input: ProductUpdate) {
       status: input.status,
     })
     .where(eq(products.slug, input.slug))
+    .returning({ id: products.id })
 
+  // Without this, a product renamed or deleted meanwhile is "saved" silently.
+  if (updated.length === 0) throw new Error('Бүтээгдэхүүн олдсонгүй')
   return { ok: true as const }
 }

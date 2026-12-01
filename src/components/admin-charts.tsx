@@ -10,17 +10,34 @@
  * data yet, which for a shop that has not launched is the normal case.
  */
 
+import { assert } from '~/lib/assert'
+
 const ACCENT = 'var(--accent)'
 
+/**
+ * The sparklines' drawing height, in viewBox units. Not their size on screen:
+ * they stretch to .spark's CSS height (preserveAspectRatio="none", and the
+ * line keeps its stroke width with non-scaling-stroke).
+ */
+const SPARK_VIEWBOX_HEIGHT = 64
+
+/**
+ * The sparklines plot one value per day of the current month. The bound also
+ * keeps `Math.max(...values)` well inside the engine's argument limit.
+ */
+const SERIES_DAYS_MAX = 31
+
+/**
+ * Each donut slice is drawn 0.22 lighter than the one before it, so a fifth
+ * slice would come out at zero opacity: invisible, yet still taking its share.
+ */
+const DONUT_SLICES_MAX = 4
+
 /** Bar sparkline — daily revenue across the month. */
-export function BarSpark({
-  values,
-  height = 64,
-}: {
-  values: number[]
-  height?: number
-}) {
-  if (values.length === 0) return <ChartEmpty height={height} />
+export function BarSpark({ values }: { values: number[] }) {
+  const height = SPARK_VIEWBOX_HEIGHT
+  assert(values.length <= SERIES_DAYS_MAX, 'BarSpark: more values than days in a month')
+  if (!hasData(values)) return <ChartEmpty />
 
   const max = Math.max(...values, 1)
   const gap = 2
@@ -32,7 +49,6 @@ export function BarSpark({
       className="spark"
       viewBox={`0 0 ${width} ${height}`}
       preserveAspectRatio="none"
-      style={{ height }}
       role="img"
       aria-label={`Өдрийн борлуулалт, ${values.length} хоног`}
     >
@@ -58,14 +74,10 @@ export function BarSpark({
 }
 
 /** Line sparkline — distinct customers per day. */
-export function LineSpark({
-  values,
-  height = 64,
-}: {
-  values: number[]
-  height?: number
-}) {
-  if (values.length === 0) return <ChartEmpty height={height} />
+export function LineSpark({ values }: { values: number[] }) {
+  const height = SPARK_VIEWBOX_HEIGHT
+  assert(values.length <= SERIES_DAYS_MAX, 'LineSpark: more values than days in a month')
+  if (!hasData(values)) return <ChartEmpty />
 
   const width = 100
   const max = Math.max(...values, 1)
@@ -89,7 +101,6 @@ export function LineSpark({
       className="spark"
       viewBox={`0 0 ${width} ${height}`}
       preserveAspectRatio="none"
-      style={{ height }}
       role="img"
       aria-label={`Өдрийн хэрэглэгч, ${values.length} хоног`}
     >
@@ -108,7 +119,7 @@ export function LineSpark({
 
 /** Progress toward the monthly order goal. */
 export function GoalBar({ value, goal }: { value: number; goal: number }) {
-  const pct = goal > 0 ? Math.min((value / goal) * 100, 100) : 0
+  const percent = goal > 0 ? Math.min((value / goal) * 100, 100) : 0
 
   return (
     <div
@@ -118,7 +129,7 @@ export function GoalBar({ value, goal }: { value: number; goal: number }) {
       aria-valuemin={0}
       aria-valuemax={goal}
     >
-      <div className="goal__fill" style={{ width: `${pct}%` }} />
+      <div className="goal__fill" style={{ width: `${percent}%` }} />
     </div>
   )
 }
@@ -140,7 +151,8 @@ export function Donut({
   slices: DonutSlice[]
   size?: number
 }) {
-  const total = slices.reduce((sum, s) => sum + s.value, 0)
+  assert(slices.length <= DONUT_SLICES_MAX, 'Donut: too many slices to tell apart')
+  const total = slices.reduce((sum, slice) => sum + slice.value, 0)
 
   if (total <= 0) {
     return (
@@ -164,9 +176,9 @@ export function Donut({
     >
       <circle cx="21" cy="21" r="15.9" fill="none" stroke="var(--border)" strokeWidth="5" />
       {slices.map((slice, index) => {
-        const pct = (slice.value / total) * CIRCUMFERENCE
-        const dash = `${pct} ${CIRCUMFERENCE - pct}`
-        const el = (
+        const percent = (slice.value / total) * CIRCUMFERENCE
+        const dash = `${percent} ${CIRCUMFERENCE - percent}`
+        const circle = (
           <circle
             key={slice.label}
             cx="21"
@@ -182,13 +194,26 @@ export function Donut({
             opacity={1 - index * 0.22}
           />
         )
-        offset -= pct
-        return el
+        offset -= percent
+        return circle
       })}
     </svg>
   )
 }
 
-function ChartEmpty({ height }: { height: number }) {
-  return <div className="spark spark--empty" style={{ height }} />
+/**
+ * True when a series has something to draw. A month of zeros is drawn as
+ * the empty frame too: as a line it was a red rule along the card's foot
+ * and as bars a faint dashed one, two looks for the same "nothing yet".
+ */
+function hasData(values: number[]): boolean {
+  return values.some((value) => value > 0)
+}
+
+/**
+ * The frame a chart draws in, empty. Its height, like the charts', comes from
+ * .spark in admin.css, so phones can draw them shorter.
+ */
+function ChartEmpty() {
+  return <div className="spark spark--empty" />
 }

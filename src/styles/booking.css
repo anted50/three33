@@ -1,0 +1,1624 @@
+/*
+ * Booking pages, after the V1 designs in Figma ("Three33 — Booking", the V1
+ * section).
+ *
+ * The storefront's own face: mono type, uppercase titles, thin zinc borders,
+ * square corners, black full-width buttons (red to pay). A phone gets one
+ * step per screen under a step bar, with the button in a white dock fixed to
+ * the bottom. From 1000px the storefront comes back around the flow: the
+ * barber photo band, numbered sections, a month calendar, and the order
+ * summary in a right-hand column.
+ *
+ * Every class is bk-prefixed. app.css owns short names like .wrap and .in,
+ * and borrowing one silently restyles the header.
+ */
+
+.bk {
+  --bk-ink: var(--ink);
+  --bk-soft: var(--ink-soft);
+  --bk-muted: var(--muted);
+  --bk-faint: #a1a1aa;
+  --bk-line: var(--border);
+  --bk-fill: var(--surface);
+  --bk-red: var(--accent);
+  --bk-ok: var(--ok);
+  /* The site's edge (--gutter: 12px on a phone, 24px up), so the booking
+     flow lines up with the header above it. */
+  --bk-pad: var(--gutter);
+  /* The phone dock's height, so the page can scroll clear of it. */
+  --bk-dock: 150px;
+}
+
+.bk-main {
+  font-family: var(--font-ui);
+  color: var(--bk-ink);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+/* :where() keeps this reset at zero specificity, so .bk-time and friends win. */
+:where(.bk-main) :where(button, input, textarea) {
+  font: inherit;
+  color: inherit;
+}
+
+.bk-muted {
+  color: var(--bk-muted);
+}
+
+.bk-only-desktop {
+  display: none !important;
+}
+
+/* Small uppercase label, as over the bank grid. */
+.bk-label {
+  font-size: 10.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--bk-muted);
+}
+
+.bk-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 10.5px;
+  color: var(--bk-ink);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* ------------------------------------------------------------- shell */
+
+/* The site header stays on a phone too: its logo and products icon are the
+   only way back to the shop from here. The footer and the photo band are
+   desktop-only (see the media query at the end). */
+.bk > .footer,
+.bk-band {
+  display: none;
+}
+
+/* "УЛААНБААТАР | 2026.10.24 БЯМБА | 18:03" — phone only. */
+.bk-city {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 30px;
+  border-bottom: 1px solid var(--bk-line);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--bk-muted);
+}
+
+.bk-city span + span::before {
+  content: '';
+  display: inline-block;
+  width: 1px;
+  height: 11px;
+  margin: 0 10px;
+  vertical-align: -1px;
+  background: var(--bk-line);
+}
+
+.bk-band {
+  position: relative;
+  height: 200px;
+  overflow: hidden;
+  background: #121212;
+  color: #fff;
+}
+
+.bk-band__photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.45;
+}
+
+.bk-band__in {
+  position: relative;
+  max-width: var(--max-width);
+  margin: 0 auto;
+  padding: 52px var(--gutter) 0;
+}
+
+.bk-band__eyebrow {
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #f87171;
+  margin-bottom: 12px;
+}
+
+.bk-band__title {
+  font-size: 40px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: -0.01em;
+  line-height: 1.05;
+}
+
+.bk-band__meta {
+  margin-top: 16px;
+  font-size: 11.5px;
+  color: #d4d4d8;
+  display: flex;
+  gap: 14px;
+}
+
+.bk-band__meta span + span::before {
+  content: '·';
+  margin-right: 14px;
+}
+
+/* ------------------------------------------------------------- layout */
+
+.bk-flow {
+  padding: 24px var(--bk-pad) calc(var(--bk-dock) + 24px + var(--safe-bottom));
+  min-height: calc(100dvh - var(--header-bar) - 31px);
+}
+
+.bk-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding-top: 20px;
+}
+
+/* One step per screen on a phone. */
+.bk-flow[data-step='service'] .bk-sec--time,
+.bk-flow[data-step='time'] .bk-sec--service {
+  display: none;
+}
+
+/* Payment has no step bar on a phone: the timer leads. */
+.bk-flow[data-step='pay'] .bk-flow__steps {
+  display: none;
+}
+
+.bk-flow[data-step='pay'] .bk-sec {
+  padding-top: 0;
+}
+
+/* ------------------------------------------------------------- steps */
+
+.bk-steps {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  gap: 6px;
+}
+
+.bk-steps__item {
+  flex: 1;
+  min-width: 0;
+  padding-top: 8px;
+  border-top: 2px solid var(--bk-line);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--bk-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bk-steps__item[data-done='true'] {
+  border-top-color: var(--bk-ink);
+}
+
+.bk-steps__item[aria-current='step'] {
+  color: var(--bk-ink);
+  font-weight: 600;
+}
+
+/* A phone shows three steps; payment is its own screen. */
+.bk-steps__item[data-last='true'] {
+  display: none;
+}
+
+/* ------------------------------------------------------------- titles */
+
+.bk-title {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.bk-back {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: -4px;
+  padding: 2px 4px;
+  border: 0;
+  background: none;
+  font-size: 12px;
+  color: var(--bk-soft);
+  cursor: pointer;
+}
+
+.bk-title__h {
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+  text-transform: uppercase;
+}
+
+.bk-title__sub {
+  font-size: 13px;
+  color: var(--bk-soft);
+}
+
+/* Desktop's "1. ҮЙЛЧИЛГЭЭ ........ hint" — hidden on a phone, which has the big title. */
+.bk-sechead {
+  display: none;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+}
+
+.bk-sechead h3 {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.bk-sechead > span {
+  font-size: 11px;
+  color: var(--bk-muted);
+}
+
+/* "Төлбөр төлөх ........ № B-4K7Q" */
+.bk-titlerow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.bk-titlerow .bk-title__h {
+  font-size: 22px;
+}
+
+.bk-titlerow span {
+  font-size: 11.5px;
+  color: var(--bk-muted);
+}
+
+/* "(clock) Үс засалт · 45 мин" under the time step's title. */
+.bk-chip {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--bk-line);
+  font-size: 12px;
+}
+
+.bk-chip svg {
+  color: var(--bk-muted);
+}
+
+.bk-chip span {
+  color: var(--bk-muted);
+}
+
+/* ------------------------------------------------------------- buttons */
+
+.bk-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  height: 52px;
+  padding: 0 20px;
+  border: 1px solid var(--bk-ink);
+  background: var(--bk-ink);
+  color: #fff;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.bk-bar .copy-icon {
+  color: inherit;
+}
+
+.bk-bar .copy-icon--done {
+  color: #4ade80;
+}
+
+.bk-bar[data-tone='red'] {
+  background: var(--bk-red);
+  border-color: var(--bk-red);
+}
+
+.bk-bar[data-tone='light'] {
+  background: #fff;
+  color: var(--bk-ink);
+}
+
+.bk-bar:disabled {
+  background: #d4d4d8;
+  border-color: #d4d4d8;
+  color: #fff;
+  cursor: default;
+}
+
+.bk-bar[data-tone='light']:disabled {
+  background: #fff;
+  border-color: var(--bk-line);
+  color: var(--bk-faint);
+}
+
+.bk-bar:focus-visible {
+  outline: 2px solid var(--bk-red);
+  outline-offset: 3px;
+}
+
+/* ------------------------------------------------------------- dock */
+
+/* On a phone: a white panel fixed to the bottom, over a top border. */
+.bk-dock {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px var(--bk-pad) calc(20px + var(--safe-bottom));
+  background: #fff;
+  border-top: 1px solid var(--bk-line);
+}
+
+.bk-dock__info {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.bk-dock__info > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.bk-dock__info > div[data-end] {
+  align-items: flex-end;
+  text-align: right;
+}
+
+.bk-dock__info small {
+  font-size: 11px;
+  color: var(--bk-muted);
+  text-transform: uppercase;
+}
+
+.bk-dock__info b {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.bk-dock__info b.bk-dock__big {
+  font-size: 16px;
+}
+
+.bk-dock__foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11.5px;
+  color: var(--bk-muted);
+}
+
+.bk-dock__foot .phone-copy {
+  font-weight: 600;
+  color: var(--bk-ink);
+}
+
+/* The fee note on the service step. */
+.bk-note {
+  display: flex;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--bk-fill);
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--bk-soft);
+}
+
+.bk-note svg {
+  flex-shrink: 0;
+  color: var(--bk-muted);
+}
+
+.bk-note b {
+  color: var(--bk-ink);
+}
+
+/* The summary column is just its dock on a phone. */
+.bk-side__card {
+  display: none;
+}
+
+/* ------------------------------------------------------------- services */
+
+.bk-services {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bk-service {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  width: 100%;
+  height: 100%;
+  padding: 16px;
+  border: 1px solid var(--bk-line);
+  background: #fff;
+  text-align: left;
+  cursor: pointer;
+}
+
+.bk-service[aria-pressed='true'] {
+  border-color: var(--bk-ink);
+}
+
+.bk-radio {
+  position: relative;
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  border: 1px solid var(--bk-faint);
+  border-radius: 50%;
+}
+
+.bk-radio[data-on='true'] {
+  border-color: var(--bk-ink);
+}
+
+.bk-radio[data-on='true']::after {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  background: var(--bk-ink);
+}
+
+.bk-service__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.bk-service__name {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.bk-service__desc {
+  font-size: 11.5px;
+  color: var(--bk-muted);
+}
+
+.bk-service__meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 4px;
+  font-size: 11.5px;
+  color: var(--bk-muted);
+}
+
+.bk-service__price {
+  flex-shrink: 0;
+  font-weight: 600;
+}
+
+/* ------------------------------------------------------------- days */
+
+.bk-row7__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.bk-row7__month {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.bk-nav {
+  display: flex;
+  gap: 6px;
+}
+
+.bk-nav button {
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--bk-line);
+  background: #fff;
+  cursor: pointer;
+}
+
+.bk-nav button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.bk-row7__days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.bk-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.bk-day__wd {
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--bk-muted);
+}
+
+.bk-day__sq {
+  width: 100%;
+  aspect-ratio: 1;
+  max-width: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--bk-line);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.bk-day__dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 2px;
+}
+
+.bk-day[data-open='true'] .bk-day__dot {
+  background: var(--bk-ok);
+}
+
+.bk-day:disabled {
+  cursor: default;
+}
+
+.bk-day:disabled .bk-day__sq {
+  background: var(--surface-2);
+  border-color: transparent;
+  color: #c4c4c8;
+  text-decoration: line-through;
+}
+
+.bk-day[data-selected='true'] .bk-day__sq {
+  background: var(--bk-ink);
+  border-color: var(--bk-ink);
+  color: #fff;
+}
+
+.bk-day[data-selected='true'] .bk-day__wd {
+  color: var(--bk-ink);
+  font-weight: 600;
+}
+
+/* The month calendar is desktop's; a phone has the day row. */
+.bk-days__month {
+  display: none;
+}
+
+.bk-cal {
+  border: 1px solid var(--bk-line);
+  padding: 16px;
+}
+
+.bk-cal__grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+  text-align: center;
+}
+
+.bk-cal__wd {
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--bk-muted);
+  padding: 4px 0 10px;
+}
+
+.bk-cal__day {
+  position: relative;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: none;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.bk-cal__day[data-state='open']::after,
+.bk-cal__day[data-state='selected']::after {
+  content: '';
+  position: absolute;
+  bottom: 3px;
+  width: 4px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--bk-ok);
+}
+
+.bk-cal__day[data-state='selected']::after {
+  background: #fff;
+}
+
+.bk-cal__day[data-state='closed'],
+.bk-cal__day[data-state='out'] {
+  color: #c4c4c8;
+  cursor: default;
+}
+
+.bk-cal__day[data-state='closed'] {
+  text-decoration: line-through;
+}
+
+.bk-cal__day[data-today='true'] {
+  font-weight: 700;
+}
+
+.bk-cal__day[data-state='selected'] {
+  background: var(--bk-ink);
+  color: #fff;
+  font-weight: 600;
+}
+
+.bk-cal__day[data-state='open']:hover {
+  background: var(--bk-fill);
+}
+
+/* ------------------------------------------------------------- times */
+
+.bk-when__times {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin-top: 20px;
+}
+
+/* The day's heading is desktop's; on a phone the row above says which day. */
+.bk-dayhead {
+  display: none;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.bk-parts {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.bk-part {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.bk-part__head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--bk-muted);
+}
+
+.bk-times {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.bk-time {
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--bk-line);
+  background: #fff;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.bk-time[data-selected='true'] {
+  background: var(--bk-ink);
+  border-color: var(--bk-ink);
+  color: #fff;
+  font-weight: 600;
+}
+
+.bk-alert {
+  display: flex;
+  gap: 10px;
+  padding: 14px 16px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.bk-alert svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.bk-alert > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.bk-alert b {
+  font-weight: 600;
+}
+
+.bk-alert[data-tone='red'] {
+  background: var(--accent-tint);
+  border: 1px solid #f5c2c4;
+  color: var(--danger);
+}
+
+.bk-alert[data-tone='grey'] {
+  background: var(--bk-fill);
+  color: var(--bk-soft);
+}
+
+.bk-alert[data-tone='grey'] b {
+  color: var(--bk-ink);
+}
+
+.bk-empty {
+  padding: 8px 0;
+  line-height: 1.6;
+}
+
+/* ------------------------------------------------------------- cards, form */
+
+.bk-card {
+  border: 1px solid var(--bk-line);
+  background: #fff;
+}
+
+.bk-card__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--bk-line);
+  font-size: 10.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--bk-muted);
+}
+
+.bk-card__head b {
+  font-weight: 600;
+  color: var(--bk-ink);
+}
+
+.bk-card__head .bk-link {
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.bk-kv {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px;
+  font-size: 12.5px;
+}
+
+.bk-kv + .bk-kv {
+  border-top: 1px solid var(--bk-line);
+}
+
+.bk-kv span {
+  color: var(--bk-muted);
+}
+
+.bk-kv b {
+  font-weight: 600;
+  text-align: right;
+}
+
+.bk-kv b[data-tone='ok'] {
+  color: var(--bk-ok);
+}
+
+/* The date tile: black month band over a big day, in a black frame. */
+.bk-date {
+  width: 64px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  border: 1px solid var(--bk-ink);
+  text-align: center;
+}
+
+.bk-date small {
+  padding: 3px 0;
+  background: var(--bk-ink);
+  color: #fff;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.bk-date b {
+  padding: 4px 0;
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.bk-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.bk-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.bk-field__top {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 11px;
+}
+
+.bk-field__label {
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--bk-soft);
+}
+
+.bk-field__hint {
+  color: var(--bk-muted);
+}
+
+.bk-field input,
+.bk-field textarea,
+.bk-input {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 14px;
+  border: 1px solid var(--bk-line);
+  background: #fff;
+  outline: none;
+  font-size: 16px; /* 16+ keeps iOS from zooming on focus */
+  color: var(--bk-ink);
+}
+
+.bk-field textarea {
+  min-height: 68px;
+  padding: 12px 14px;
+  resize: vertical;
+}
+
+.bk-field input::placeholder,
+.bk-field textarea::placeholder {
+  color: var(--bk-faint);
+}
+
+/* "+976 | 9914 1630": the prefix and the input share one frame. */
+.bk-input {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.bk-input__prefix {
+  padding-right: 10px;
+  border-right: 1px solid var(--bk-line);
+  color: var(--bk-muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.bk-field .bk-input input {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+}
+
+.bk-field input:focus,
+.bk-field textarea:focus,
+.bk-input:focus-within {
+  border-color: var(--bk-ink);
+}
+
+.bk-field[data-invalid='true'] input,
+.bk-field[data-invalid='true'] .bk-input {
+  border-color: var(--bk-red);
+}
+
+.bk-field .bk-input input:focus {
+  border: 0;
+}
+
+.bk-field__error {
+  font-size: 11.5px;
+  color: var(--bk-red);
+}
+
+/* ------------------------------------------------------------- payment */
+
+.bk-timer {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 16px;
+  background: var(--bk-ink);
+  color: #fff;
+}
+
+.bk-timer__left {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bk-timer__label {
+  font-size: 10.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--bk-faint);
+}
+
+.bk-timer__track {
+  display: block;
+  height: 2px;
+  background: #3f3f46;
+}
+
+.bk-timer__track i {
+  display: block;
+  height: 2px;
+  background: var(--bk-red);
+  transition: width 1s linear;
+}
+
+.bk-timer__clock {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.bk-pay {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.bk-qr {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 18px;
+  border: 1px solid var(--bk-line);
+}
+
+.bk-qr img {
+  width: 196px;
+  height: 196px;
+  margin-bottom: 10px;
+  image-rendering: pixelated;
+}
+
+.bk-qr__amount {
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.bk-qr small {
+  font-size: 11px;
+  color: var(--bk-muted);
+}
+
+.bk-banks__list {
+  list-style: none;
+  padding: 0;
+  margin-top: 16px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.bk-bank {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 4px 8px;
+  border: 1px solid var(--bk-line);
+  font-size: 9.5px;
+  color: var(--bk-soft);
+  text-align: center;
+  text-decoration: none;
+}
+
+.bk-bank img {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+}
+
+.bk-bank__dot {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--bk-fill);
+}
+
+.bk-waiting {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--bk-soft);
+}
+
+.bk-waiting__dots {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.bk-waiting__dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--bk-red);
+  animation: bk-pulse 1.2s ease-in-out infinite;
+}
+
+.bk-waiting__dots i:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.bk-waiting__dots i:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+@keyframes bk-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+
+/* ------------------------------------------------------------- done, states */
+
+.bk-done {
+  padding: 36px var(--bk-pad) calc(var(--bk-dock) + 24px + var(--safe-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.bk-done__head {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.bk-okbox {
+  width: 64px;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bk-ink);
+  color: #fff;
+}
+
+.bk-eyebrow {
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--bk-red);
+}
+
+.bk-done__title {
+  font-size: 30px;
+}
+
+.bk-done__text {
+  color: var(--bk-soft);
+  line-height: 1.5;
+}
+
+.bk-done__text b {
+  color: var(--bk-ink);
+  font-weight: 600;
+}
+
+.bk-done__text .phone-copy {
+  font-weight: 600;
+  color: var(--bk-ink);
+}
+
+.bk-done__side {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.bk-ticket__when {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  border-bottom: 1px solid var(--bk-line);
+}
+
+.bk-ticket__when > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.bk-ticket__when b {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.bk-ticket__when span {
+  font-size: 12px;
+  color: var(--bk-muted);
+}
+
+.bk-address {
+  display: flex;
+  gap: 10px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.bk-address svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.bk-center {
+  min-height: calc(100dvh - var(--header-bar) - 31px - var(--bk-dock));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 40px 36px;
+  text-align: center;
+  line-height: 1.5;
+}
+
+.bk-center__title {
+  font-size: 20px;
+  font-weight: 600;
+  text-transform: uppercase;
+  line-height: 1.25;
+}
+
+.bk-center__clock {
+  font-size: 44px;
+  font-weight: 600;
+  color: #c4c4c8;
+  font-variant-numeric: tabular-nums;
+}
+
+.bk-center__fine {
+  font-size: 11px;
+  color: var(--bk-muted);
+}
+
+.bk-skeleton {
+  margin-top: 20px;
+  height: 360px;
+  background: linear-gradient(90deg, #f4f4f5 0%, #ececee 50%, #f4f4f5 100%);
+  background-size: 200% 100%;
+  animation: bk-shimmer 1.2s linear infinite;
+}
+
+@keyframes bk-shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bk-skeleton,
+  .bk-waiting__dots i {
+    animation: none;
+  }
+}
+
+/* ------------------------------------------------------------- desktop */
+
+@media (min-width: 1000px) {
+  .bk > .footer,
+  .bk-band {
+    display: block;
+  }
+
+  .bk-city,
+  .bk-only-mobile {
+    display: none !important;
+  }
+
+  .bk-only-desktop {
+    display: revert !important;
+  }
+
+  /* The header is sticky; let the band, not the header, own the top. */
+  .bk > .header {
+    position: relative;
+  }
+
+  .bk-flow {
+    max-width: var(--max-width);
+    margin: 0 auto;
+    padding: 36px var(--gutter) 96px;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 316px;
+    column-gap: 36px;
+    row-gap: 36px;
+    align-items: start;
+  }
+
+  .bk-flow__steps,
+  .bk-flow[data-step='pay'] .bk-flow__steps {
+    display: block;
+    grid-column: 1 / -1;
+  }
+
+  .bk-steps {
+    gap: 8px;
+  }
+
+  .bk-steps__item {
+    font-size: 10.5px;
+    padding-top: 10px;
+  }
+
+  .bk-steps__item[data-last='true'] {
+    display: block;
+  }
+
+  .bk-sec,
+  .bk-flow[data-step='pay'] .bk-sec {
+    padding-top: 0;
+    gap: 16px;
+  }
+
+  .bk-sechead {
+    display: flex;
+  }
+
+  .bk-flow[data-step] .bk-sec--service,
+  .bk-flow[data-step] .bk-sec--time {
+    display: flex;
+  }
+
+  .bk-sec--time {
+    margin-top: 40px;
+  }
+
+  .bk-services {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .bk-service:hover {
+    border-color: var(--bk-ink);
+  }
+
+  /* Month calendar beside the day's times; the day row is phone-only. */
+  .bk-when {
+    display: grid;
+    grid-template-columns: 300px minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+  }
+
+  .bk-row7 {
+    display: none;
+  }
+
+  .bk-days__month {
+    display: block;
+  }
+
+  .bk-when__times {
+    margin-top: 0;
+    gap: 14px;
+  }
+
+  .bk-dayhead {
+    display: block;
+  }
+
+  .bk-parts {
+    gap: 14px;
+  }
+
+  .bk-times {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .bk-time {
+    width: 52px;
+    height: 36px;
+    font-size: 12px;
+  }
+
+  .bk-time:hover:not([data-selected='true']) {
+    border-color: var(--bk-ink);
+  }
+
+  .bk-fields {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px 18px;
+  }
+
+  .bk-field[data-wide='true'] {
+    grid-column: 1 / -1;
+  }
+
+  /* The summary column. */
+  .bk-side {
+    position: sticky;
+    top: 24px;
+  }
+
+  .bk-side__card {
+    display: block;
+    border: 1px solid var(--bk-line);
+    background: #fff;
+  }
+
+  .bk-side__card .bk-kv {
+    padding: 12px 18px;
+  }
+
+  .bk-side__card .bk-kv + .bk-kv {
+    border-top-style: solid;
+  }
+
+  .bk-side__card .bk-card__head {
+    padding: 14px 18px;
+  }
+
+  .bk-side__total {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding: 20px 18px 16px;
+    border-top: 1px solid var(--bk-line);
+    font-size: 11px;
+    color: var(--bk-muted);
+  }
+
+  .bk-side__total b {
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--bk-ink);
+  }
+
+  .bk-side__action {
+    padding: 0 18px;
+  }
+
+  .bk-side__action .bk-bar {
+    height: 46px;
+    font-size: 12px;
+  }
+
+  .bk-side__note {
+    padding: 16px 18px 18px;
+    font-size: 10.5px;
+    line-height: 1.55;
+    color: var(--bk-muted);
+  }
+
+  /* The phone dock becomes an ordinary block; inside the summary column it isn't needed. */
+  .bk-dock {
+    position: static;
+    padding: 0;
+    border: 0;
+    max-width: 520px;
+    margin: 0 auto 96px;
+    width: 100%;
+  }
+
+  .bk-side .bk-dock {
+    display: none;
+  }
+
+  /* Payment: the QR beside the banks, in one bordered card. */
+  .bk-timer {
+    padding: 18px;
+  }
+
+  .bk-timer__label {
+    font-size: 10px;
+  }
+
+  .bk-timer__track {
+    display: none;
+  }
+
+  .bk-pay {
+    display: grid;
+    grid-template-columns: 272px minmax(0, 1fr);
+    gap: 28px;
+    align-items: start;
+    padding: 26px;
+    border: 1px solid var(--bk-line);
+  }
+
+  .bk-qr small {
+    font-size: 10.5px;
+  }
+
+  .bk-banks__lead {
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .bk-banks__sub {
+    margin-top: 10px;
+    font-size: 11.5px;
+    color: var(--bk-muted);
+  }
+
+  .bk-bank {
+    padding: 12px 6px 10px;
+    font-size: 10px;
+  }
+
+  .bk-banks .bk-waiting {
+    justify-content: flex-start;
+    margin-top: 20px;
+    font-size: 11px;
+  }
+
+  /* Done: the message left, the ticket right. */
+  .bk-done {
+    max-width: var(--max-width);
+    margin: 0 auto;
+    padding: 64px var(--gutter) 120px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 64px;
+    align-items: start;
+  }
+
+  .bk-done__title {
+    font-size: 40px;
+  }
+
+  .bk-done__text {
+    max-width: 460px;
+  }
+
+  .bk-done__actions {
+    display: flex !important;
+    gap: 12px;
+    margin-top: 12px;
+  }
+
+  .bk-done__actions .bk-bar {
+    width: auto;
+    padding: 0 24px;
+  }
+
+  .bk-ticket {
+    border-color: var(--bk-ink);
+  }
+
+  .bk-ticket .bk-card__head {
+    padding: 16px 24px;
+    background: var(--bk-ink);
+    border-color: var(--bk-ink);
+    color: #fff;
+  }
+
+  .bk-ticket .bk-card__head b {
+    color: #fff;
+  }
+
+  .bk-ticket__when {
+    padding: 28px 24px;
+    border-bottom-style: dashed;
+  }
+
+  .bk-ticket__when b {
+    font-size: 22px;
+  }
+
+  .bk-ticket .bk-kv {
+    padding: 12px 20px;
+  }
+
+  .bk-center {
+    min-height: 0;
+    max-width: 520px;
+    margin: 0 auto;
+    padding: 96px var(--gutter) 32px;
+  }
+
+  .bk-center__title {
+    font-size: 24px;
+  }
+}

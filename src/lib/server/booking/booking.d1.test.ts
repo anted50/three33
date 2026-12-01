@@ -1,8 +1,9 @@
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '~/db'
-import { appointments, availability } from '~/db/schema'
+import { appointments, availability, settings } from '~/db/schema'
 import { apiErrorFromDb } from '../api/db-errors'
+import { QpayError } from '../payments/qpay/client'
 
 /**
  * Booking on a real local D1: one barber, his services and open windows,
@@ -23,8 +24,10 @@ vi.mock('./emails/confirmation', () => ({ sendConfirmation }))
 const sendRescheduled = vi.fn(async () => 'sent' as const)
 const sendCancelled = vi.fn(async () => 'sent' as const)
 vi.mock('./emails/changes', () => ({ sendRescheduled, sendCancelled }))
+const notifyAdmins = vi.fn(async () => ({ sent: 1, failed: 0 }))
+vi.mock('../push/notify', () => ({ notifyAdmins }))
 
-const { saveBookingFee } = await import('../settings')
+const { saveBookingFee, saveHoldMinutes, saveSlotStep } = await import('../settings')
 const { createService, updateService } = await import('./services')
 const { applySchedule, deleteWindow, getSchedule } = await import('./schedule')
 const { bookingOptions, availableSlots } = await import('./public')
@@ -33,6 +36,8 @@ const { checkBookingFee } = await import('./fee')
 const { bookingStatus } = await import('./status')
 const { listAppointments, reschedule, cancel, resendConfirmation, createAdminBooking } = await import('./appointments')
 const { sweepBooking } = await import('./sweep')
+const { sendReminders } = await import('./notifications')
+const { saveReminderMinutes } = await import('../settings')
 
 const rejection = (p: Promise<unknown>) =>
   p.then(
@@ -68,6 +73,7 @@ beforeEach(() => {
   sendConfirmation.mockClear()
   sendRescheduled.mockClear()
   sendCancelled.mockClear()
+  notifyAdmins.mockClear()
 })
 
 describe('setup by the barber', () => {
@@ -84,6 +90,28 @@ describe('setup by the barber', () => {
     const options = await bookingOptions()
     expect(options.bookingFee).toBe(1_000_000)
     expect(options.services).toEqual([expect.objectContaining({ name: 'Haircut', durationMinutes: 45, price: 3_500_000 })])
+  })
+
+  it('applies a long schedule: more windows than one D1 statement may bind', async () => {
+    // Goal: D1 caps a statement at 100 bound parameters; 60 windows of three
+    // each must still land, split across statements in one batch.
+    const days = await applySchedule({ entries: [{ from: '2031-01-01', to: '2031-03-01', start: '10:00', end: '18:00' }] })
+    expect(days).toHaveLength(60)
+    expect(days.every((day) => day.windows.length === 1)).toBe(true)
+  })
+
+  it('refuses one change that touches more than 93 days in all', async () => {
+    // Goal: the bound is on the whole request, not each entry — two entries
+    // a year apart are 120 days of rewriting.
+    const error = await rejection(
+      applySchedule({
+        entries: [
+          { from: '2032-01-01', to: '2032-03-01', start: '10:00', end: '18:00' },
+          { from: '2033-01-01', to: '2033-03-01', start: '10:00', end: '18:00' },
+        ],
+      }),
+    )
+    expect(error).toMatchObject({ status: 400 })
   })
 
   it('replaces a day as a whole; windows never overlap', async () => {
@@ -116,6 +144,34 @@ describe('setup by the barber', () => {
 })
 
 describe('a customer booking', () => {
+  it('offers start times on the gap admin chose', async () => {
+    await saveSlotStep(45)
+    try {
+      const { days } = await availableSlots({ serviceId: haircut.id, from: '2030-01-26', days: 1 })
+      expect(days[0]!.slots.slice(0, 3).map((slot) => slot.toISOString())).toEqual([at(26, '10:00'), at(26, '10:45'), at(26, '11:30')])
+    } finally {
+      await saveSlotStep(15)
+    }
+  })
+
+  it('gives a new hold the payment time admin chose; a waiting hold keeps its own', async () => {
+    await saveHoldMinutes(5)
+    try {
+      const before = Date.now()
+      const held = await createBooking({ serviceId: haircut.id, startsAt: at(25, '10:00'), ...customer() })
+      const length = new Date(held.expiresAt).getTime() - before
+      expect(length).toBeGreaterThan(4.9 * 60_000)
+      expect(length).toBeLessThanOrEqual(5 * 60_000 + 2000)
+
+      await saveHoldMinutes(30)
+      const status = await bookingStatus(held.bookingNo, held.token)
+      expect(status.expiresAt).toEqual(held.expiresAt)
+      expect(status.heldAt).toBeInstanceOf(Date)
+    } finally {
+      await saveHoldMinutes(15)
+    }
+  })
+
   it('only offers times inside open windows, around existing bookings', async () => {
     await confirmedBooking(haircut.id, at(3, '11:00'))
     const { days } = await availableSlots({ serviceId: haircut.id, from: '2030-01-03', days: 1 })
@@ -153,6 +209,20 @@ describe('a customer booking', () => {
     expect(await rejection(createBooking({ serviceId: haircut.id, startsAt: at(5, '14:00'), ...someone }))).toMatchObject({
       code: 'HOLD_EXISTS',
     })
+  })
+
+  it('one customer racing two holds from two tabs: one is kept, the other hears HOLD_EXISTS', async () => {
+    // Goal: the one-hold-per-customer rule holds under a race, not just
+    // sequentially. Both requests pass the read-time check; the batch guard
+    // must stop the second.
+    const someone = customer()
+    const results = await Promise.allSettled([
+      createBooking({ serviceId: haircut.id, startsAt: at(7, '10:00'), ...someone }),
+      createBooking({ serviceId: haircut.id, startsAt: at(7, '14:00'), ...someone }),
+    ])
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
+    const lost = results.find((r) => r.status === 'rejected') as PromiseRejectedResult
+    expect(lost.reason).toMatchObject({ code: 'HOLD_EXISTS' })
   })
 
   it('two customers racing for one time: one holds it, the other hears TIME_TAKEN', async () => {
@@ -285,5 +355,118 @@ describe('the sweep', () => {
     expect(await db.select().from(appointments).where(eq(appointments.bookingNo, unpaid.bookingNo))).toHaveLength(0)
     expect((await bookingStatus(latePaid.bookingNo, latePaid.token)).state).toBe('confirmed')
     expect(qpay.cancelInvoice).toHaveBeenCalled()
+  })
+
+  const unpaidAnswer = { outcome: 'unpaid', paidAmount: 0, providerPaymentId: null, raw: {} }
+
+  it('frees an expired hold\'s slot when someone next lists free times, with no job run', async () => {
+    const held = await createBooking({ serviceId: haircut.id, startsAt: at(27, '10:00'), ...customer() })
+    const daySlots = async () => (await availableSlots({ serviceId: haircut.id, from: '2030-01-27', days: 1 })).days[0]!.slots.map((s) => s.toISOString())
+    expect(await daySlots()).not.toContain(at(27, '10:00'))
+
+    await db.update(appointments).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(appointments.bookingNo, held.bookingNo))
+    qpay.checkInvoice.mockResolvedValue(unpaidAnswer)
+    expect(await daySlots()).toContain(at(27, '10:00'))
+    expect(await db.select().from(appointments).where(eq(appointments.bookingNo, held.bookingNo))).toHaveLength(0)
+    expect(qpay.cancelInvoice).toHaveBeenCalled()
+  })
+
+  it('lets someone book a time whose hold just expired', async () => {
+    const first = await createBooking({ serviceId: haircut.id, startsAt: at(28, '10:00'), ...customer() })
+    await db.update(appointments).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(appointments.bookingNo, first.bookingNo))
+    qpay.checkInvoice.mockResolvedValue(unpaidAnswer)
+
+    const second = await createBooking({ serviceId: haircut.id, startsAt: at(28, '10:00'), ...customer() })
+    expect(second.bookingNo).not.toBe(first.bookingNo)
+    expect(await db.select().from(appointments).where(eq(appointments.bookingNo, first.bookingNo))).toHaveLength(0)
+  })
+
+  it('deletes a hold whose invoice QPay no longer has: nothing could be paid against it', async () => {
+    const held = await createBooking({ serviceId: haircut.id, startsAt: at(30, '10:00'), ...customer() })
+    await db.update(appointments).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(appointments.bookingNo, held.bookingNo))
+    qpay.checkInvoice.mockResolvedValue(unpaidAnswer)
+    qpay.cancelInvoice.mockRejectedValueOnce(new QpayError('not found', 422, 'INVOICE_NOTFOUND'))
+
+    expect(await sweepBooking()).toMatchObject({ holdsDeleted: 1, holdsKept: 0 })
+    expect(await db.select().from(appointments).where(eq(appointments.bookingNo, held.bookingNo))).toHaveLength(0)
+  })
+
+  it('does not ask QPay about a kept hold on every request, only once a minute', async () => {
+    const held = await createBooking({ serviceId: haircut.id, startsAt: at(30, '14:00'), ...customer() })
+    await db.update(appointments).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(appointments.bookingNo, held.bookingNo))
+    // Part of the fee arrived: the sweep keeps the hold for a person to sort out.
+    qpay.checkInvoice.mockResolvedValue({ outcome: 'underpaid', paidAmount: 100, providerPaymentId: null, raw: {} })
+
+    const list = () => availableSlots({ serviceId: haircut.id, from: '2030-01-30', days: 1 })
+    await list()
+    expect(qpay.checkInvoice).toHaveBeenCalledTimes(1)
+    await list()
+    await list()
+    expect(qpay.checkInvoice).toHaveBeenCalledTimes(1)
+    expect(await db.select().from(appointments).where(eq(appointments.bookingNo, held.bookingNo))).toHaveLength(1)
+
+    // Leave nothing pending behind for later tests.
+    await db.delete(appointments).where(eq(appointments.bookingNo, held.bookingNo))
+  })
+
+  it('stands aside while another sweep holds the lease, and keeps the hold', async () => {
+    const held = await createBooking({ serviceId: haircut.id, startsAt: at(29, '10:00'), ...customer() })
+    await db.update(appointments).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(appointments.bookingNo, held.bookingNo))
+    qpay.checkInvoice.mockResolvedValue(unpaidAnswer)
+    const lease = String(Date.now() + 60_000)
+    await db.insert(settings).values({ key: 'booking_sweep_lease', value: lease }).onConflictDoUpdate({ target: settings.key, set: { value: lease } })
+
+    try {
+      expect(await sweepBooking()).toMatchObject({ skipped: true, holdsDeleted: 0 })
+      expect(await db.select().from(appointments).where(eq(appointments.bookingNo, held.bookingNo))).toHaveLength(1)
+    } finally {
+      await db.update(settings).set({ value: '0' }).where(eq(settings.key, 'booking_sweep_lease'))
+    }
+    // The lease free again, the next sweep retires it.
+    expect(await sweepBooking()).toMatchObject({ holdsDeleted: 1 })
+  })
+})
+
+describe('notifying the barber', () => {
+  it('announces a new online booking once, when its fee is paid', async () => {
+    await confirmedBooking(haircut.id, at(27, '16:00'))
+    await vi.waitFor(() => expect(notifyAdmins).toHaveBeenCalledTimes(1))
+    expect(notifyAdmins).toHaveBeenCalledWith(expect.objectContaining({ title: 'Шинэ захиалга', url: '/admin/bookings' }))
+  })
+
+  /** A booked admin appointment `minutes` from now (admin bookings may be any time). */
+  const bookIn = (minutes: number) =>
+    createAdminBooking({
+      serviceId: haircut.id,
+      startsAt: new Date(Math.ceil((Date.now() + minutes * 60_000) / 60_000) * 60_000).toISOString(),
+      customerName: `Client in ${minutes}`,
+      customerPhone: String(phoneSeq++),
+    })
+
+  it('reminds about the next client once, inside the lead time only, and again after a move', async () => {
+    await saveReminderMinutes(15)
+    const soon = await bookIn(10)
+    const later = await bookIn(56) // after soon ends (45-minute haircut)
+    const cancelledSoon = await bookIn(12 * 60) // well away from `soon`, then moved into range below
+    await cancel(cancelledSoon.id)
+    expect(notifyAdmins).not.toHaveBeenCalled() // admin bookings aren't announced
+
+    expect(await sendReminders()).toEqual({ reminded: 1 })
+    expect(notifyAdmins).toHaveBeenCalledWith(expect.objectContaining({ body: expect.stringContaining('Client in 10'), tag: `reminder-${soon.id}` }))
+    expect(await sendReminders()).toEqual({ reminded: 0 })
+
+    // 56 minutes out is inside a 60-minute lead.
+    await saveReminderMinutes(60)
+    expect(await sendReminders()).toEqual({ reminded: 1 })
+    expect(notifyAdmins).toHaveBeenLastCalledWith(expect.objectContaining({ tag: `reminder-${later.id}` }))
+
+    // Moved: a new time gets a new reminder. Later goes first, to make room.
+    await cancel(later.id)
+    await reschedule(soon.id, { startsAt: new Date(Math.ceil((Date.now() + 50 * 60_000) / 60_000) * 60_000).toISOString() })
+    expect(await sendReminders()).toEqual({ reminded: 1 })
+    expect(notifyAdmins).toHaveBeenCalledTimes(3)
+
+    await saveReminderMinutes(15)
+    await cancel(soon.id)
   })
 })

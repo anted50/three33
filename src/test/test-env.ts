@@ -27,5 +27,8 @@ const TEST_ENV: Record<string, string> = {
   STOREPAY_STORE_ID: '',
   STOREPAY_CALLBACK_SECRET: '',
   JOBS_API_TOKEN: '',
+  // No real push: notify.ts prints instead; push tests mock the keys.
+  VAPID_PUBLIC_KEY: '',
+  VAPID_PRIVATE_KEY: '',
 }
 for (const [key, value] of Object.entries(TEST_ENV)) process.env[key] = value

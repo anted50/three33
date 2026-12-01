@@ -1,39 +1,39 @@
-import { SESSION_COOKIE, sessionCookieOptions } from '../cookies'
+import { SESSION_COOKIE } from '../cookies'
 
 /**
- * API routes return plain Responses, so they read and write the session
- * cookie themselves rather than through TanStack's request-scoped helpers.
+ * API routes return plain Responses, so they read the session cookie
+ * themselves rather than through TanStack's request-scoped helpers.
  * Same name and attributes as the admin login — see cookies.ts — so one
  * sign-in works for /admin and /barber alike.
  */
 
-export function readCookie(request: Request, name: string): string | null {
+function readCookie(request: Request, name: string): string | null {
   const header = request.headers.get('cookie')
   if (!header) return null
+  // Bounded by the header itself; Workers cap request headers at 128 KB.
   for (const part of header.split(';')) {
-    const eq = part.indexOf('=')
-    if (eq === -1) continue
-    if (part.slice(0, eq).trim() === name) {
-      return decodeURIComponent(part.slice(eq + 1).trim())
+    const separatorIndex = part.indexOf('=')
+    if (separatorIndex === -1) continue
+    if (part.slice(0, separatorIndex).trim() === name) {
+      return decodeCookieValue(part.slice(separatorIndex + 1).trim())
     }
   }
   return null
 }
 
+/**
+ * A value that is not valid percent-encoding cannot be a session token we
+ * issued, so it reads as no cookie (401) rather than a URIError (500).
+ */
+function decodeCookieValue(value: string): string | null {
+  try {
+    return decodeURIComponent(value)
+  } catch (error) {
+    if (error instanceof URIError) return null
+    throw error
+  }
+}
+
 export function readSessionToken(request: Request): string | null {
   return readCookie(request, SESSION_COOKIE)
 }
-
-export function sessionCookie(token: string, maxAge = sessionCookieOptions.maxAge): string {
-  const parts = [
-    `${SESSION_COOKIE}=${encodeURIComponent(token)}`,
-    `Path=${sessionCookieOptions.path ?? '/'}`,
-    `Max-Age=${maxAge ?? 0}`,
-    'HttpOnly',
-    'SameSite=Lax',
-  ]
-  if (sessionCookieOptions.secure) parts.push('Secure')
-  return parts.join('; ')
-}
-
-export const clearedSessionCookie = () => sessionCookie('', 0)

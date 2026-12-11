@@ -8,7 +8,6 @@ import {
   useRouter,
   useRouterState,
 } from '@tanstack/react-router'
-import adminCss from '~/styles/admin.css?url'
 import { usePageScrollLock } from '~/lib/scroll-lock'
 import { adminLogout, checkAdminSession } from '~/lib/server/admin/auth'
 import {
@@ -47,7 +46,6 @@ const SIDE_RESTORE_SCRIPT = `try{if(localStorage.getItem('${SIDE_STORAGE_KEY}')=
  */
 export const Route = createFileRoute('/admin')({
   head: () => ({
-    links: [{ rel: 'stylesheet', href: adminCss }],
     meta: [{ title: 'Admin — Three33' }],
     // In the head, so it runs before the sidebar is parsed, let alone painted.
     scripts: [{ children: SIDE_RESTORE_SCRIPT }],
@@ -61,6 +59,60 @@ export const Route = createFileRoute('/admin')({
   },
   component: AdminShell,
 })
+
+/**
+ * Phones get a 12px gutter instead of the site's 24px: the admin is tables
+ * and forms, and every pixel of width is a column that fits. Every edge in
+ * the shell keys off --gutter (bar, menu rows, page, cards, table cells), so
+ * they all move together and stay aligned. --adm-bar is the phone bar's
+ * height, where the menu starts under it.
+ *
+ * Desktop-first, unlike the storefront, since this is used at a desk. It
+ * still collapses to a single column: a barber checking whether an order
+ * came in will do that on a phone. Phones stack the bar over the page; the
+ * page takes the spare height, or min-height would stretch the bar's rows.
+ * From 900px the sidebar is a column, cut to 64px of icons when collapsed
+ * (the `adm-collapsed:` variant, keyed off <html data-adm-side>).
+ */
+const SHELL_CLASS =
+  'grid min-h-screen grid-cols-[1fr] grid-rows-[auto_1fr] bg-white text-ink [--adm-bar:57px] max-lg:[--gutter:12px] lg:grid-cols-[236px_1fr] lg:grid-rows-[auto] lg:transition-[grid-template-columns] lg:duration-200 motion-reduce:transition-none adm-collapsed:lg:grid-cols-[64px_1fr]'
+
+/**
+ * Phones: one bar, pinned to the top, with the logo and a burger that names
+ * the open section. A grid item sizes to its content by default; min-w-0 is
+ * what keeps the nav's full width from stretching the whole admin below
+ * 900px instead of the nav scrolling. From 900px a flex column, whose labels
+ * shrink with the column instead of spilling over the page; clip, not
+ * hidden, so the sidebar does not become a scroller.
+ */
+const SIDE_CLASS =
+  'group/side sticky top-0 z-40 grid pb-0 min-h-14 min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 border-b border-border bg-white px-(--gutter) lg:flex lg:h-screen lg:flex-col lg:items-stretch lg:gap-7 lg:overflow-x-clip lg:border-r lg:border-b-0 lg:py-6.5 adm-collapsed:lg:px-2'
+
+/**
+ * The section nav is the storefront's category rail: plain rows split by
+ * hairlines, in spaced capitals, the open one filled red with white text, so
+ * the one red block is always "you are here".
+ *
+ * Capitals also centre the icons: lower-case Cyrillic sits low in its line
+ * box, so a centred icon looked a pixel or two high beside it. Capitals fill
+ * the middle of the box, where the icon's centre is.
+ */
+const NAV_LINK_CLASS =
+  'flex items-center gap-3 border-b border-border px-3 py-3.5 text-xs leading-snug font-medium tracking-widest whitespace-nowrap text-ink-soft uppercase transition-colors focus-visible:-outline-offset-3 hover:not-data-[active=true]:bg-surface hover:not-data-[active=true]:text-ink data-[active=true]:border-b-brand data-[active=true]:bg-brand data-[active=true]:font-semibold data-[active=true]:text-white data-[active=true]:focus-visible:outline-white adm-collapsed:lg:justify-center adm-collapsed:lg:px-0 [&_svg]:block [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground [&_svg]:transition-colors data-[active=true]:[&_svg]:text-white'
+
+/**
+ * A section's label. Collapsed, it stays in the page for screen readers and
+ * the links carry a tooltip (title), so a section is still named.
+ */
+const NAV_LABEL_CLASS = 'adm-collapsed:lg:sr-only'
+
+/** The sign-out icon in the top bar: a 38px square that fills on hover. */
+const SIGNOUT_BAR_CLASS =
+  'flex size-9.5 items-center justify-center rounded-md text-muted-foreground hover:bg-surface hover:text-brand'
+
+/** The menu's sign-out row: icon and word, a full row under the sections. Phones only. */
+const SIGNOUT_ROW_CLASS =
+  'flex items-center justify-start gap-3 border-b border-border px-(--gutter) py-3.5 text-xs tracking-widest text-ink-soft uppercase hover:text-brand lg:hidden'
 
 const DASHBOARD_LABEL = 'Хяналтын самбар'
 
@@ -95,7 +147,7 @@ function AdminShell() {
   if (!isAdmin) return <Outlet />
 
   return (
-    <div className="adm">
+    <div className={SHELL_CLASS}>
       <AdminSidebar
         menuOpen={menuOpen}
         onToggleMenu={() => setMenuOpen((open) => !open)}
@@ -104,20 +156,25 @@ function AdminShell() {
         adminName={adminName}
       />
 
-      <div className="adm__body">
-        <header className="adm__topbar">
-          <nav className="adm__crumbs">
-            <Link to="/admin">Admin</Link>
+      <div className="flex min-w-0 flex-col">
+        {/* Phones: the open tab names the page and sign-out sits by the
+            logo, so the top bar would only repeat them. */}
+        <header className="hidden items-center justify-between gap-4 border-b border-border bg-white px-8 py-4.5 lg:flex">
+          <nav className="flex items-center gap-2.5 text-base text-muted-foreground">
+            <Link to="/admin" className="hover:text-brand">
+              Admin
+            </Link>
             <span aria-hidden>›</span>
-            <strong>
+            {/* The current page in red, as in the storefront's breadcrumbs. */}
+            <strong className="font-semibold text-brand">
               <Crumb />
             </strong>
           </nav>
 
-          <SignOutButton className="adm__signout" adminName={adminName} />
+          <SignOutButton className={SIGNOUT_BAR_CLASS} adminName={adminName} />
         </header>
 
-        <main className="adm__main">
+        <main className="min-w-0 flex-1 px-(--gutter) pt-5 pb-15 lg:px-8 lg:pt-6.5 lg:pb-20">
           <Outlet />
         </main>
       </div>
@@ -213,9 +270,9 @@ function useSideCollapsed() {
 /**
  * From 900px a fixed sidebar. On a phone, a bar pinned to the top with the
  * logo and a burger naming the open section. The burger turns into an X and
- * opens .adm__menu over the whole screen under the bar, so the page under it
+ * opens the menu over the whole screen under the bar, so the page under it
  * never moves: the sections, then sign-out, then the way back to the shop
- * last. From 900px .adm__menu is display: contents, its children the
+ * last. From 900px the menu is display: contents, its children the
  * sidebar's own.
  */
 function AdminSidebar({
@@ -232,25 +289,35 @@ function AdminSidebar({
   adminName: string | undefined
 }) {
   return (
-    <aside className="adm__side" data-open={menuOpen}>
-      <Link to="/admin" className="adm__logo" aria-label="Three33 Admin">
-        <span className="adm__logofull" aria-hidden>
-          Three33 <em>Admin</em>
+    <aside className={SIDE_CLASS} data-open={menuOpen}>
+      <Link
+        to="/admin"
+        className="text-sm font-extrabold tracking-wide whitespace-nowrap uppercase"
+        aria-label="Three33 Admin"
+      >
+        <span className="adm-collapsed:lg:hidden" aria-hidden>
+          Three33 <em className="text-brand not-italic">Admin</em>
         </span>
         {/* The collapsed sidebar's logo: as wide as an icon row. */}
-        <span className="adm__logomark" aria-hidden>
-          T<em>33</em>
+        <span className="hidden adm-collapsed:lg:block adm-collapsed:lg:text-center" aria-hidden>
+          T<em className="text-brand not-italic">33</em>
         </span>
       </Link>
 
       {/* Phones: the open section, so the bar still says where you are. */}
-      <span className="adm__menulabel">
+      <span className="min-w-0 justify-self-end truncate text-2xs font-semibold tracking-widest text-muted-foreground uppercase lg:hidden">
         <Crumb />
       </span>
 
+      {/*
+        The burger: the bare icon, no frame, turning into an X while the menu
+        is open. The button is the full 44px tap target, pulled right by the
+        empty space around the drawn bars (12px around the 20px icon, 3px
+        inside it), so the bars end at the gutter, as the logo starts at it.
+      */}
       <button
         type="button"
-        className="adm__menubtn"
+        className="my-1.5 -mr-3.75 flex size-11 items-center justify-center text-ink lg:hidden"
         aria-expanded={menuOpen}
         aria-controls="adm-menu"
         aria-label={menuOpen ? 'Цэс хаах' : 'Цэс нээх'}
@@ -259,12 +326,17 @@ function AdminSidebar({
         <BurgerIcon open={menuOpen} />
       </button>
 
-      <div className="adm__menu" id="adm-menu">
+      {/* The whole screen under the bar, scrolling inside itself if a short
+          phone cannot show it all. Closed: the bar alone. */}
+      <div
+        className="fixed inset-x-0 top-(--adm-bar) bottom-0 z-41 flex animate-menu-in flex-col overflow-y-auto overscroll-contain bg-white group-data-[open=false]/side:max-lg:hidden motion-reduce:animate-none lg:contents"
+        id="adm-menu"
+      >
         <SidebarNav sideCollapsed={sideCollapsed} />
 
         {/* Phones only; from 900px sign-out is in the top bar. */}
         <SignOutButton
-          className="adm__signout adm__signout--side"
+          className={SIGNOUT_ROW_CLASS}
           adminName={adminName}
           label="Гарах"
         />
@@ -272,23 +344,23 @@ function AdminSidebar({
         {/* From 900px: cuts the sidebar to its icons, or opens it again. */}
         <button
           type="button"
-          className="adm__sidetoggle"
+          className="-mb-3 mt-auto hidden items-center gap-3 text-xs tracking-widest whitespace-nowrap text-muted-foreground uppercase hover:text-brand lg:flex adm-collapsed:lg:justify-center"
           aria-expanded={!sideCollapsed}
           aria-label={sideCollapsed ? 'Цэс дэлгэх' : 'Цэс хураах'}
           title={sideCollapsed ? 'Цэс дэлгэх' : undefined}
           onClick={onToggleSide}
         >
           <CollapseIcon collapsed={sideCollapsed} />
-          <span className="adm__navlabel">Хураах</span>
+          <span className={NAV_LABEL_CLASS}>Хураах</span>
         </button>
 
         <Link
           to="/"
-          className="adm__back"
+          className="flex gap-2 px-(--gutter) py-4 text-sm whitespace-nowrap text-muted-foreground hover:text-brand lg:p-0 adm-collapsed:lg:justify-center"
           title={sideCollapsed ? 'Дэлгүүр рүү' : undefined}
         >
           <span aria-hidden>←</span>
-          <span className="adm__navlabel">Дэлгүүр рүү</span>
+          <span className={NAV_LABEL_CLASS}>Дэлгүүр рүү</span>
         </Link>
       </div>
     </aside>
@@ -298,19 +370,20 @@ function AdminSidebar({
 /** The section links. Collapsed to icons, each one names itself on hover. */
 function SidebarNav({ sideCollapsed }: { sideCollapsed: boolean }) {
   return (
-    <nav className="adm__nav">
+    <nav className="flex min-w-0 flex-col">
       {NAV.map((item) => {
         const Icon = item.icon
         return (
           <Link
             key={item.to}
             to={item.to}
+            className={NAV_LINK_CLASS}
             activeOptions={{ exact: item.exact ?? false }}
             activeProps={{ 'data-active': 'true' }}
             title={sideCollapsed ? item.label : undefined}
           >
             <Icon />
-            <span className="adm__navlabel">{item.label}</span>
+            <span className={NAV_LABEL_CLASS}>{item.label}</span>
           </Link>
         )
       })}
@@ -339,7 +412,7 @@ function saveSideCollapsed(collapsed: boolean) {
   }
 }
 
-/** The attribute admin.css keys the collapsed layout off. */
+/** The attribute the `adm-collapsed:` variant keys the collapsed layout off. */
 function showSideCollapsed(collapsed: boolean) {
   const root = document.documentElement
   if (collapsed) {
@@ -374,8 +447,9 @@ function CollapseIcon({ collapsed }: { collapsed: boolean }) {
 
 /**
  * Ends the session and goes to the login page. Rendered twice by the shell,
- * once per layout (top bar from 900px, the logo row on phones), with CSS
- * showing one, so neither layout has to move the other's markup around.
+ * once per layout (top bar from 900px, the logo row on phones), with
+ * utilities showing one, so neither layout has to move the other's markup
+ * around.
  */
 function SignOutButton({
   className,
@@ -429,13 +503,13 @@ function SignOutButton({
  * Three bars, or an X while the menu is open. Two drawings swapped, not one
  * morphed: bars translated and turned about a shared centre went through
  * lopsided in-between shapes. The `key` remounts the svg on each swap, so
- * the turn-in animation (.adm__burger in admin.css) plays every time.
+ * the turn-in animation plays every time.
  */
 function BurgerIcon({ open }: { open: boolean }) {
   return (
     <svg
       key={open ? 'close' : 'open'}
-      className="adm__burger"
+      className="block animate-burger-in motion-reduce:animate-none"
       width="20"
       height="20"
       viewBox="0 0 24 24"

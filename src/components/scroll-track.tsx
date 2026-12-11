@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { RefObject } from 'react'
 import { assert } from '~/lib/assert'
+import { cn } from '~/lib/utils'
 
 /** Where the visible part of a row sits in it, as fractions of its full width. */
 interface Thumb {
@@ -56,13 +57,10 @@ export function ScrollTrack({
   }, [target])
 
   return (
-    <div
-      className={className ? `scrolltrack ${className}` : 'scrolltrack'}
-      aria-hidden
-    >
+    <div className={cn('relative h-0.75 border-t border-border', className)} aria-hidden>
       {thumb && (
         <span
-          className="scrolltrack__thumb"
+          className="absolute -top-px bottom-0 rounded-sm bg-ink"
           style={{
             left: `${thumb.start * 100}%`,
             width: `${thumb.size * 100}%`,

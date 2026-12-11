@@ -1,6 +1,24 @@
 import { useState } from 'react'
+import { Button } from '~/components/ui/button'
+import {
+  Dialog,
+  DialogBody,
+  DialogCloseButton,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '~/components/ui/dialog'
+import { Input } from '~/components/ui/input'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '~/components/ui/table'
 import { formatMnt, type Mungu } from '~/lib/money'
-import { usePageScrollLock } from '~/lib/scroll-lock'
 
 export interface PickableVariant {
   id: string
@@ -29,8 +47,6 @@ export function VariantPicker({
 }) {
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState<string[]>([])
-  // Mounted only while open, so it holds the page for as long as it is shown.
-  usePageScrollLock(true)
 
   const needle = query.trim().toLowerCase()
   const matches = variants.filter(
@@ -47,35 +63,39 @@ export function VariantPicker({
     )
   }
 
+  // Mounted only while open, so the dialog is always open.
   return (
-    <div className="modal" role="dialog" aria-modal="true">
-      <div className="modal__card">
-        <div className="modal__head">
-          <h2>Бараа сонгох</h2>
-          <button type="button" className="modal__close" onClick={onClose}>
-            ✕
-          </button>
-        </div>
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose()
+      }}
+    >
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Бараа сонгох</DialogTitle>
+          <DialogCloseButton>✕</DialogCloseButton>
+        </DialogHeader>
 
-        <div className="modal__body">
-          <input
-            className="modal__search"
+        <DialogBody>
+          <Input
+            className="mb-3 h-11.75"
             value={query}
             placeholder="Нэр эсвэл SKU-гаар хайх…"
             onChange={(e) => setQuery(e.target.value)}
           />
 
-          <table className="adm__table">
-            <thead>
-              <tr>
-                <th />
-                <th>Бараа</th>
-                <th>SKU</th>
-                <th>Нөөц</th>
-                <th>Үнэ</th>
-              </tr>
-            </thead>
-            <tbody>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead />
+                <TableHead>Бараа</TableHead>
+                <TableHead>SKU</TableHead>
+                <TableHead>Нөөц</TableHead>
+                <TableHead>Үнэ</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {matches.map((variant) => (
                 <PickerRow
                   key={variant.id}
@@ -85,23 +105,25 @@ export function VariantPicker({
                   onToggle={(checked) => toggle(variant.id, checked)}
                 />
               ))}
-            </tbody>
-          </table>
-        </div>
+            </TableBody>
+          </Table>
+        </DialogBody>
 
-        <div className="modal__foot">
-          <span className="adm__muted">{selected.length} сонгосон</span>
-          <button
+        <DialogFooter>
+          <span className="text-sm text-muted-foreground">
+            {selected.length} сонгосон
+          </span>
+          <Button
             type="button"
-            className="btn btn--sm"
+            size="sm"
             disabled={selected.length === 0}
             onClick={() => onPick(selected)}
           >
             Сонгох
-          </button>
-        </div>
-      </div>
-    </div>
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }
 
@@ -117,22 +139,22 @@ function PickerRow({
   onToggle: (checked: boolean) => void
 }) {
   return (
-    <tr>
-      <td>
+    <TableRow>
+      <TableCell>
         <input
           type="checkbox"
           checked={already || selected}
           disabled={already}
           onChange={(e) => onToggle(e.target.checked)}
         />
-      </td>
-      <td>
+      </TableCell>
+      <TableCell>
         {variant.productName}
         {variant.size ? ` · ${variant.size}` : ''}
-      </td>
-      <td className="adm__mono">{variant.sku}</td>
-      <td className="adm__num">{variant.stockQty}</td>
-      <td className="adm__num">{formatMnt(variant.price)}</td>
-    </tr>
+      </TableCell>
+      <TableCell className="text-xs break-all">{variant.sku}</TableCell>
+      <TableCell className="tabular-nums">{variant.stockQty}</TableCell>
+      <TableCell className="tabular-nums">{formatMnt(variant.price)}</TableCell>
+    </TableRow>
   )
 }

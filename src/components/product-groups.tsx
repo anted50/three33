@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { ProductCard } from './product-card'
+import { ProductCard, ProductGrid } from './product-card'
+import { cn } from '~/lib/utils'
 import type { ProductGroup } from '~/lib/server/products/queries'
 
 /** About how long a smooth scrollIntoView takes to land. */
@@ -26,7 +27,7 @@ export function ProductGroups({ groups }: { groups: ProductGroup[] }) {
   // search panel is open, so it's measured rather than hardcoded — both the
   // rail's sticky offset and each section's scroll-margin depend on it.
   useEffect(() => {
-    const header = document.querySelector('.header')
+    const header = document.querySelector('[data-site-header]')
     if (!header) return
 
     const update = () => setHeaderHeight(header.getBoundingClientRect().height)
@@ -87,9 +88,15 @@ export function ProductGroups({ groups }: { groups: ProductGroup[] }) {
   }
 
   return (
-    <div className="pgroups">
+    <div className="flex items-start gap-1 pb-10">
+      {/*
+        No rule above the first row: once the rail sticks under the header, a
+        top rule doubles the header's own bottom rule. Each row draws only the
+        one under itself. Wider once there is room, so the spaced-out names
+        wrap less; narrower on a phone, so the product rows get the width.
+      */}
       <nav
-        className="pgroups__rail"
+        className="sticky flex flex-none basis-23 flex-col overflow-x-hidden overflow-y-auto [scrollbar-width:none] sm:basis-30 lg:basis-42 [&::-webkit-scrollbar]:hidden"
         style={{ top: headerHeight, maxHeight: `calc(100vh - ${headerHeight}px)` }}
         aria-label="Ангилал"
       >
@@ -97,7 +104,7 @@ export function ProductGroups({ groups }: { groups: ProductGroup[] }) {
           <button
             key={group.slug}
             type="button"
-            className="pgroups__railitem"
+            className={cn(railItem, group.slug === active ? railItemActive : railItemIdle)}
             data-active={group.slug === active}
             onClick={() => scrollToGroup(group.slug)}
           >
@@ -106,7 +113,7 @@ export function ProductGroups({ groups }: { groups: ProductGroup[] }) {
         ))}
       </nav>
 
-      <div className="pgroups__main">
+      <div className="min-w-0 flex-1 pl-3 sm:pl-4 lg:pl-9">
         {groups.map((group) => (
           <section
             key={group.slug}
@@ -116,17 +123,38 @@ export function ProductGroups({ groups }: { groups: ProductGroup[] }) {
             }}
             data-group-slug={group.slug}
             style={{ scrollMarginTop: headerHeight + 12 }}
-            className="pgroups__section"
+            // The first section starts flush with the rail, so the first
+            // title's capitals line up with the top of the rail's highlighted
+            // item. Each category after the first opens on a hairline with
+            // room either side, so it is clear where one category's products
+            // end and the next begin.
+            className="not-first:mt-10 not-first:border-t not-first:border-border not-first:pt-8 lg:not-first:mt-14 lg:not-first:pt-10"
           >
-            <h2 className="pgroups__title">{group.nameMn}</h2>
-            <div className="grid">
+            {/* Big enough to read as a heading over the grid, not as a card label. */}
+            <h2 className="mb-5 text-3xl tracking-tight lg:mb-6 lg:text-5xl">{group.nameMn}</h2>
+            {/* Below the grid's own 640px breakpoint the rail already eats
+                into the width, so: one row per product, photo on the left. */}
+            <ProductGrid className="max-sm:grid-cols-1 max-sm:gap-2.5">
               {group.products.map((product) => (
-                <ProductCard key={product.slug} product={product} />
+                <ProductCard key={product.slug} product={product} rowOnPhone />
               ))}
-            </div>
+            </ProductGrid>
           </section>
         ))}
       </div>
     </div>
   )
 }
+
+/*
+ * No panel behind the list: plain rows on the page, split by hairlines, in
+ * spaced capitals like a printed index. The current category fills red with
+ * white text, the header's "Цаг захиалах" button, so the one red block on the
+ * page is always "you are here". The focus ring goes inside, because the
+ * rail's own overflow would clip it.
+ */
+const railItem =
+  'rounded-none border-0 border-b border-border px-2.5 py-3.5 text-left text-xs leading-snug font-medium tracking-widest transition-colors focus-visible:-outline-offset-3 max-sm:px-2 max-sm:py-2.5 max-sm:text-3xs max-sm:tracking-wider'
+const railItemIdle = 'bg-transparent text-ink-soft hover:bg-surface hover:text-ink'
+const railItemActive =
+  'border-b-brand bg-brand font-semibold text-white focus-visible:outline-white'

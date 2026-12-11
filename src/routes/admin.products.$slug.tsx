@@ -4,10 +4,33 @@ import { createFileRoute, Link, useRouter } from '@tanstack/react-router'
 import { ConfirmDialog } from '~/components/confirm-dialog'
 import { ImageUrlEditor, type ImageEntry } from '~/components/image-url-editor'
 import {
+  actionsCellClass,
+  colsClass,
+  groupBoxClass,
+  inlineInputClass,
+  monoClass,
+  mutedClass,
   ProductForm,
+  rowActionsClass,
+  rowDeleteClass,
+  skuCodeClass,
+  skuLineClass,
   type ProductFormValues,
 } from '~/components/product-form'
 import { TrashIcon } from '~/components/admin-icons'
+import { Alert } from '~/components/ui/alert'
+import { Button } from '~/components/ui/button'
+import { Card, CardHeader, CardTitle } from '~/components/ui/card'
+import { Field, FieldLabel } from '~/components/ui/field'
+import { Input } from '~/components/ui/input'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '~/components/ui/table'
 import { formatMnt, munguToTugrik, tugrikToMungu } from '~/lib/money'
 import { uniqueSku } from '~/lib/sku'
 import {
@@ -63,8 +86,8 @@ function ProductAdmin() {
   if (!product) {
     return (
       <>
-        <header className="adm__head">
-          <h1>Бүтээгдэхүүн олдсонгүй</h1>
+        <header className="mb-5 flex flex-wrap items-start justify-between gap-4">
+          <h1 className="text-3xl">Бүтээгдэхүүн олдсонгүй</h1>
         </header>
         <Link to="/admin/products">← Буцах</Link>
       </>
@@ -76,7 +99,11 @@ function ProductAdmin() {
   // product once. Without the key the new product's page would show, and
   // save, the old product's names.
   return (
-    <ProductEditor key={product.slug} product={product} categories={categories} />
+    <ProductEditor
+      key={product.slug}
+      product={product}
+      categories={categories}
+    />
   )
 }
 
@@ -111,12 +138,12 @@ function ProductEditor({
 
   return (
     <>
-      <header className="adm__head">
+      <header className="mb-5 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="adm__muted">
+          <p className={mutedClass}>
             <Link to="/admin/products">Бүтээгдэхүүн</Link> ›
           </p>
-          <h1>{product.nameMn}</h1>
+          <h1 className="text-3xl">{product.nameMn}</h1>
         </div>
       </header>
 
@@ -164,12 +191,12 @@ function VariantsSection({ product }: { product: Product }) {
 
   return (
     <>
-      {error && <p className="error">{error}</p>}
+      {error && <Alert className="mb-3">{error}</Alert>}
 
-      <section className="adm__card">
-        <div className="adm__cardhead">
-          <h2>Хувилбар</h2>
-        </div>
+      <Card className="mb-4">
+        <CardHeader>
+          <CardTitle>Хувилбар</CardTitle>
+        </CardHeader>
 
         <VariantTable
           variants={product.variants}
@@ -184,7 +211,7 @@ function VariantsSection({ product }: { product: Product }) {
           nameEn={product.nameEn}
           takenSkus={product.variants.map((v) => v.sku)}
         />
-      </section>
+      </Card>
 
       {splitTarget && (
         <ConfirmDialog
@@ -311,18 +338,18 @@ function VariantTable({
   onRequestDelete: (variantId: string) => void
 }) {
   return (
-    <table className="adm__table adm__table--form">
-      <thead>
-        <tr>
-          <th>SKU</th>
-          <th>Хэмжээ</th>
-          <th>Үнэ (₮)</th>
-          <th>Нөөц</th>
-          <th>Идэвхтэй</th>
-          <th />
-        </tr>
-      </thead>
-      <tbody>
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>SKU</TableHead>
+          <TableHead>Хэмжээ</TableHead>
+          <TableHead>Үнэ (₮)</TableHead>
+          <TableHead>Нөөц</TableHead>
+          <TableHead>Идэвхтэй</TableHead>
+          <TableHead />
+        </TableRow>
+      </TableHeader>
+      <TableBody>
         {variants.map((variant) => (
           <VariantRow
             key={variant.id}
@@ -337,8 +364,8 @@ function VariantTable({
             onRequestDelete={() => onRequestDelete(variant.id)}
           />
         ))}
-      </tbody>
-    </table>
+      </TableBody>
+    </Table>
   )
 }
 
@@ -390,20 +417,21 @@ function AddVariantForm(props: AddVariantProps) {
 
   if (!open) {
     return (
-      <div className="adm__pad">
-        <button
+      <div className="p-(--gutter)">
+        <Button
           type="button"
-          className="btn btn--sm btn--ghost"
+          size="sm"
+          variant="outline"
           onClick={() => setOpen(true)}
         >
           + Хувилбар нэмэх
-        </button>
+        </Button>
       </div>
     )
   }
 
   return (
-    <div className="adm__pad">
+    <div className="p-(--gutter)">
       <NewVariantForm {...props} onClose={() => setOpen(false)} />
     </div>
   )
@@ -443,7 +471,7 @@ function NewVariantForm({
   }
 
   return (
-    <div className="varrow">
+    <div className={groupBoxClass}>
       <VariantDraftFields
         draft={draft}
         onSizeChange={(size) =>
@@ -456,25 +484,26 @@ function NewVariantForm({
         onPatch={(patch) => setDraft((row) => ({ ...row, ...patch }))}
       />
 
-      {error && <p className="error">{error}</p>}
+      {error && <Alert className="mb-3">{error}</Alert>}
 
-      <div className="adm__actions">
-        <button
+      <div className="mt-2.5 flex flex-wrap gap-2">
+        <Button
           type="button"
-          className="btn btn--sm"
+          size="sm"
           disabled={busy}
           onClick={() => void submit()}
         >
           {busy ? 'Хадгалж байна…' : 'Хувилбар нэмэх'}
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
-          className="btn btn--sm btn--ghost"
+          size="sm"
+          variant="outline"
           disabled={busy}
           onClick={onClose}
         >
           Цуцлах
-        </button>
+        </Button>
       </div>
     </div>
   )
@@ -491,40 +520,40 @@ function VariantDraftFields({
 }) {
   return (
     <>
-      <p className="varrow__sku">
+      <p className={skuLineClass}>
         <span>SKU</span>
-        <code>{draft.sku || '—'}</code>
+        <code className={skuCodeClass}>{draft.sku || '—'}</code>
       </p>
 
-      <div className="adm__cols">
-        <label className="field">
-          <span>Хэмжээ</span>
-          <input
+      <div className={colsClass}>
+        <Field>
+          <FieldLabel>Хэмжээ</FieldLabel>
+          <Input
             value={draft.size}
             placeholder="100g"
             onChange={(e) => onSizeChange(e.target.value)}
           />
-        </label>
+        </Field>
 
-        <label className="field">
-          <span>Үнэ (₮)</span>
-          <input
+        <Field>
+          <FieldLabel>Үнэ (₮)</FieldLabel>
+          <Input
             value={draft.price}
             inputMode="numeric"
             onChange={(e) => onPatch({ price: e.target.value })}
           />
-        </label>
+        </Field>
       </div>
 
-      <div className="adm__cols">
-        <label className="field">
-          <span>Нөөц</span>
-          <input
+      <div className={colsClass}>
+        <Field>
+          <FieldLabel>Нөөц</FieldLabel>
+          <Input
             value={draft.stockQty}
             inputMode="numeric"
             onChange={(e) => onPatch({ stockQty: e.target.value })}
           />
-        </label>
+        </Field>
       </div>
     </>
   )
@@ -568,22 +597,19 @@ function ProductImages({
   }
 
   return (
-    <section className="adm__card adm__pad">
-      <h2 className="adm__cardhead adm__cardhead--flush">Зураг</h2>
+    <Card className="mb-4 p-(--gutter)">
+      <CardHeader flush>
+        <CardTitle className="text-3xl">Зураг</CardTitle>
+      </CardHeader>
 
       <ImageUrlEditor images={images} onChange={setImages} />
 
-      {error && <p className="error">{error}</p>}
+      {error && <Alert className="mb-3">{error}</Alert>}
 
-      <button
-        type="button"
-        className="btn"
-        disabled={busy}
-        onClick={() => void save()}
-      >
+      <Button type="button" disabled={busy} onClick={() => void save()}>
         {busy ? 'Хадгалж байна…' : 'Зураг хадгалах'}
-      </button>
-    </section>
+      </Button>
+    </Card>
   )
 }
 
@@ -634,33 +660,35 @@ function VariantRow({
   }
 
   return (
-    <tr>
-      <td className="adm__mono">{variant.sku}</td>
-      <td>{variant.size ?? '—'}</td>
-      <td>
-        <input
+    <TableRow>
+      <TableCell className={monoClass}>{variant.sku}</TableCell>
+      <TableCell>{variant.size ?? '—'}</TableCell>
+      <TableCell>
+        <Input
+          className={inlineInputClass}
           value={price}
           inputMode="numeric"
           onChange={(e) => setPrice(e.target.value)}
           size={8}
         />
-      </td>
-      <td>
-        <input
+      </TableCell>
+      <TableCell>
+        <Input
+          className={inlineInputClass}
           value={stock}
           inputMode="numeric"
           onChange={(e) => setStock(e.target.value)}
           size={5}
         />
-      </td>
-      <td>
+      </TableCell>
+      <TableCell>
         <input
           type="checkbox"
           checked={active}
           onChange={(e) => setActive(e.target.checked)}
         />
-      </td>
-      <td className="adm__actionscell">
+      </TableCell>
+      <TableCell className={actionsCellClass}>
         <VariantRowActions
           busy={busy}
           canSave={dirty}
@@ -669,9 +697,11 @@ function VariantRow({
           onRequestSplit={onRequestSplit}
           onRequestDelete={onRequestDelete}
         />
-        <div className="adm__muted adm__hint">{formatMnt(variant.price)}</div>
-      </td>
-    </tr>
+        <div className="mt-0.5 text-2xs text-muted-foreground">
+          {formatMnt(variant.price)}
+        </div>
+      </TableCell>
+    </TableRow>
   )
 }
 
@@ -692,36 +722,39 @@ function VariantRowActions({
   onRequestDelete: () => void
 }) {
   return (
-    <div className="adm__rowactions">
-      <button
+    <div className={rowActionsClass}>
+      <Button
         type="button"
-        className="btn btn--sm"
+        size="sm"
         disabled={!canSave || busy}
         onClick={onSave}
       >
         {busy ? '…' : 'Хадгалах'}
-      </button>
+      </Button>
       {canSplit && (
-        <button
+        <Button
           type="button"
-          className="btn btn--sm btn--ghost"
+          size="sm"
+          variant="outline"
           title="Энэ хувилбарыг тусдаа бараа болгох"
           disabled={busy}
           onClick={onRequestSplit}
         >
           Салгах
-        </button>
+        </Button>
       )}
-      <button
+      <Button
         type="button"
-        className="adm__iconbtn"
+        size="icon"
+        variant="outline"
+        className={rowDeleteClass}
         title="Устгах"
         aria-label="Устгах"
         disabled={busy}
         onClick={onRequestDelete}
       >
         <TrashIcon />
-      </button>
+      </Button>
     </div>
   )
 }

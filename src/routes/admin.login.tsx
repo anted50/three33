@@ -3,6 +3,16 @@ import { createFileRoute, useNavigate, useRouter } from '@tanstack/react-router'
 import { requestAdminLogin, verifyAdminLogin } from '~/lib/server/admin/auth'
 import { clearValidity, localizeValidity } from '~/lib/form-messages'
 import { assert } from '~/lib/assert'
+import { Alert } from '~/components/ui/alert'
+import { Button } from '~/components/ui/button'
+import { Card } from '~/components/ui/card'
+import { Field, FieldLabel } from '~/components/ui/field'
+import { Input } from '~/components/ui/input'
+
+/** The step's card: narrow, centred by its form, with the heading and its line above the fields. */
+const CARD_CLASS = 'm-0 p-7.5'
+const HEADING_CLASS = 'mb-1.5 text-2xl'
+const INTRO_CLASS = 'mb-5.5 text-sm text-muted-foreground'
 
 export const Route = createFileRoute('/admin/login')({
     component: AdminLogin,
@@ -20,7 +30,7 @@ function AdminLogin() {
     const [email, setEmail] = useState('')
 
     return (
-        <div className="adm__unlock">
+        <div className="grid min-h-screen grid-cols-[1fr] place-items-center bg-white p-6">
             {email === '' ? (
                 <EmailStep onCodeSent={setEmail} />
             ) : (
@@ -62,7 +72,7 @@ function EmailStep({ onCodeSent }: { onCodeSent: (email: string) => void }) {
 
     return (
         <form
-            className="adm__card adm__unlockcard"
+            className="w-full max-w-95"
             onInvalidCapture={localizeValidity}
             onInput={clearValidity}
             onSubmit={(event) => {
@@ -71,27 +81,29 @@ function EmailStep({ onCodeSent }: { onCodeSent: (email: string) => void }) {
                 void sendCode(event.currentTarget)
             }}
         >
-            <h1>Админ нэвтрэлт</h1>
-            <p className="adm__muted">
-                Имэйл хаягаа оруулбал 6 оронтой код илгээнэ.
-            </p>
+            <Card className={CARD_CLASS}>
+                <h1 className={HEADING_CLASS}>Админ нэвтрэлт</h1>
+                <p className={INTRO_CLASS}>
+                    Имэйл хаягаа оруулбал 6 оронтой код илгээнэ.
+                </p>
 
-            <label className="field">
-                <span>Имэйл</span>
-                <input
-                    name="email"
-                    type="email"
-                    autoFocus
-                    required
-                    autoComplete="email"
-                />
-            </label>
+                <Field>
+                    <FieldLabel>Имэйл</FieldLabel>
+                    <Input
+                        name="email"
+                        type="email"
+                        autoFocus
+                        required
+                        autoComplete="email"
+                    />
+                </Field>
 
-            {error && <p className="error">{error}</p>}
+                {error && <Alert className="mb-3">{error}</Alert>}
 
-            <button type="submit" className="btn" disabled={busy}>
-                {busy ? 'Илгээж байна…' : 'Код авах'}
-            </button>
+                <Button type="submit" disabled={busy}>
+                    {busy ? 'Илгээж байна…' : 'Код авах'}
+                </Button>
+            </Card>
         </form>
     )
 }
@@ -140,7 +152,7 @@ function CodeStep({
 
     return (
         <form
-            className="adm__card adm__unlockcard"
+            className="w-full max-w-95"
             onInvalidCapture={localizeValidity}
             onInput={clearValidity}
             onSubmit={(event) => {
@@ -149,37 +161,39 @@ function CodeStep({
                 void verify(event.currentTarget)
             }}
         >
-            <h1>Код баталгаажуулах</h1>
-            <p className="adm__muted">
-                {email} рүү илгээсэн 6 оронтой кодыг оруулна уу.
-            </p>
+            <Card className={CARD_CLASS}>
+                <h1 className={HEADING_CLASS}>Код баталгаажуулах</h1>
+                <p className={INTRO_CLASS}>
+                    {email} рүү илгээсэн 6 оронтой кодыг оруулна уу.
+                </p>
 
-            <CodeField key={codeAttempt} />
+                <CodeField key={codeAttempt} />
 
-            {error && <p className="error">{error}</p>}
+                {error && <Alert className="mb-3">{error}</Alert>}
 
-            <button type="submit" className="btn" disabled={busy}>
-                {busy ? 'Шалгаж байна…' : 'Нэвтрэх'}
-            </button>
+                <Button type="submit" disabled={busy}>
+                    {busy ? 'Шалгаж байна…' : 'Нэвтрэх'}
+                </Button>
 
-            <button
-                type="button"
-                className="linkish"
-                style={{ marginTop: 12 }}
-                disabled={busy}
-                onClick={onUseDifferentEmail}
-            >
-                Өөр имэйл ашиглах
-            </button>
+                <Button
+                    type="button"
+                    variant="link"
+                    className="mt-3 min-h-0 w-auto px-0 pt-1.5 text-xs text-muted-foreground"
+                    disabled={busy}
+                    onClick={onUseDifferentEmail}
+                >
+                    Өөр имэйл ашиглах
+                </Button>
+            </Card>
         </form>
     )
 }
 
 function CodeField() {
     return (
-        <label className="field">
-            <span>Код</span>
-            <input
+        <Field>
+            <FieldLabel>Код</FieldLabel>
+            <Input
                 name="code"
                 type="tel"
                 inputMode="numeric"
@@ -189,6 +203,6 @@ function CodeField() {
                 required
                 autoComplete="one-time-code"
             />
-        </label>
+        </Field>
     )
 }

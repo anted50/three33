@@ -11,12 +11,11 @@
  */
 
 import { assert } from '~/lib/assert'
-
-const ACCENT = 'var(--accent)'
+import { cn } from '~/lib/utils'
 
 /**
  * The sparklines' drawing height, in viewBox units. Not their size on screen:
- * they stretch to .spark's CSS height (preserveAspectRatio="none", and the
+ * they stretch to SPARK_CLASS's height (preserveAspectRatio="none", and the
  * line keeps its stroke width with non-scaling-stroke).
  */
 const SPARK_VIEWBOX_HEIGHT = 64
@@ -26,6 +25,9 @@ const SPARK_VIEWBOX_HEIGHT = 64
  * keeps `Math.max(...values)` well inside the engine's argument limit.
  */
 const SERIES_DAYS_MAX = 31
+
+/** A chart's frame: full width, 36px tall on a phone so all three metric cards fit one screen, 64px from 700px. */
+const SPARK_CLASS = 'mt-auto block h-9 w-full overflow-visible md:h-16'
 
 /**
  * Each donut slice is drawn 0.22 lighter than the one before it, so a fifth
@@ -46,7 +48,7 @@ export function BarSpark({ values }: { values: number[] }) {
 
   return (
     <svg
-      className="spark"
+      className={SPARK_CLASS}
       viewBox={`0 0 ${width} ${height}`}
       preserveAspectRatio="none"
       role="img"
@@ -63,7 +65,7 @@ export function BarSpark({ values }: { values: number[] }) {
             y={height - barHeight}
             width={barWidth}
             height={barHeight}
-            fill={ACCENT}
+            className="fill-brand"
             opacity={value > 0 ? 1 : 0.18}
             rx={0.6}
           />
@@ -98,7 +100,7 @@ export function LineSpark({ values }: { values: number[] }) {
 
   return (
     <svg
-      className="spark"
+      className={SPARK_CLASS}
       viewBox={`0 0 ${width} ${height}`}
       preserveAspectRatio="none"
       role="img"
@@ -106,8 +108,8 @@ export function LineSpark({ values }: { values: number[] }) {
     >
       <path
         d={d}
+        className="stroke-brand"
         fill="none"
-        stroke={ACCENT}
         strokeWidth={1.4}
         strokeLinejoin="round"
         strokeLinecap="round"
@@ -123,13 +125,13 @@ export function GoalBar({ value, goal }: { value: number; goal: number }) {
 
   return (
     <div
-      className="goal"
+      className="h-2 overflow-hidden rounded-full bg-surface"
       role="progressbar"
       aria-valuenow={value}
       aria-valuemin={0}
       aria-valuemax={goal}
     >
-      <div className="goal__fill" style={{ width: `${percent}%` }} />
+      <div className="h-full rounded-full bg-brand transition-[width] duration-400" style={{ width: `${percent}%` }} />
     </div>
   )
 }
@@ -156,8 +158,8 @@ export function Donut({
 
   if (total <= 0) {
     return (
-      <svg className="donut" viewBox="0 0 42 42" style={{ width: size, height: size }} role="img" aria-label="Мэдээлэл алга">
-        <circle cx="21" cy="21" r="15.9" fill="none" stroke="var(--border)" strokeWidth="5" />
+      <svg className="block" viewBox="0 0 42 42" style={{ width: size, height: size }} role="img" aria-label="Мэдээлэл алга">
+        <circle cx="21" cy="21" r="15.9" fill="none" className="stroke-border" strokeWidth="5" />
       </svg>
     )
   }
@@ -168,13 +170,13 @@ export function Donut({
 
   return (
     <svg
-      className="donut"
+      className="block"
       viewBox="0 0 42 42"
       style={{ width: size, height: size }}
       role="img"
       aria-label="Шилдэг борлуулалтын хувь"
     >
-      <circle cx="21" cy="21" r="15.9" fill="none" stroke="var(--border)" strokeWidth="5" />
+      <circle cx="21" cy="21" r="15.9" fill="none" className="stroke-border" strokeWidth="5" />
       {slices.map((slice, index) => {
         const percent = (slice.value / total) * CIRCUMFERENCE
         const dash = `${percent} ${CIRCUMFERENCE - percent}`
@@ -185,8 +187,7 @@ export function Donut({
             cy="21"
             r="15.9"
             fill="none"
-            stroke={ACCENT}
-            strokeWidth="5"
+                strokeWidth="5"
             strokeDasharray={dash}
             strokeDashoffset={offset}
             // Lighten each successive slice so they stay distinguishable
@@ -212,8 +213,8 @@ function hasData(values: number[]): boolean {
 
 /**
  * The frame a chart draws in, empty. Its height, like the charts', comes from
- * .spark in admin.css, so phones can draw them shorter.
+ * SPARK_CLASS, so phones can draw them shorter.
  */
 function ChartEmpty() {
-  return <div className="spark spark--empty" />
+  return <div className={cn(SPARK_CLASS, 'border-b border-dashed border-border')} />
 }

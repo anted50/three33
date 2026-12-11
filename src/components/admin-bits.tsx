@@ -2,11 +2,42 @@ import { useEffect, useState, type CSSProperties } from 'react'
 import type { OrderStatus } from '~/db/schema'
 import { assert } from '~/lib/assert'
 import { STATUS_LABEL } from '~/lib/order-status'
+import { Badge, badgeVariants } from '~/components/ui/badge'
+import type { VariantProps } from 'class-variance-authority'
 
 export { STATUS_LABEL }
 
+/*
+ * Class lists the admin pages share (the old .adm__* helpers). Layout and
+ * text only; boxes are the primitives in components/ui.
+ */
+
+/** A page's title row: the h1 (and what sits beside it) over the content. */
+export const PAGE_HEAD = 'mb-5 flex flex-wrap items-start justify-between gap-4'
+
+/** The page's h1, in the head. */
+export const PAGE_TITLE = 'text-3xl'
+
+/** Secondary text: dates, SKUs, the second line of a cell. */
+export const MUTED = 'text-sm text-muted-foreground'
+
+/** Figures in a column, so digits line up. */
+export const NUM = 'tabular-nums'
+
+/** A short value that reads wrong split, like "Өнөөдөр 14:30". */
+export const NOWRAP = 'whitespace-nowrap tabular-nums'
+
+/** A small caps caption over a figure or a panel's contents. */
+export const STAT_LABEL = 'mb-2.5 text-2xs tracking-wider text-muted-foreground uppercase'
+
+/**
+ * Columns of cards: one on a phone, 3fr 2fr from 1000px. Page-specific
+ * ratios override the xl template.
+ */
+export const COLS = 'grid grid-cols-[1fr] gap-4 xl:grid-cols-[3fr_2fr] xl:items-start'
+
 /** Visual weight follows what needs attention, not the enum order. */
-const TONE: Record<OrderStatus, string> = {
+const TONE: Record<OrderStatus, NonNullable<VariantProps<typeof badgeVariants>['tone']>> = {
   pending_payment: 'wait',
   paid: 'done',
   processing: 'ok',
@@ -19,9 +50,7 @@ const TONE: Record<OrderStatus, string> = {
 
 export function StatusBadge({ status }: { status: OrderStatus }) {
   return (
-    <span className="badge2" data-tone={TONE[status]}>
-      {STATUS_LABEL[status]}
-    </span>
+    <Badge tone={TONE[status]}>{STATUS_LABEL[status]}</Badge>
   )
 }
 

@@ -1,8 +1,31 @@
 import { useMemo, useState } from 'react'
 import { createFileRoute, useRouter } from '@tanstack/react-router'
 import { VariantPicker } from '~/components/admin-variant-picker'
+import {
+  inlineInputClass,
+  monoClass,
+  mutedClass,
+} from '~/components/product-form'
+import { Alert } from '~/components/ui/alert'
+import { Button } from '~/components/ui/button'
+import { Card } from '~/components/ui/card'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '~/components/ui/table'
+import { Input } from '~/components/ui/input'
 import { assert } from '~/lib/assert'
-import { formatMnt, munguToTugrik, tugrikToMungu, type Mungu } from '~/lib/money'
+import {
+  formatMnt,
+  munguToTugrik,
+  tugrikToMungu,
+  type Mungu,
+} from '~/lib/money'
+import { cn } from '~/lib/utils'
 import { getVariants, receiveStock } from '~/lib/server/admin/admin'
 
 export const Route = createFileRoute('/admin/purchases')({
@@ -29,7 +52,9 @@ const PRICE_TUGRIK_MAX = 10_000_000
 /** Units arriving: a whole number, 0 meaning "only correct the price". */
 function parseArrivingQty(value: string): number | null {
   const qty = Number(value)
-  return Number.isInteger(qty) && qty >= 0 && qty <= ARRIVING_QTY_MAX ? qty : null
+  return Number.isInteger(qty) && qty >= 0 && qty <= ARRIVING_QTY_MAX
+    ? qty
+    : null
 }
 
 /**
@@ -64,7 +89,9 @@ function receivedTotal(lines: Line[]): Mungu | null {
 /** The rows as receiveStock takes them. Throws at the first bad row, by SKU. */
 function receiveStockPayload(lines: Line[], byId: VariantsById) {
   if (lines.length > RECEIVE_LINES_MAX) {
-    throw new Error(`Нэг удаад ${RECEIVE_LINES_MAX}-аас олон мөр бүртгэх боломжгүй`)
+    throw new Error(
+      `Нэг удаад ${RECEIVE_LINES_MAX}-аас олон мөр бүртгэх боломжгүй`,
+    )
   }
   return lines.map((line) => {
     const qty = parseArrivingQty(line.qty)
@@ -118,20 +145,25 @@ function Purchases() {
     <>
       <PurchasesHeader onPick={() => setPicking(true)} />
 
-      {error && <p className="error">{error}</p>}
+      {error && <Alert className="mb-3">{error}</Alert>}
       {saved !== null && (
-        <p className="adm__muted">{saved} мөр амжилттай бүртгэгдлээ.</p>
+        <p className={mutedClass}>{saved} мөр амжилттай бүртгэгдлээ.</p>
       )}
 
-      <section className="adm__card">
+      <Card className="mb-4">
         {lines.length === 0 ? (
-          <p className="adm__muted adm__pad">
+          <p className={cn(mutedClass, 'p-(--gutter)')}>
             Бараа сонгоогүй байна. «Бараа сонгох» дарж эхэлнэ үү.
           </p>
         ) : (
-          <ReceiveTable lines={lines} byId={byId} onPatch={patch} onRemove={remove} />
+          <ReceiveTable
+            lines={lines}
+            byId={byId}
+            onPatch={patch}
+            onRemove={remove}
+          />
         )}
-      </section>
+      </Card>
 
       {lines.length > 0 && (
         <ReceiveSummary lines={lines} busy={busy} onSave={save} />
@@ -154,13 +186,13 @@ function Purchases() {
 
 function PurchasesHeader({ onPick }: { onPick: () => void }) {
   return (
-    <header className="adm__head">
+    <header className="mb-5 flex flex-wrap items-start justify-between gap-4">
       <div>
-        <h1>Татан авалт</h1>
+        <h1 className="text-3xl">Татан авалт</h1>
       </div>
-      <button type="button" className="btn btn--sm" onClick={onPick}>
+      <Button type="button" size="sm" onClick={onPick}>
         + Бараа сонгох
-      </button>
+      </Button>
     </header>
   )
 }
@@ -177,7 +209,11 @@ function useReceiveLines(byId: VariantsById) {
         .map((id) => {
           const variant = byId.get(id)
           assert(variant, `addVariants: picked an unknown variant ${id}`)
-          return { variantId: id, qty: '1', price: String(munguToTugrik(variant.price)) }
+          return {
+            variantId: id,
+            qty: '1',
+            price: String(munguToTugrik(variant.price)),
+          }
         }),
     ])
   }
@@ -191,7 +227,9 @@ function useReceiveLines(byId: VariantsById) {
   }
 
   function remove(variantId: string) {
-    setLines((current) => current.filter((line) => line.variantId !== variantId))
+    setLines((current) =>
+      current.filter((line) => line.variantId !== variantId),
+    )
   }
 
   function clear() {
@@ -213,19 +251,19 @@ function ReceiveTable({
   onRemove: (variantId: string) => void
 }) {
   return (
-    <table className="adm__table adm__table--form">
-      <thead>
-        <tr>
-          <th>Бараа</th>
-          <th>SKU</th>
-          <th>Одоогийн нөөц</th>
-          <th>Ирсэн тоо</th>
-          <th>Шинэ үнэ (₮)</th>
-          <th>Болох нөөц</th>
-          <th />
-        </tr>
-      </thead>
-      <tbody>
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>Бараа</TableHead>
+          <TableHead>SKU</TableHead>
+          <TableHead>Одоогийн нөөц</TableHead>
+          <TableHead>Ирсэн тоо</TableHead>
+          <TableHead>Шинэ үнэ (₮)</TableHead>
+          <TableHead>Болох нөөц</TableHead>
+          <TableHead />
+        </TableRow>
+      </TableHeader>
+      <TableBody>
         {lines.map((line) => {
           // Missing only if the variant was deleted since it was picked.
           const variant = byId.get(line.variantId)
@@ -240,8 +278,8 @@ function ReceiveTable({
             />
           )
         })}
-      </tbody>
-    </table>
+      </TableBody>
+    </Table>
   )
 }
 
@@ -259,40 +297,43 @@ function ReceiveRow({
   const nextStock = variant.stockQty + (parseArrivingQty(line.qty) ?? 0)
 
   return (
-    <tr>
-      <td>
+    <TableRow>
+      <TableCell>
         {variant.productName}
         {variant.size ? ` · ${variant.size}` : ''}
-      </td>
-      <td className="adm__mono">{variant.sku}</td>
-      <td className="adm__num">{variant.stockQty}</td>
-      <td>
-        <input
+      </TableCell>
+      <TableCell className={monoClass}>{variant.sku}</TableCell>
+      <TableCell className="tabular-nums">{variant.stockQty}</TableCell>
+      <TableCell>
+        <Input
+          className={inlineInputClass}
           value={line.qty}
           inputMode="numeric"
           size={5}
           onChange={(e) => onPatch(line.variantId, { qty: e.target.value })}
         />
-      </td>
-      <td>
-        <input
+      </TableCell>
+      <TableCell>
+        <Input
+          className={inlineInputClass}
           value={line.price}
           inputMode="numeric"
           size={8}
           onChange={(e) => onPatch(line.variantId, { price: e.target.value })}
         />
-      </td>
-      <td className="adm__num">{nextStock}</td>
-      <td>
-        <button
+      </TableCell>
+      <TableCell className="tabular-nums">{nextStock}</TableCell>
+      <TableCell>
+        <Button
           type="button"
-          className="btn btn--sm btn--ghost"
+          size="sm"
+          variant="outline"
           onClick={() => onRemove(line.variantId)}
         >
           Хасах
-        </button>
-      </td>
-    </tr>
+        </Button>
+      </TableCell>
+    </TableRow>
   )
 }
 
@@ -308,20 +349,16 @@ function ReceiveSummary({
   const total = receivedTotal(lines)
 
   return (
-    <section className="adm__card adm__pad">
-      <div className="totals__row">
+    <Card className="mb-4 p-(--gutter)">
+      {/* Label left, sum right. */}
+      <div className="flex justify-between gap-3 py-1.5">
         <span>Нийт {lines.length} нэр төрөл</span>
         <strong>{total === null ? '—' : formatMnt(total)}</strong>
       </div>
 
-      <button
-        type="button"
-        className="btn"
-        disabled={busy}
-        onClick={onSave}
-      >
+      <Button type="button" disabled={busy} onClick={onSave}>
         {busy ? 'Бүртгэж байна…' : 'Татан авалт бүртгэх'}
-      </button>
-    </section>
+      </Button>
+    </Card>
   )
 }

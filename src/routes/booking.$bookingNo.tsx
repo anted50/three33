@@ -1,10 +1,26 @@
 import { useEffect, useState } from 'react'
 import { createFileRoute, Link, useRouter } from '@tanstack/react-router'
 import { z } from 'zod'
-import { BookingBar, BookingDock, BookingShell, PhoneCopyBar, SectionHead, Steps } from '~/components/booking/shell'
+import {
+  BookingBar,
+  BookingDock,
+  BookingShell,
+  CENTER,
+  CENTER_TITLE,
+  FLOW,
+  FLOW_STEPS,
+  PhoneCopyBar,
+  SEC,
+  SKELETON,
+  SectionHead,
+  Steps,
+  TITLE_H,
+} from '~/components/booking/shell'
+import { Button } from '~/components/ui/button'
+import { cn } from '~/lib/utils'
 import { PhoneCopy } from '~/components/phone-copy'
 import { ArrowRight, CalendarIcon, CheckIcon, PinIcon } from '~/components/booking/icons'
-import { DateTile, KvRow, SummaryCard, dayOf, timeRange } from '~/components/booking/summary'
+import { CARD_HEAD, DateTile, KvRow, SummaryCard, dayOf, timeRange } from '~/components/booking/summary'
 import { assert } from '~/lib/assert'
 import { BookingApiError, bookingApi, loadFailureHint } from '~/lib/booking/api'
 import type { BookingStatus } from '~/lib/booking/api'
@@ -103,17 +119,17 @@ function Payment({ booking, token }: { booking: BookingStatus; token: string }) 
 
   return (
     <BookingShell>
-      <div className="bk-flow" data-step="pay">
-        <div className="bk-flow__steps">
+      <div className={FLOW} data-step="pay">
+        <div className={FLOW_STEPS}>
           <Steps current={4} />
         </div>
-        <div className="bk-flow__main">
-          <section className="bk-sec">
+        <div>
+          <section className={SEC}>
             <SectionHead n={4} title="Төлбөр" hint="QPay" />
             <HoldTimer msLeft={expiresAt - now} totalMs={holdLengthMs(booking, expiresAt)} />
-            <div className="bk-titlerow bk-only-mobile">
-              <h2 className="bk-title__h">Төлбөр төлөх</h2>
-              <span>№ {booking.bookingNo}</span>
+            <div className="flex items-center justify-between xl:hidden">
+              <h2 className={cn(TITLE_H, 'text-3xl')}>Төлбөр төлөх</h2>
+              <span className="text-xs text-muted-foreground">№ {booking.bookingNo}</span>
             </div>
             <FeeInvoice booking={booking} />
           </section>
@@ -140,14 +156,16 @@ function minutesOf(booking: BookingStatus): number {
   return Math.round((new Date(booking.endsAt).getTime() - new Date(booking.startsAt).getTime()) / 60_000)
 }
 
+const PULSE_DOT = 'size-1.5 animate-blink rounded-lg bg-brand motion-reduce:animate-none'
+
 /** Three fading red dots and what they mean: the page is watching for the payment. */
-function Waiting() {
+function Waiting({ className }: { className?: string }) {
   return (
-    <p className="bk-waiting" role="status">
-      <span className="bk-waiting__dots" aria-hidden="true">
-        <i />
-        <i />
-        <i />
+    <p className={cn('flex items-center justify-center gap-2.5 text-xs text-ink-soft', className)} role="status">
+      <span className="inline-flex gap-1" aria-hidden="true">
+        <i className={PULSE_DOT} />
+        <i className={cn(PULSE_DOT, '[animation-delay:0.2s]')} />
+        <i className={cn(PULSE_DOT, '[animation-delay:0.4s]')} />
       </span>
       Төлбөр хүлээж байна, автоматаар шалгана
     </p>
@@ -248,14 +266,20 @@ function HoldTimer({ msLeft, totalMs }: { msLeft: number; totalMs: number }) {
   assert(totalMs > 0, 'a hold has a positive length')
   const share = Math.max(0, Math.min(100, (msLeft / totalMs) * 100))
   return (
-    <div className="bk-timer" role="timer" aria-label="Төлөх хугацаа">
-      <div className="bk-timer__left">
-        <span className="bk-timer__label">Цагийг тань хадгалж байна</span>
-        <span className="bk-timer__track">
-          <i style={{ width: `${share}%` }} />
+    // A dark band: selected text inverts to white on ink.
+    <div
+      className="flex items-center gap-4 bg-ink px-4 py-3 text-white selection:bg-white selection:text-ink xl:p-4.5"
+      role="timer"
+      aria-label="Төлөх хугацаа"
+    >
+      <div className="flex flex-1 flex-col gap-2">
+        <span className="text-2xs tracking-caps text-faint uppercase xl:text-3xs">Цагийг тань хадгалж байна</span>
+        {/* The bar is a phone's; desktop has the clock beside the QR. */}
+        <span className="block h-0.5 bg-ink-soft xl:hidden">
+          <i className="block h-0.5 bg-brand transition-[width] duration-1000 ease-linear" style={{ width: `${share}%` }} />
         </span>
       </div>
-      <b className="bk-timer__clock">{formatCountdown(msLeft).padStart(5, '0')}</b>
+      <b className="text-2xl font-semibold tracking-wider tabular-nums">{formatCountdown(msLeft).padStart(5, '0')}</b>
     </div>
   )
 }
@@ -264,34 +288,48 @@ function HoldTimer({ msLeft, totalMs }: { msLeft: number; totalMs: number }) {
 function FeeInvoice({ booking }: { booking: BookingStatus }) {
   const invoice = booking.invoice
   return (
-    <div className="bk-pay">
+    // Desktop: the QR beside the banks, in one bordered card.
+    <div className="flex flex-col gap-4 xl:grid xl:grid-cols-[272px_minmax(0,1fr)] xl:items-start xl:gap-7 xl:border xl:p-6.5">
       {invoice?.qrImage && (
-        <div className="bk-qr">
-          <img src={`data:image/png;base64,${invoice.qrImage}`} alt={`QPay QR ${booking.bookingNo}`} width={196} height={196} />
-          <b className="bk-qr__amount">{formatMnt(booking.bookingFee)}</b>
-          <small className="bk-only-mobile">
+        <div className="flex flex-col items-center gap-0.5 border p-4.5">
+          <img
+            className="mb-2.5 size-49 [image-rendering:pixelated]"
+            src={`data:image/png;base64,${invoice.qrImage}`}
+            alt={`QPay QR ${booking.bookingNo}`}
+            width={196}
+            height={196}
+          />
+          <b className="text-3xl font-semibold">{formatMnt(booking.bookingFee)}</b>
+          <small className="text-2xs text-muted-foreground xl:hidden">
             QPay · {booking.service} · {dayOf(booking.startsAt).slice(0, 5)} {slotTime(booking.startsAt)}
           </small>
-          <small className="bk-only-desktop">№ {booking.bookingNo}</small>
+          <small className="hidden text-2xs text-muted-foreground xl:inline">№ {booking.bookingNo}</small>
         </div>
       )}
       {invoice && invoice.links.length > 0 && (
-        <div className="bk-banks">
-          <p className="bk-banks__lead bk-only-desktop">QR кодыг банкны аппаараа уншуулна уу</p>
-          <p className="bk-banks__sub bk-only-desktop">Утсаараа үзэж байгаа бол доорх банкаа сонгоод шууд төлнө.</p>
-          <p className="bk-label bk-only-mobile">Банкны аппаар төлөх</p>
-          <ul className="bk-banks__list">
+        <div>
+          <p className="hidden text-sm font-semibold xl:block">QR кодыг банкны аппаараа уншуулна уу</p>
+          <p className="mt-2.5 hidden text-xs text-muted-foreground xl:block">Утсаараа үзэж байгаа бол доорх банкаа сонгоод шууд төлнө.</p>
+          <p className="text-2xs tracking-caps text-muted-foreground uppercase xl:hidden">Банкны аппаар төлөх</p>
+          <ul className="mt-4 grid grid-cols-4 gap-2">
             {invoice.links.map((link) => (
               <li key={link.name}>
-                <a href={link.link} className="bk-bank">
-                  {link.logo ? <img src={link.logo} alt="" width={32} height={32} loading="lazy" /> : <span className="bk-bank__dot" />}
+                <a
+                  href={link.link}
+                  className="flex h-full flex-col items-center gap-1.5 border px-1 pt-2.5 pb-2 text-center text-3xs text-ink-soft xl:px-1.5 xl:pt-3 xl:pb-2.5"
+                >
+                  {link.logo ? (
+                    <img className="size-8 rounded-xl" src={link.logo} alt="" width={32} height={32} loading="lazy" />
+                  ) : (
+                    <span className="size-8 rounded-xl bg-surface" />
+                  )}
                   <span>{link.description || link.name}</span>
                 </a>
               </li>
             ))}
           </ul>
-          <div className="bk-only-desktop">
-            <Waiting />
+          <div className="hidden xl:block">
+            <Waiting className="mt-5 justify-start text-2xs" />
           </div>
         </div>
       )}
@@ -308,14 +346,15 @@ function Confirmed({ booking }: { booking: BookingStatus }) {
 
   return (
     <BookingShell band={false}>
-      <div className="bk-done">
-        <div className="bk-done__head">
-          <span className="bk-okbox">
+      {/* Desktop: the message left, the ticket right. */}
+      <div className="flex flex-col gap-5.5 px-(--gutter) pt-9 pb-[calc(var(--bk-dock)+--spacing(6)+var(--safe-bottom))] xl:mx-auto xl:grid xl:max-w-page xl:grid-cols-2 xl:items-start xl:gap-16 xl:pt-16 xl:pb-30">
+        <div className="flex flex-col gap-4">
+          <span className="flex size-16 items-center justify-center bg-ink text-white">
             <CheckIcon size={26} />
           </span>
-          <p className="bk-eyebrow bk-only-desktop">Захиалга № {booking.bookingNo}</p>
-          <h2 className="bk-title__h bk-done__title">Баталгаажлаа</h2>
-          <p className="bk-done__text">
+          <p className="hidden text-2xs tracking-caps text-brand uppercase xl:block">Захиалга № {booking.bookingNo}</p>
+          <h2 className={cn(TITLE_H, 'text-6xl xl:text-7xl')}>Баталгаажлаа</h2>
+          <p className="leading-normal text-ink-soft xl:max-w-115 [&_b]:font-semibold [&_b]:text-ink">
             {booking.customerName}, таныг хүлээж байна.{' '}
             {email ? (
               <>
@@ -324,39 +363,42 @@ function Confirmed({ booking }: { booking: BookingStatus }) {
             ) : (
               'Баталгаажуулах и-мэйл илгээлээ.'
             )}
-            <span className="bk-only-desktop">
+            <span className="hidden xl:inline">
               {' '}
-              Цагаа өөрчлөх бол <PhoneCopy /> руу залгана уу.
+              Цагаа өөрчлөх бол <PhoneCopy className="font-semibold text-ink" /> руу залгана уу.
             </span>
           </p>
-          <div className="bk-done__actions bk-only-desktop">
-            <BookingBar icon={<CalendarIcon size={16} />} label="Календарьт нэмэх" onClick={addToCalendar} />
-            <Link to="/products" className="bk-bar" data-tone="light">
-              <span>Дэлгүүр үзэх</span>
-            </Link>
+          <div className="mt-3 hidden gap-3 xl:flex">
+            <BookingBar className="xl:w-auto xl:px-6" icon={<CalendarIcon size={16} />} label="Календарьт нэмэх" onClick={addToCalendar} />
+            <Button asChild variant="light" size="bar" className="flex rounded-none xl:w-auto xl:px-6">
+              <Link to="/products">
+                <span>Дэлгүүр үзэх</span>
+              </Link>
+            </Button>
           </div>
         </div>
 
-        <div className="bk-done__side">
-          <div className="bk-card bk-ticket">
-            <div className="bk-card__head">
-              <span className="bk-only-mobile">Захиалга</span>
-              <span className="bk-only-desktop">{SHOP.name}</span>
+        <div className="flex flex-col gap-5.5">
+          {/* The ticket: on desktop a black frame and header, a dashed tear line. */}
+          <div className="border bg-white xl:border-ink">
+            <div className={cn(CARD_HEAD, 'xl:bg-ink xl:px-6 xl:py-4 xl:border-ink xl:text-white xl:[&_b]:text-white')}>
+              <span className="xl:hidden">Захиалга</span>
+              <span className="hidden xl:inline">{SHOP.name}</span>
               <b>№ {booking.bookingNo}</b>
             </div>
-            <div className="bk-ticket__when">
+            <div className="flex items-center gap-4 border-b p-4 xl:border-dashed xl:px-6 xl:py-7">
               <DateTile startsAt={booking.startsAt} />
-              <div>
-                <b>{timeRange(booking.startsAt, booking.endsAt)}</b>
-                <span>
+              <div className="flex flex-col gap-0.5">
+                <b className="text-lg font-semibold xl:text-3xl">{timeRange(booking.startsAt, booking.endsAt)}</b>
+                <span className="text-xs text-muted-foreground">
                   {weekdayLong(date)} · {booking.service} · {formatDuration(minutes)}
                 </span>
               </div>
             </div>
-            <KvRow k="Урьдчилгаа" v={`${formatMnt(booking.bookingFee)} төлсөн`} tone="ok" />
-            <KvRow k="Газар дээр" v="Үлдэгдлийг төлнө" />
+            <KvRow className="xl:px-5 xl:py-3" k="Урьдчилгаа" v={`${formatMnt(booking.bookingFee)} төлсөн`} tone="ok" />
+            <KvRow className="xl:px-5 xl:py-3" k="Газар дээр" v="Үлдэгдлийг төлнө" />
           </div>
-          <p className="bk-address">
+          <p className="flex gap-2.5 text-xs leading-normal [&_svg]:mt-px [&_svg]:shrink-0">
             <PinIcon size={16} />
             <span>
               {SHOP.district}
@@ -367,12 +409,12 @@ function Confirmed({ booking }: { booking: BookingStatus }) {
         </div>
       </div>
 
-      <div className="bk-only-mobile">
+      <div className="xl:hidden">
         <BookingDock>
           <BookingBar icon={<CalendarIcon size={16} />} label="Календарьт нэмэх" onClick={addToCalendar} />
-          <p className="bk-dock__foot">
+          <p className="flex items-center justify-between text-xs text-muted-foreground">
             <span>Өөрчлөх бол залгана уу</span>
-            <PhoneCopy />
+            <PhoneCopy className="font-semibold text-ink" />
           </p>
         </BookingDock>
       </div>
@@ -388,17 +430,19 @@ function Confirmed({ booking }: { booking: BookingStatus }) {
 function Expired({ onCheck, checking }: { onCheck?: () => void; checking?: boolean }) {
   return (
     <BookingShell band={false}>
-      <div className="bk-center">
-        <div className="bk-center__clock">00:00</div>
-        <h2 className="bk-center__title">Хугацаа дууслаа</h2>
-        <p className="bk-muted">Хугацаандаа төлбөр орж ирээгүй тул цагийг чөлөөллөө. Танаас мөнгө хасагдаагүй.</p>
-        {onCheck && <p className="bk-center__fine">Төлсөн бол хэдэн секунд хүлээгээд дахин шалгана уу.</p>}
+      <div className={CENTER}>
+        <div className="text-8xl font-semibold text-line-strong tabular-nums">00:00</div>
+        <h2 className={CENTER_TITLE}>Хугацаа дууслаа</h2>
+        <p className="text-muted-foreground">Хугацаандаа төлбөр орж ирээгүй тул цагийг чөлөөллөө. Танаас мөнгө хасагдаагүй.</p>
+        {onCheck && <p className="text-2xs text-muted-foreground">Төлсөн бол хэдэн секунд хүлээгээд дахин шалгана уу.</p>}
       </div>
       <BookingDock>
-        <Link to="/booking" className="bk-bar" data-tone="dark">
-          <span>Дахин захиалах</span>
-          <ArrowRight />
-        </Link>
+        <Button asChild size="bar" className="flex rounded-none">
+          <Link to="/booking">
+            <span>Дахин захиалах</span>
+            <ArrowRight />
+          </Link>
+        </Button>
         {onCheck && <BookingBar tone="light" label={checking ? 'Шалгаж байна…' : 'Төлбөр шалгах'} onClick={onCheck} disabled={checking} />}
       </BookingDock>
     </BookingShell>
@@ -408,18 +452,20 @@ function Expired({ onCheck, checking }: { onCheck?: () => void; checking?: boole
 function Cancelled({ booking }: { booking: BookingStatus }) {
   return (
     <BookingShell band={false}>
-      <div className="bk-center">
-        <h2 className="bk-center__title">Захиалга цуцлагдсан</h2>
-        <p className="bk-muted">
+      <div className={CENTER}>
+        <h2 className={CENTER_TITLE}>Захиалга цуцлагдсан</h2>
+        <p className="text-muted-foreground">
           {dayTitle(localDateOf(new Date(booking.startsAt)))} {slotTime(booking.startsAt)}-ын захиалга цуцлагдсан байна. Асуух зүйл
           байвал залгана уу.
         </p>
       </div>
       <BookingDock>
         <PhoneCopyBar />
-        <Link to="/booking" className="bk-bar" data-tone="light">
-          <span>Шинэ цаг захиалах</span>
-        </Link>
+        <Button asChild variant="light" size="bar" className="flex rounded-none">
+          <Link to="/booking">
+            <span>Шинэ цаг захиалах</span>
+          </Link>
+        </Button>
       </BookingDock>
     </BookingShell>
   )
@@ -428,9 +474,9 @@ function Cancelled({ booking }: { booking: BookingStatus }) {
 function BookingPageLoading() {
   return (
     <BookingShell band={false}>
-      <div className="bk-flow">
-        <div className="bk-flow__main">
-          <div className="bk-skeleton" aria-busy="true" aria-label="Ачаалж байна" />
+      <div className={FLOW}>
+        <div>
+          <div className={SKELETON} aria-busy="true" aria-label="Ачаалж байна" />
         </div>
       </div>
     </BookingShell>
@@ -441,9 +487,9 @@ function BookingPageFailed({ error }: { error: unknown }) {
   const router = useRouter()
   return (
     <BookingShell band={false}>
-      <div className="bk-center">
-        <h2 className="bk-center__title">Ачаалж чадсангүй</h2>
-        <p className="bk-muted">{loadFailureHint(error)}</p>
+      <div className={CENTER}>
+        <h2 className={CENTER_TITLE}>Ачаалж чадсангүй</h2>
+        <p className="text-muted-foreground">{loadFailureHint(error)}</p>
       </div>
       <BookingDock>
         <BookingBar label="Дахин оролдох" onClick={() => void router.invalidate()} />

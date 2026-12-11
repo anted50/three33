@@ -10,7 +10,17 @@ import { Breadcrumbs } from '~/components/breadcrumbs'
 import { assert } from '~/lib/assert'
 import { Page } from '~/components/layout'
 import { useCartDrawer } from '~/components/cart-drawer'
-import { ProductCard, StockPill } from '~/components/product-card'
+import {
+  buybarClass,
+  ImagePlaceholder,
+  ProductCard,
+  ProductGrid,
+  QtyStepper,
+  StockPill,
+} from '~/components/product-card'
+import { Alert } from '~/components/ui/alert'
+import { Button } from '~/components/ui/button'
+import { cn } from '~/lib/utils'
 import { formatMnt } from '~/lib/money'
 import { toDescriptionHtml } from '~/lib/product-description'
 import { addToCart } from '~/lib/server/cart/cart'
@@ -46,8 +56,8 @@ export const Route = createFileRoute('/products/$slug')({
   component: ProductDetail,
   notFoundComponent: () => (
     <Page>
-      <div className="wrap">
-        <p className="empty">
+      <div className="mx-auto w-full max-w-page px-(--gutter)">
+        <p className="py-14 text-center text-muted-foreground">
           Бүтээгдэхүүн олдсонгүй. <Link to="/products">Бүгдийг үзэх</Link>
         </p>
       </div>
@@ -59,6 +69,8 @@ type Product = NonNullable<Awaited<ReturnType<typeof getProduct>>> & {
   related: ProductCardData[]
 }
 type Variant = Product['variants'][number]
+
+const labelClass = 'mb-2 text-2xs tracking-wider text-muted-foreground uppercase'
 
 /**
  * Keyed by slug so a tap on a "Recommended" card — same route, new product —
@@ -85,8 +97,8 @@ function ProductPage({ product }: { product: Product }) {
   if (!variant) {
     return (
       <Page>
-        <div className="wrap">
-          <p className="empty">Энэ бүтээгдэхүүн одоогоор борлуулалтад алга.</p>
+        <div className="mx-auto w-full max-w-page px-(--gutter)">
+          <p className="py-14 text-center text-muted-foreground">Энэ бүтээгдэхүүн одоогоор борлуулалтад алга.</p>
         </div>
       </Page>
     )
@@ -94,10 +106,10 @@ function ProductPage({ product }: { product: Product }) {
 
   return (
     <Page>
-      <div className="wrap">
+      <div className="mx-auto w-full max-w-page px-(--gutter)">
         <ProductCrumbs product={product} />
 
-        <div className="pdp">
+        <div className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-12">
           <ProductGallery product={product} />
 
           <BuyBox
@@ -107,34 +119,42 @@ function ProductPage({ product }: { product: Product }) {
           />
 
           {description && (
-            <div className="prose">
+            <div className="mt-8 border-t border-border py-8 text-ink-soft lg:col-span-full">
               {/* Sanitised by lib/rich-text on the way in and again here, so
                   a description written before the editor existed — or saved
                   by an older build — still can't inject anything. */}
               <div
-                className="prose__body"
+                className="rich-text"
                 dangerouslySetInnerHTML={{ __html: description }}
               />
-              <p className="prose__sku">SKU: {variant.sku}</p>
+              <p className="mt-6 text-sm text-muted-foreground">SKU: {variant.sku}</p>
             </div>
           )}
         </div>
 
-        <section className="pdp-more">
-          <Link to="/products" className="btn btn--ghost pdp-more__back">
-            <span aria-hidden>←</span> Бүх бүтээгдэхүүн
-          </Link>
+        <section className="border-t border-border pt-8">
+          <Button asChild variant="outline" className="w-auto gap-2.5">
+            <Link to="/products">
+              <span aria-hidden>←</span> Бүх бүтээгдэхүүн
+            </Link>
+          </Button>
 
           {product.related.length > 0 && (
             <>
-              <div className="section-head">
-                <h2>Recommended</h2>
+              {/* A section title, not a label: clearly bigger than the card
+                  names under it, and well clear of the hero above. The short
+                  red rule under it makes it read as the head of what follows
+                  rather than one more line above the grid. */}
+              <div className="flex items-baseline justify-between gap-3 pt-10 pb-4.5 lg:pt-16 lg:pb-7">
+                <h2 className="text-4xl tracking-tight after:mt-3 after:block after:h-0.75 after:w-10 after:bg-brand after:content-[''] lg:text-6xl lg:after:mt-4 lg:after:w-12">
+                  Recommended
+                </h2>
               </div>
-              <div className="grid">
+              <ProductGrid>
                 {product.related.map((card) => (
                   <ProductCard key={card.slug} product={card} />
                 ))}
-              </div>
+              </ProductGrid>
             </>
           )}
         </section>
@@ -174,30 +194,36 @@ function ProductGallery({ product }: { product: Product }) {
   const activeImage = product.images[imageIndex] ?? product.images[0]
 
   return (
-    <div className="pdp__gallery">
-      <div className="pdp__media">
+    <div className="mb-5 lg:mb-0">
+      <div className="grid aspect-square place-items-center overflow-hidden rounded-lg bg-surface">
         {activeImage ? (
           <img
             src={activeImage.url}
             alt={activeImage.alt ?? product.name}
+            className="size-full object-contain"
           />
         ) : (
-          <span className="card__ph">{product.name}</span>
+          <ImagePlaceholder name={product.name} />
         )}
       </div>
 
+      {/* Thumbs scroll sideways on narrow screens rather than wrapping into a
+          tall block that pushes the price below the fold. */}
       {product.images.length > 1 && (
-        <div className="pdp__thumbs">
+        <div className="mt-2.5 flex gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {product.images.map((image, index) => (
             <button
               key={`${image.url}-${index}`}
               type="button"
-              className="pdp__thumb"
+              className={cn(
+                'aspect-square w-16 flex-none overflow-hidden rounded-md border border-transparent bg-surface p-0 transition duration-200 hover:opacity-100',
+                index === imageIndex ? 'border-ink opacity-100' : 'opacity-65',
+              )}
               data-active={index === imageIndex}
               aria-label={`Зураг ${index + 1}`}
               onClick={() => setImageIndex(index)}
             >
-              <img src={image.url} alt={image.alt ?? ''} loading="lazy" />
+              <img src={image.url} alt={image.alt ?? ''} loading="lazy" className="size-full object-contain" />
             </button>
           ))}
         </div>
@@ -222,13 +248,13 @@ function BuyBox({
 
   return (
     <div>
-      <h1>{product.name}</h1>
+      <h1 className="mb-2.5 text-4xl lg:text-6xl">{product.name}</h1>
       <StockPill stock={max} />
 
-      <p className="pdp__price">
+      <p className="my-3.5 text-4xl font-semibold tabular-nums">
         {formatMnt(variant.price)}
         {variant.compareAtPrice ? (
-          <span className="pdp__was">
+          <span className="ml-2 text-md font-normal text-muted-foreground line-through">
             {formatMnt(variant.compareAtPrice)}
           </span>
         ) : null}
@@ -236,13 +262,19 @@ function BuyBox({
 
       {product.variants.length > 1 && (
         <>
-          <p className="label">Хэмжээ</p>
-          <div className="sizes">
+          <p className={labelClass}>Хэмжээ</p>
+          <div className="mb-5 flex flex-wrap gap-2">
             {product.variants.map((v) => (
               <button
                 key={v.id}
                 type="button"
-                className="size"
+                className={cn(
+                  // Matches the category chips: almost square, not quite.
+                  'min-h-11 min-w-14 rounded-lg border border-border bg-background px-3.5 text-base transition-colors disabled:cursor-not-allowed disabled:text-line-strong disabled:line-through',
+                  v.id === variant.id
+                    ? 'border-brand font-semibold text-brand ring-1 ring-brand ring-inset'
+                    : 'hover:not-disabled:border-brand hover:not-disabled:text-brand',
+                )}
                 data-active={v.id === variant.id}
                 disabled={v.stockQty === 0}
                 onClick={() => {
@@ -257,26 +289,14 @@ function BuyBox({
         </>
       )}
 
-      <p className="label">Тоо ширхэг</p>
-      <div className="qty">
-        <button
-          type="button"
-          onClick={() => setQty((q) => Math.max(1, q - 1))}
-          disabled={qty <= 1 || soldOut}
-          aria-label="Хасах"
-        >
-          −
-        </button>
-        <span>{qty}</span>
-        <button
-          type="button"
-          onClick={() => setQty((q) => Math.min(max, q + 1))}
-          disabled={qty >= max || soldOut}
-          aria-label="Нэмэх"
-        >
-          +
-        </button>
-      </div>
+      <p className={labelClass}>Тоо ширхэг</p>
+      <QtyStepper
+        qty={qty}
+        decDisabled={qty <= 1 || soldOut}
+        incDisabled={qty >= max || soldOut}
+        onDec={() => setQty((q) => Math.max(1, q - 1))}
+        onInc={() => setQty((q) => Math.min(max, q + 1))}
+      />
 
       <AddToCart product={product} variant={variant} qty={qty} soldOut={soldOut} />
     </div>
@@ -329,12 +349,11 @@ function AddToCart({
 
   return (
     <>
-      {error && <p className="error">{error}</p>}
+      {error && <Alert className="mb-3">{error}</Alert>}
 
-      <div className="buybar">
-        <button
+      <div className={buybarClass}>
+        <Button
           type="button"
-          className="btn"
           disabled={soldOut || adding}
           onClick={() => void add()}
         >
@@ -343,7 +362,7 @@ function AddToCart({
             : adding
               ? 'Нэмж байна…'
               : 'Сагсанд нэмэх'}
-        </button>
+        </Button>
       </div>
     </>
   )

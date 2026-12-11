@@ -6,9 +6,37 @@ import { assert } from '~/lib/assert'
 import { formatAddress } from '~/lib/address'
 import { formatMnt } from '~/lib/money'
 import { exportOrders, getOrders } from '~/lib/server/admin/admin'
-import { STATUS_LABEL, StatusBadge } from '~/components/admin-bits'
+import { MUTED, NUM, PAGE_HEAD, PAGE_TITLE, STATUS_LABEL, StatusBadge } from '~/components/admin-bits'
 import { ChevronLeftIcon, ChevronRightIcon } from '~/components/admin-icons'
 import { ScrollTrack } from '~/components/scroll-track'
+import { Alert } from '~/components/ui/alert'
+import { Button } from '~/components/ui/button'
+import { Card } from '~/components/ui/card'
+import { Field, FieldLabel } from '~/components/ui/field'
+import { Input } from '~/components/ui/input'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table'
+import { cn } from '~/lib/utils'
+
+/**
+ * Status filters as browser-style tabs over the list. The open tab is boxed,
+ * with the accent along its top and red text, and has no rule under it, so
+ * it runs into the list; the closed ones sit on the rule.
+ */
+const TAB_CLASS =
+  'flex-none rounded-t-md border border-b-border border-transparent border-t-2 px-3 pt-2.5 pb-2 text-2xs leading-snug font-medium tracking-widest whitespace-nowrap text-muted-foreground uppercase transition-colors focus-visible:-outline-offset-3 lg:px-4 lg:pt-2.5 lg:pb-2.5 lg:text-xs hover:not-data-[active=true]:bg-surface hover:not-data-[active=true]:text-ink data-[active=true]:border-border data-[active=true]:border-t-brand data-[active=true]:border-b-transparent data-[active=true]:bg-white data-[active=true]:font-semibold data-[active=true]:text-brand'
+
+/** The page-forward and -back buttons: small, square, a neutral hover. */
+const PAGER_BUTTON_CLASS =
+  'inline-flex size-9 flex-none items-center justify-center rounded-md border border-border bg-white text-muted-foreground hover:not-disabled:border-ink hover:not-disabled:bg-surface hover:not-disabled:text-ink disabled:cursor-not-allowed disabled:text-line-strong'
+
+/** A date field in the toolbar: no margin of its own, and on a phone it shrinks with the row. */
+const DATE_FIELD_CLASS = 'mb-0 max-sm:min-w-0 max-sm:flex-1'
+
+/** The compact 36px control height the toolbar's button shares. */
+const DATE_INPUT_CLASS = 'h-9 w-auto px-2.5 text-sm max-sm:w-full max-sm:px-1.5'
+
+/** "Огноо цэвэрлэх": text that acts like a link. */
+const LINKISH_CLASS = 'min-h-0 w-auto px-0 pt-1.5 text-xs text-muted-foreground'
 
 const searchSchema = z.object({
   status: z.string().max(32).optional(),
@@ -50,8 +78,8 @@ function Orders() {
 
   return (
     <>
-      <header className="adm__head">
-        <h1>Захиалга</h1>
+      <header className={PAGE_HEAD}>
+        <h1 className={PAGE_TITLE}>Захиалга</h1>
       </header>
 
       {/*
@@ -59,15 +87,19 @@ function Orders() {
         joins the page under it, so the filter reads as "which list this is".
         A left rail here stood a second sidebar beside the section nav.
       */}
-      <div className="adm__tabbed">
+      <div className="flex min-w-0 flex-col">
         <StatusTabs active={status ?? 'all'} />
 
-        <div className="adm__tabpanel">
+        <div className="min-w-0">
           <OrdersToolbar status={status} dateFrom={dateFrom} dateTo={dateTo} />
 
-          <section className="adm__card">
+          {/* A seven-column table can outgrow its card on a laptop. The card
+              clips (overflow: hidden keeps content inside its rounded
+              corners), so the Төлөв column would simply disappear. Scroll
+              this one instead. */}
+          <Card className="mb-4 overflow-x-auto">
             {rows.length === 0 ? (
-              <p className="adm__muted adm__pad">Тохирох захиалга алга.</p>
+              <p className={cn(MUTED, 'p-(--gutter)')}>Тохирох захиалга алга.</p>
             ) : (
               <OrdersTable rows={rows} />
             )}
@@ -75,7 +107,7 @@ function Orders() {
             {total > 0 && (
               <Pager page={page} total={total} pageSize={pageSize} />
             )}
-          </section>
+          </Card>
         </div>
       </div>
     </>
@@ -88,8 +120,16 @@ function StatusTabs({ active }: { active: string }) {
   return (
     /* Where the tabs run past the edge (a phone, a narrow window), the
        track under them shows there is more and how far along you are. */
-    <div className="adm__tabswrap">
-      <nav className="adm__tabs" aria-label="Төлөв" ref={tabsRef}>
+    <div className="mb-4 min-w-0">
+      {/* Sideways past the edge when they don't fit, with no scrollbar: the
+          track under them stands in for it, phones hiding theirs anyway. The
+          rule runs on past the last tab to the edge, so the row reads as one
+          line with the open tab standing up out of it. */}
+      <nav
+        className="flex overflow-x-auto [scrollbar-width:none] after:flex-[1_0_var(--gutter)] after:border-b after:border-border after:content-[''] [&::-webkit-scrollbar]:hidden"
+        aria-label="Төлөв"
+        ref={tabsRef}
+      >
         {FILTERS.map((filter) => (
           <Link
             key={filter}
@@ -99,7 +139,7 @@ function StatusTabs({ active }: { active: string }) {
               status: filter === 'all' ? undefined : filter,
               page: undefined,
             })}
-            className="adm__tab"
+            className={TAB_CLASS}
             data-active={active === filter}
             aria-current={active === filter ? 'page' : undefined}
           >
@@ -107,7 +147,8 @@ function StatusTabs({ active }: { active: string }) {
           </Link>
         ))}
       </nav>
-      <ScrollTrack target={tabsRef} />
+      {/* The tabs draw their own rule; the track is only the thumb's lane. */}
+      <ScrollTrack target={tabsRef} className="border-t-0" />
     </div>
   )
 }
@@ -141,28 +182,38 @@ function OrdersToolbar({
 
   return (
     <>
-      <div className="adm__toolbar adm__toolbar--oneline">
+      {/* Date range and the export button in one row: both are "what set of
+          orders am I looking at", so they read as one control group rather
+          than two stacked ones. Bottom-aligned, not centred: the date fields
+          carry a label above the input, so centring left every control's
+          bottom edge at a different height. On a phone the dates share what
+          the button leaves, so they shrink instead of wrapping. */}
+      <div className="mb-3 flex flex-wrap items-end gap-x-5 gap-y-2 max-sm:flex-nowrap max-sm:gap-2">
         <DateRange dateFrom={dateFrom} dateTo={dateTo} />
 
         {/* "Excel" alone on a phone, so it fits on the dates' row. */}
-        <button
+        {/* Pushed to the right edge: the only action in a row that is
+            otherwise all filters. */}
+        <Button
           type="button"
-          className="btn btn--sm btn--ghost"
+          variant="outline"
+          size="sm"
+          className="ml-auto max-sm:flex-none"
           disabled={exporting}
           aria-busy={exporting}
           aria-label={exporting ? 'Бэлтгэж байна…' : 'Excel татах'}
           onClick={handleExport}
         >
-          <span className="adm__onwide">
+          <span className="max-sm:hidden">
             {exporting ? 'Бэлтгэж байна…' : 'Excel татах'}
           </span>
-          <span className="adm__onphone">
+          <span className="hidden max-sm:inline">
             {exporting ? 'Excel…' : 'Excel'}
           </span>
-        </button>
+        </Button>
       </div>
 
-      {exportError && <p className="error">{exportError}</p>}
+      {exportError && <Alert className="mb-3">{exportError}</Alert>}
     </>
   )
 }
@@ -199,35 +250,38 @@ function DateRange({
   }
 
   return (
-    <div className="adm__daterange">
-      <label className="field">
-        <span>Эхлэх огноо</span>
-        <input
+    <div className="mb-0 flex flex-wrap items-end gap-x-5 gap-y-3 max-sm:min-w-0 max-sm:flex-auto max-sm:flex-nowrap max-sm:gap-2">
+      <Field className={DATE_FIELD_CLASS}>
+        <FieldLabel className="mb-0.5">Эхлэх огноо</FieldLabel>
+        <Input
+          className={DATE_INPUT_CLASS}
           type="date"
           value={dateFrom ?? ''}
           max={dateTo}
           onChange={(e) => setRange({ dateFrom: e.target.value || undefined })}
         />
-      </label>
+      </Field>
 
-      <label className="field">
-        <span>Дуусах огноо</span>
-        <input
+      <Field className={DATE_FIELD_CLASS}>
+        <FieldLabel className="mb-0.5">Дуусах огноо</FieldLabel>
+        <Input
+          className={DATE_INPUT_CLASS}
           type="date"
           value={dateTo ?? ''}
           min={dateFrom}
           onChange={(e) => setRange({ dateTo: e.target.value || undefined })}
         />
-      </label>
+      </Field>
 
       {(dateFrom || dateTo) && (
-        <button
+        <Button
           type="button"
-          className="linkish"
+          variant="link"
+          className={LINKISH_CLASS}
           onClick={() => setRange({ dateFrom: undefined, dateTo: undefined })}
         >
           Огноо цэвэрлэх
-        </button>
+        </Button>
       )}
     </div>
   )
@@ -237,43 +291,43 @@ type OrderRow = Awaited<ReturnType<typeof getOrders>>['rows'][number]
 
 function OrdersTable({ rows }: { rows: OrderRow[] }) {
   return (
-    <table className="adm__table">
-      <thead>
-        <tr>
-          <th>Дугаар</th>
-          <th>Огноо</th>
-          <th>Утас</th>
-          <th>Хүргэлт</th>
-          <th>Ширхэг</th>
-          <th>Дүн</th>
-          <th>Төлөв</th>
-        </tr>
-      </thead>
-      <tbody>
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>Дугаар</TableHead>
+          <TableHead>Огноо</TableHead>
+          <TableHead>Утас</TableHead>
+          <TableHead>Хүргэлт</TableHead>
+          <TableHead>Ширхэг</TableHead>
+          <TableHead>Дүн</TableHead>
+          <TableHead>Төлөв</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
         {rows.map((order) => (
-          <tr key={order.orderNo}>
-            <td>
+          <TableRow key={order.orderNo}>
+            <TableCell>
               <Link
                 to="/admin/orders/$orderNo"
                 params={{ orderNo: order.orderNo }}
               >
                 {order.orderNo}
               </Link>
-            </td>
-            <td className="adm__muted">{formatDate(order.createdAt)}</td>
-            <td className="adm__muted adm__num">{order.phone}</td>
-            <td className="adm__muted adm__ellipsis">
+            </TableCell>
+            <TableCell className={MUTED}>{formatDate(order.createdAt)}</TableCell>
+            <TableCell className={cn(MUTED, NUM)}>{order.phone}</TableCell>
+            <TableCell className={cn(MUTED, 'max-w-65 truncate')}>
               {order.address ? formatAddress(order.address) : '—'}
-            </td>
-            <td className="adm__num">{order.items}</td>
-            <td className="adm__num">{formatMnt(order.total)}</td>
-            <td>
+            </TableCell>
+            <TableCell className={NUM}>{order.items}</TableCell>
+            <TableCell className={NUM}>{formatMnt(order.total)}</TableCell>
+            <TableCell>
               <StatusBadge status={order.status} />
-            </td>
-          </tr>
+            </TableCell>
+          </TableRow>
         ))}
-      </tbody>
-    </table>
+      </TableBody>
+    </Table>
   )
 }
 
@@ -295,13 +349,13 @@ function Pager({
   }
 
   return (
-    <div className="adm__pager">
-      <span className="adm__muted">
+    <div className="flex items-center justify-end gap-2.5 border-t border-border px-(--gutter) py-4">
+      <span className={MUTED}>
         {page} / {pageCount} ({total})
       </span>
       <button
         type="button"
-        className="adm__iconbtn adm__iconbtn--neutral"
+        className={PAGER_BUTTON_CLASS}
         title="Өмнөх"
         aria-label="Өмнөх"
         disabled={page <= 1}
@@ -311,7 +365,7 @@ function Pager({
       </button>
       <button
         type="button"
-        className="adm__iconbtn adm__iconbtn--neutral"
+        className={PAGER_BUTTON_CLASS}
         title="Дараах"
         aria-label="Дараах"
         disabled={page >= pageCount}

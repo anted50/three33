@@ -10,6 +10,23 @@ import type { ReminderMinutes } from '~/lib/booking/reminder'
 import { SLOT_STEP_CHOICES } from '~/lib/booking/slot-step'
 import type { SlotStep } from '~/lib/booking/slot-step'
 import { formatMnt, munguToTugrik, tugrikToMungu } from '~/lib/money'
+import {
+  noteClass,
+  segButtonClass,
+  segClass,
+  sideActionsClass,
+  sideButtonClass,
+  sideHeadClass,
+  sidePaddedAlertClass,
+  sidePanelClass,
+} from '~/components/admin-booking'
+import { Alert } from '~/components/ui/alert'
+import { Badge } from '~/components/ui/badge'
+import { Button } from '~/components/ui/button'
+import { Card, CardTitle } from '~/components/ui/card'
+import { Field, FieldDescription, FieldLabel } from '~/components/ui/field'
+import { Input } from '~/components/ui/input'
+import { cn } from '~/lib/utils'
 
 /**
  * The online booking settings on the admin's Тохиргоо page: the fee, the
@@ -38,7 +55,7 @@ export async function loadBookingSettings(): Promise<BookingSettingsData> {
 
 export function BookingSettings({ bookingFee, slotStep, holdMinutes, reminderMinutes }: BookingSettingsData) {
   return (
-    <div className="bka-stack">
+    <div className="grid grid-cols-1 gap-4">
       <BookingFeeCard bookingFee={bookingFee} />
       <SlotStepCard slotStep={slotStep} />
       <HoldMinutesCard holdMinutes={holdMinutes} />
@@ -46,6 +63,9 @@ export function BookingSettings({ bookingFee, slotStep, holdMinutes, reminderMin
     </div>
   )
 }
+
+/** The settings cards stack in one narrow column: a lone field and a button need no more. */
+const sideCardClass = cn(sidePanelClass, 'max-w-130')
 
 const errorText = (err: unknown, fallback: string) => (err instanceof Error ? err.message : fallback)
 
@@ -91,33 +111,35 @@ function BookingFeeCard({ bookingFee }: { bookingFee: number | null }) {
   }
 
   return (
-    <form className="adm__card adm__pad bka-side" onSubmit={submit}>
-      <div className="bka-side__head">
-        <h2>Захиалгын төлбөр</h2>
-        {bookingFee === null ? (
-          <span className="badge2" data-tone="dead">
-            Онлайн захиалга хаалттай
-          </span>
-        ) : (
-          <span className="badge2" data-tone="done">
-            Онлайн захиалга нээлттэй
-          </span>
-        )}
-      </div>
+    <Card className={sideCardClass}>
+      <form onSubmit={submit}>
+        <div className={sideHeadClass}>
+          <CardTitle>Захиалгын төлбөр</CardTitle>
+          {bookingFee === null ? (
+            <Badge tone="dead" className="text-center tabular-nums">
+              Онлайн захиалга хаалттай
+            </Badge>
+          ) : (
+            <Badge tone="done" className="text-center tabular-nums">
+              Онлайн захиалга нээлттэй
+            </Badge>
+          )}
+        </div>
 
-      <label className="field">
-        <span>QPay-р урьдчилж төлөх дүн (₮)</span>
-        <input value={value} inputMode="numeric" onChange={(e) => edit(e.target.value)} />
-        <small>{bookingFee === null ? 'Тохируулаагүй. Онлайн захиалга хаалттай байна.' : `Одоо: ${formatMnt(bookingFee)}`}</small>
-      </label>
-      <p className="adm__muted bka-note">Шинэ захиалгад үйлчилнө. Өмнөх захиалгууд төлсөн дүнгээ хадгална. Урьдчилгаа буцаагдахгүй.</p>
+        <Field>
+          <FieldLabel>QPay-р урьдчилж төлөх дүн (₮)</FieldLabel>
+          <Input value={value} inputMode="numeric" onChange={(e) => edit(e.target.value)} />
+          <FieldDescription>{bookingFee === null ? 'Тохируулаагүй. Онлайн захиалга хаалттай байна.' : `Одоо: ${formatMnt(bookingFee)}`}</FieldDescription>
+        </Field>
+        <p className={noteClass}>Шинэ захиалгад үйлчилнө. Өмнөх захиалгууд төлсөн дүнгээ хадгална. Урьдчилгаа буцаагдахгүй.</p>
 
-      {error && <p className="error">{error}</p>}
+        {error && <Alert className={sidePaddedAlertClass}>{error}</Alert>}
 
-      <button type="submit" className="btn" disabled={busy}>
-        {busy ? 'Хадгалж байна…' : saved ? '✓ Хадгалсан' : 'Хадгалах'}
-      </button>
-    </form>
+        <Button type="submit" disabled={busy}>
+          {busy ? 'Хадгалж байна…' : saved ? '✓ Хадгалсан' : 'Хадгалах'}
+        </Button>
+      </form>
+    </Card>
   )
 }
 
@@ -186,11 +208,11 @@ function MinutesCard<T extends number>({
   }
 
   return (
-    <section className="adm__card adm__pad bka-side">
-      <div className="bka-side__head">
-        <h2>{title}</h2>
+    <Card className={sideCardClass}>
+      <div className={sideHeadClass}>
+        <CardTitle>{title}</CardTitle>
       </div>
-      <div className="bka-seg" role="radiogroup" aria-label={title}>
+      <div className={segClass} role="radiogroup" aria-label={title}>
         {choices.map((minutes) => (
           <button
             key={minutes}
@@ -198,6 +220,7 @@ function MinutesCard<T extends number>({
             role="radio"
             aria-checked={minutes === current}
             data-active={minutes === current}
+            className={segButtonClass}
             disabled={busy !== null}
             onClick={() => void choose(minutes)}
           >
@@ -205,9 +228,9 @@ function MinutesCard<T extends number>({
           </button>
         ))}
       </div>
-      <p className="adm__muted bka-note">{note}</p>
-      {error && <p className="error">{error}</p>}
-    </section>
+      <p className={noteClass}>{note}</p>
+      {error && <Alert className={sidePaddedAlertClass}>{error}</Alert>}
+    </Card>
   )
 }
 
@@ -265,30 +288,30 @@ function NotificationsCard({ reminderMinutes }: { reminderMinutes: ReminderMinut
 
   return (
     <>
-      <section className="adm__card adm__pad bka-side">
-        <div className="bka-side__head">
-          <h2>Мэдэгдэл</h2>
+      <Card className={sideCardClass}>
+        <div className={sideHeadClass}>
+          <CardTitle>Мэдэгдэл</CardTitle>
           {state === 'on' && (
-            <span className="badge2" data-tone="done">
+            <Badge tone="done" className="text-center tabular-nums">
               Асаалттай
-            </span>
+            </Badge>
           )}
         </div>
-        <p className="adm__muted bka-note">
+        <p className={noteClass}>
           Шинэ захиалга төлөгдөхөд болон дараагийн үйлчлүүлэгч ирэхээс өмнө энэ төхөөрөмж рүү мэдэгдэл ирнэ.
         </p>
-        <p className="bka-note">{state ? PUSH_TEXT[state] : 'Шалгаж байна…'}</p>
+        <p className="mt-2 mb-3 text-xs leading-normal">{state ? PUSH_TEXT[state] : 'Шалгаж байна…'}</p>
 
         {state === 'off' && (
-          <button type="button" className="btn" disabled={busy} onClick={() => void run(async () => setState(await turnOn()))}>
+          <Button type="button" disabled={busy} onClick={() => void run(async () => setState(await turnOn()))}>
             {busy ? 'Асааж байна…' : 'Мэдэгдэл асаах'}
-          </button>
+          </Button>
         )}
         {state === 'on' && (
-          <div className="bka-side__actions">
-            <button
+          <div className={sideActionsClass}>
+            <Button
               type="button"
-              className="btn"
+              className={sideButtonClass}
               disabled={busy}
               onClick={() =>
                 void run(async () => {
@@ -298,14 +321,20 @@ function NotificationsCard({ reminderMinutes }: { reminderMinutes: ReminderMinut
               }
             >
               Туршиж үзэх
-            </button>
-            <button type="button" className="btn btn--ghost" disabled={busy} onClick={() => void run(async () => setState(await turnOff()))}>
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className={sideButtonClass}
+              disabled={busy}
+              onClick={() => void run(async () => setState(await turnOff()))}
+            >
               Унтраах
-            </button>
+            </Button>
           </div>
         )}
-        {note && <p className={note.kind === 'error' ? 'error' : 'adm__muted bka-note'}>{note.text}</p>}
-      </section>
+        {note && (note.kind === 'error' ? <Alert className={sidePaddedAlertClass}>{note.text}</Alert> : <p className={noteClass}>{note.text}</p>)}
+      </Card>
 
       <MinutesCard
         title="Сануулах хугацаа"

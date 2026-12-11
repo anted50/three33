@@ -2,7 +2,7 @@ import { createFileRoute, Link } from '@tanstack/react-router'
 import { z } from 'zod'
 import { Breadcrumbs } from '~/components/breadcrumbs'
 import { Page } from '~/components/layout'
-import { ProductCard } from '~/components/product-card'
+import { ProductCard, ProductGrid } from '~/components/product-card'
 import { ProductGroups } from '~/components/product-groups'
 import {
   listCategories,
@@ -10,6 +10,10 @@ import {
   listProducts,
   type ProductCard as ProductCardData,
 } from '~/lib/server/products/queries'
+import { cn } from '~/lib/utils'
+
+/** A plain note in a row of its own: big enough to read, and set well apart from the header above and the content below. */
+const crumbsNote = 'pt-5 pb-6 text-base text-muted-foreground lg:pt-7 lg:pb-9'
 
 /** Filter state lives in the URL, so a filtered or searched list is shareable. */
 const searchSchema = z.object({
@@ -50,7 +54,7 @@ function Listing() {
   if (data.mode === 'grouped') {
     return (
       <Page>
-        <div className="wrap">
+        <div className="mx-auto w-full max-w-page px-(--gutter)">
           <Breadcrumbs
             trail={[<Link to="/">Нүүр</Link>]}
             current="Бүтээгдэхүүн"
@@ -80,7 +84,7 @@ function FlatListing({
 
   return (
     <Page>
-      <div className="wrap">
+      <div className="mx-auto w-full max-w-page px-(--gutter)">
         {narrowed === null ? (
           <Breadcrumbs trail={[<Link to="/">Нүүр</Link>]} current="Бүтээгдэхүүн" />
         ) : (
@@ -101,13 +105,13 @@ function FlatListing({
         */}
 
         {products.length === 0 ? (
-          <div className="empty">
+          <div className="py-14 text-center text-muted-foreground">
             {q ? (
               <>
                 <p>
                   <strong>"{q}"</strong> хайлтад тохирох бүтээгдэхүүн олдсонгүй.
                 </p>
-                <p className="crumbs" style={{ marginTop: 12 }}>
+                <p className={cn(crumbsNote, 'mt-3')}>
                   Өөр үг оруулах, эсвэл{' '}
                   <Link to="/products" search={{}}>
                     бүх бүтээгдэхүүнийг үзэх
@@ -121,15 +125,15 @@ function FlatListing({
           </div>
         ) : (
           <>
-            <p className="crumbs">
+            <p className={crumbsNote}>
               {products.length} бүтээгдэхүүн
               {q ? `, "${q}" хайлтаар` : ''}
             </p>
-            <div className="grid">
+            <ProductGrid>
               {products.map((product) => (
                 <ProductCard key={product.slug} product={product} />
               ))}
-            </div>
+            </ProductGrid>
           </>
         )}
       </div>

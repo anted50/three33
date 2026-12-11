@@ -48,4 +48,16 @@ describe('cn() knows every @theme name in app.css', () => {
       expect(cn('font-semibold', `font-${font}`)).toBe(`font-semibold font-${font}`)
     }
   })
+
+  it('reads container, ease and animate names as their own groups', () => {
+    for (const container of themeNames('container')) {
+      expect(cn('max-w-md', `max-w-${container}`)).toBe(`max-w-${container}`)
+    }
+    for (const ease of themeNames('ease')) {
+      expect(cn('ease-linear', `ease-${ease}`)).toBe(`ease-${ease}`)
+    }
+    for (const animate of themeNames('animate')) {
+      expect(cn('animate-none', `animate-${animate}`)).toBe(`animate-${animate}`)
+    }
+  })
 })

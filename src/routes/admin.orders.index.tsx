@@ -33,10 +33,10 @@ const PAGER_BUTTON_CLASS =
 const DATE_FIELD_CLASS = 'mb-0 max-sm:min-w-0 max-sm:flex-1'
 
 /** The compact 36px control height the toolbar's button shares. */
-const DATE_INPUT_CLASS = 'h-9 w-auto px-2.5 text-sm max-sm:w-full max-sm:px-1.5'
+const DATE_INPUT_CLASS = 'w-auto max-sm:w-full max-sm:px-1.5'
 
 /** "Огноо цэвэрлэх": text that acts like a link. */
-const LINKISH_CLASS = 'min-h-0 w-auto px-0 pt-1.5 text-xs text-muted-foreground'
+const LINKISH_CLASS = 'pt-1.5 text-xs text-muted-foreground'
 
 const searchSchema = z.object({
   status: z.string().max(32).optional(),
@@ -254,6 +254,7 @@ function DateRange({
       <Field className={DATE_FIELD_CLASS}>
         <FieldLabel className="mb-0.5">Эхлэх огноо</FieldLabel>
         <Input
+          inputSize="sm"
           className={DATE_INPUT_CLASS}
           type="date"
           value={dateFrom ?? ''}
@@ -265,6 +266,7 @@ function DateRange({
       <Field className={DATE_FIELD_CLASS}>
         <FieldLabel className="mb-0.5">Дуусах огноо</FieldLabel>
         <Input
+          inputSize="sm"
           className={DATE_INPUT_CLASS}
           type="date"
           value={dateTo ?? ''}

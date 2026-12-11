@@ -76,7 +76,7 @@ function Home() {
                 name. From 1100px the h1 nearly doubles, and the tagline holding
                 at 16px beside it stops reading as the second line of the
                 statement. */}
-            <p className="max-w-[44ch] text-lg leading-normal text-white/78 2xl:text-xl">
+            <p className="max-w-copy text-lg leading-normal text-white/78 2xl:text-xl">
               Authentic products.
               <br />
               Modern grooming.
@@ -94,19 +94,12 @@ function Home() {
               arrangement is to invert the button, not reach for the red.
             */}
             <div className="mt-6.5 flex flex-col gap-2.5 md:flex-row">
-              <Button asChild variant="light" className="hover:bg-border md:w-auto">
+              <Button asChild variant="light" className="md:w-auto">
                 <Link to="/products">
                   <ProductsIcon />
                   Бүтээгдэхүүн үзэх
                 </Link>
               </Button>
-              {/* <Link
-                to="/products"
-                search={{ category: 'styling' }}
-                className="btn btn--onDark"
-              >
-                Үс засалт
-              </Link> */}
             </div>
           </div>
         </div>

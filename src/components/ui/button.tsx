@@ -21,10 +21,12 @@ const buttonVariants = cva(
            reads as a dark smudge on a white button, not a hover state. */
         outline:
           'border border-border bg-background text-foreground hover:not-disabled:bg-surface disabled:bg-line-strong',
-        destructive: 'bg-danger text-white hover:not-disabled:bg-danger-dark disabled:bg-line-strong',
+        'outline-destructive':
+          'border border-danger-line bg-background text-destructive hover:not-disabled:bg-danger-tint disabled:bg-line-strong',
+        destructive: 'bg-destructive text-white hover:not-disabled:bg-danger-dark disabled:bg-line-strong',
         brand: 'bg-brand text-white hover:not-disabled:bg-brand-dark disabled:bg-line-strong',
-        light: 'bg-white text-foreground',
-        link: 'h-auto min-h-0 bg-transparent p-0 font-normal tracking-normal underline',
+        light: 'bg-white text-foreground hover:not-disabled:bg-border',
+        link: 'h-auto min-h-0 w-auto rounded-none bg-transparent p-0 font-normal tracking-normal underline',
       },
       size: {
         /* A fixed 48px touch target, full width: the shape of every primary
@@ -32,18 +34,21 @@ const buttonVariants = cva(
         default: 'min-h-12 w-full px-5 text-md',
         /* The admin's compact control height, shared by inputs in a table row. */
         sm: 'min-h-9 w-auto px-3.5 text-sm',
-        /* The booking flow's full-width bar: 52px, uppercase, wide-tracked. */
-        bar: 'h-13 w-full gap-2.5 border px-5 text-sm tracking-caps uppercase focus-visible:outline-offset-3 disabled:cursor-default',
+        /* The booking flow's full-width bar: 52px, uppercase, wide-tracked.
+           Inside a compact desktop summary card it steps down to 46px / 12px. */
+        bar: 'flex h-13 w-full gap-2.5 rounded-none border px-5 text-sm tracking-caps uppercase focus-visible:outline-offset-3 disabled:cursor-default in-data-[density=compact]:h-11.5 in-data-[density=compact]:text-xs',
         icon: 'size-9 p-0',
       },
     },
     compoundVariants: [
+      /* Link buttons should never inherit the 48px full-width box from size="default". */
+      { variant: 'link', className: 'h-auto min-h-0 w-auto rounded-none p-0' },
       { size: 'bar', variant: 'default', className: 'border-ink disabled:border-line-strong disabled:text-white' },
       { size: 'bar', variant: 'brand', className: 'border-brand disabled:border-line-strong disabled:text-white' },
       {
         size: 'bar',
         variant: 'light',
-        className: 'border-ink disabled:border-border disabled:bg-white disabled:text-faint',
+        className: 'border-ink hover:not-disabled:bg-surface disabled:border-border disabled:bg-white disabled:text-faint',
       },
     ],
     defaultVariants: {

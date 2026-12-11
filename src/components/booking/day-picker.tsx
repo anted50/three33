@@ -101,16 +101,16 @@ function DaySquare({ date, open, selected, onSelect }: { date: IsoDate } & Omit<
       >
         {dayOfMonth(date)}
       </span>
-      <i className="size-1 rounded-sm group-data-[open=true]:bg-ok" />
+      <i className="size-1 rounded-md group-data-[open=true]:bg-ok" />
     </button>
   )
 }
 
 /** The grid's day cell by state. An open or picked day carries a dot under its number. */
 const CAL_DAY = {
-  open: 'hover:bg-surface after:absolute after:bottom-0.75 after:size-1 after:rounded-sm after:bg-ok',
+  open: 'hover:bg-surface after:absolute after:bottom-0.75 after:size-1 after:rounded-md after:bg-ok',
   selected:
-    'bg-ink font-semibold text-white after:absolute after:bottom-0.75 after:size-1 after:rounded-sm after:bg-white',
+    'bg-ink font-semibold text-white after:absolute after:bottom-0.75 after:size-1 after:rounded-md after:bg-white',
   closed: 'text-line-strong line-through',
   out: 'text-line-strong',
 } as const

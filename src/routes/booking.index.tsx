@@ -18,7 +18,11 @@ import {
   Steps,
   useIsDesktop,
 } from '~/components/booking/shell'
+import { Alert } from '~/components/ui/alert'
 import { Button } from '~/components/ui/button'
+import { Field, FieldError } from '~/components/ui/field'
+import { Input, inputVariants } from '~/components/ui/input'
+import { Textarea } from '~/components/ui/textarea'
 import { cn } from '~/lib/utils'
 import { PhoneCopy } from '~/components/phone-copy'
 import { ClockIcon, InfoIcon, ScissorsIcon } from '~/components/booking/icons'
@@ -305,7 +309,7 @@ function DetailsStep({
   }
 
   const edit = (
-    <Button variant="link" className="min-h-0 w-auto rounded-none px-0 text-2xs text-ink" onClick={onBack}>
+    <Button variant="link" className="text-2xs text-ink" onClick={onBack}>
       Засах
     </Button>
   )
@@ -329,12 +333,26 @@ function DetailsStep({
       </div>
 
       <div className="flex flex-col gap-4 xl:grid xl:grid-cols-2 xl:gap-x-4.5">
-        <Field label="Нэр" error={errors.name}>
-          <input className={inputClass(errors.name)} value={form.name} onChange={(e) => update('name', e.target.value)} autoComplete="name" maxLength={120} />
-        </Field>
-        <Field label="Утас" hint="8 оронтой" error={errors.phone}>
+        <BookingField label="Нэр" error={errors.name}>
+          <Input
+            variant="sharp"
+            inputSize="md"
+            aria-invalid={Boolean(errors.name)}
+            value={form.name}
+            onChange={(e) => update('name', e.target.value)}
+            autoComplete="name"
+            maxLength={120}
+          />
+        </BookingField>
+        <BookingField label="Утас" hint="8 оронтой" error={errors.phone}>
           {/* "+976 | 9914 1630": the prefix and the input share one frame. */}
-          <span className={cn(inputClass(errors.phone, true), 'flex items-center gap-2.5')}>
+          <span
+            className={cn(
+              inputVariants({ variant: 'sharp', inputSize: 'md' }),
+              'flex items-center gap-2.5',
+              errors.phone ? 'border-brand' : 'focus-within:border-ink',
+            )}
+          >
             <span className="border-r pr-2.5 text-base leading-5 text-muted-foreground">+976</span>
             <input
               className="min-h-11 w-full bg-white p-0 text-lg outline-none"
@@ -345,27 +363,37 @@ function DetailsStep({
               maxLength={9}
             />
           </span>
-        </Field>
-        <Field label="И-мэйл" hint="Баталгаажуулалт энд ирнэ" error={errors.email} wide>
-          <input className={inputClass(errors.email)} type="email" value={form.email} onChange={(e) => update('email', e.target.value)} autoComplete="email" maxLength={255} />
-        </Field>
-        <Field label="Тэмдэглэл" hint="Заавал биш" wide>
-          <textarea
-            className={cn(inputClass(), 'min-h-17 py-3 resize-y')}
+        </BookingField>
+        <BookingField label="И-мэйл" hint="Баталгаажуулалт энд ирнэ" error={errors.email} wide>
+          <Input
+            variant="sharp"
+            inputSize="md"
+            aria-invalid={Boolean(errors.email)}
+            type="email"
+            value={form.email}
+            onChange={(e) => update('email', e.target.value)}
+            autoComplete="email"
+            maxLength={255}
+          />
+        </BookingField>
+        <BookingField label="Тэмдэглэл" hint="Заавал биш" wide>
+          <Textarea
+            variant="sharp"
+            className="min-h-17 resize-y"
             value={form.note}
             onChange={(e) => update('note', e.target.value)}
             placeholder="Тэмдэглэл"
             maxLength={500}
             rows={2}
           />
-        </Field>
+        </BookingField>
       </div>
 
       {problem === 'hold' && <HoldExists />}
       {problem === 'failed' && (
-        <Alert tone="red" title="Төлбөр эхлүүлж чадсангүй">
+        <BookingAlert variant="brand-sharp" title="Төлбөр эхлүүлж чадсангүй">
           Цаг тань хадгалагдаагүй. Хэсэг хүлээгээд дахин оролдоно уу.
-        </Alert>
+        </BookingAlert>
       )}
     </form>
   )
@@ -470,9 +498,9 @@ function TimeSection({
           <DayPicker dates={days.map((d) => d.date)} open={open} selected={date} onSelect={onPickDate} />
           <div className="mt-5 flex flex-col gap-4.5 xl:mt-0 xl:gap-3.5">
             {taken && (
-              <Alert tone="red" title={`${slotTime(taken)} дөнгөж сая захиалагдлаа`}>
+              <BookingAlert variant="brand-sharp" title={`${slotTime(taken)} дөнгөж сая захиалагдлаа`}>
                 Өөр хүн таныг түрүүлж авлаа. Өөр цаг сонгоно уу.
-              </Alert>
+              </BookingAlert>
             )}
             {date && (
               <>
@@ -583,20 +611,8 @@ function StepBar({
   return <BookingBar key="to-details" label="Үргэлжлүүлэх" arrow disabled={!time} onClick={() => onNext('details')} />
 }
 
-/**
- * A text box, square and 46px: ink border on focus, red once the field has
- * an error. 16px type, because iOS zooms the page on focus below that.
- */
-function inputClass(error?: string, frame = false): string {
-  return cn(
-    'w-full border bg-white text-lg text-ink outline-none placeholder:text-faint',
-    'min-h-11.5 px-3.5',
-    error ? 'border-brand' : frame ? 'focus-within:border-ink' : 'focus:border-ink',
-  )
-}
-
 /** Label above the input, a hint to its right, the error under it. */
-function Field({
+function BookingField({
   label,
   hint,
   error,
@@ -610,33 +626,35 @@ function Field({
   children: React.ReactNode
 }) {
   return (
-    <label className={cn('flex flex-col gap-1.5', wide && 'xl:col-span-full')}>
+    <Field className={cn('mb-0 flex flex-col gap-1.5', wide && 'xl:col-span-full')}>
       <span className="flex justify-between gap-3 text-2xs">
         <span className="tracking-widest text-ink-soft uppercase">{label}</span>
         {hint && <span className="text-muted-foreground">{hint}</span>}
       </span>
       {children}
-      {error && <span className="text-xs text-brand">{error}</span>}
-    </label>
+      {error && <FieldError>{error}</FieldError>}
+    </Field>
   )
 }
 
-/** A boxed message: red for what went wrong, grey for what to know. */
-function Alert({ tone, title, children }: { tone: 'red' | 'grey'; title: string; children: React.ReactNode }) {
+/** A boxed message with an icon and title: red for errors, neutral for notices. */
+function BookingAlert({
+  variant,
+  title,
+  children,
+}: {
+  variant: 'brand-sharp' | 'neutral'
+  title: string
+  children: React.ReactNode
+}) {
   return (
-    <div
-      className={cn(
-        'flex gap-2.5 px-4 py-3.5 text-xs leading-normal [&_svg]:mt-px [&_svg]:shrink-0',
-        tone === 'red' ? 'border border-brand-line bg-brand-tint text-danger' : 'bg-surface text-ink-soft [&_b]:text-ink',
-      )}
-      role="alert"
-    >
+    <Alert variant={variant}>
       <InfoIcon size={18} />
       <div className="flex flex-col gap-1">
         <b className="font-semibold">{title}</b>
         <span>{children}</span>
       </div>
-    </div>
+    </Alert>
   )
 }
 
@@ -645,11 +663,11 @@ function HoldExists() {
   const held = heldBooking()
   return (
     <>
-      <Alert tone="grey" title="Танд төлөгдөөгүй захиалга байна">
+      <BookingAlert variant="neutral" title="Танд төлөгдөөгүй захиалга байна">
         Энэ утас/и-мэйлээр төлбөр хүлээж буй цаг бий. Түүнийгээ төлөх эсвэл хугацаа дуусахыг хүлээнэ үү.
-      </Alert>
+      </BookingAlert>
       {held && (
-        <Button asChild variant="light" size="bar" className="flex rounded-none">
+        <Button asChild variant="light" size="bar">
           <Link to="/booking/$bookingNo" params={{ bookingNo: held.bookingNo }} search={{ t: held.token }}>
             <span>Хадгалсан захиалга руу</span>
           </Link>

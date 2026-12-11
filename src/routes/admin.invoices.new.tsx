@@ -2,14 +2,14 @@ import { useMemo, useState } from 'react'
 import { usePostHog } from '@posthog/react'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import {
-  hintClass,
-  iconButtonClass,
-  iconButtonDangerClass,
-  monoClass,
-  mutedClass,
-  pageHeadClass,
-  pageTitleClass,
-} from '~/components/admin-booking'
+  HINT,
+  ICON_BTN,
+  ICON_BTN_DANGER,
+  MONO,
+  MUTED,
+  PAGE_HEAD,
+  PAGE_TITLE,
+} from '~/components/admin-bits'
 import { Numpad } from '~/components/admin-numpad'
 import { Alert } from '~/components/ui/alert'
 import { Button } from '~/components/ui/button'
@@ -229,12 +229,12 @@ function NewInvoice() {
 
   return (
     <>
-      <header className={pageHeadClass}>
+      <header className={PAGE_HEAD}>
         <div>
-          <p className={mutedClass}>
+          <p className={MUTED}>
             <Link to="/admin/invoices">Нэхэмжлэх</Link> ›
           </p>
-          <h1 className={pageTitleClass}>Шинэ нэхэмжлэх</h1>
+          <h1 className={PAGE_TITLE}>Шинэ нэхэмжлэх</h1>
         </div>
       </header>
 
@@ -346,7 +346,7 @@ function Catalog({
       </div>
 
       {matches.length === 0 ? (
-        <p className={cn(mutedClass, 'p-(--gutter)')}>«{query.trim()}» олдсонгүй.</p>
+        <p className={cn(MUTED, 'p-(--gutter)')}>«{query.trim()}» олдсонгүй.</p>
       ) : (
         <ul className="max-h-[60vh] list-none overflow-y-auto p-0 3xl:max-h-[calc(100vh-210px)]">
           {matches.map((variant) => (
@@ -489,7 +489,7 @@ function InvoiceSheet({
         <div className="mb-3 flex items-baseline justify-between gap-3 text-md">
           <span>
             Нийт
-            {units > 0 && <small className={mutedClass}> · {units} ширхэг</small>}
+            {units > 0 && <small className={MUTED}> · {units} ширхэг</small>}
           </span>
           <strong className="text-5xl tracking-tight tabular-nums">{formatMnt(total)}</strong>
         </div>
@@ -510,7 +510,7 @@ function InvoiceSheet({
 }
 
 /** Small print in the total's panel, tucked up under the total. */
-const footHintClass = cn(hintClass, '-mt-1 mb-3')
+const footHintClass = cn(HINT, '-mt-1 mb-3')
 
 function submitLabel(busy: boolean, method: InvoiceMethod): string {
   if (busy) return 'Үүсгэж байна…'
@@ -534,7 +534,7 @@ function SheetLines({ byId, editor }: { byId: VariantsById; editor: LineEditor }
     return (
       <div className="border-b border-border px-(--gutter) py-9 text-center">
         <p className="mb-1 font-semibold">Хоосон байна</p>
-        <p className={mutedClass}>Бараа сонгох эсвэл дурын дүн оруулж мөр нэмнэ үү.</p>
+        <p className={MUTED}>Бараа сонгох эсвэл дурын дүн оруулж мөр нэмнэ үү.</p>
       </div>
     )
   }
@@ -559,7 +559,8 @@ function SheetLine({ line, byId, editor }: { line: Line; byId: VariantsById; edi
           <VariantLineName variant={byId.get(line.variantId)} />
         ) : (
           <Input
-            className="h-8 min-w-0 flex-1 px-2 text-base font-semibold"
+            inputSize="xs"
+            className="min-w-0 flex-1 font-semibold"
             value={line.name}
             placeholder={DEFAULT_CUSTOM_LINE_NAME}
             maxLength={200}
@@ -571,7 +572,7 @@ function SheetLine({ line, byId, editor }: { line: Line; byId: VariantsById; edi
           type="button"
           variant="outline"
           size="icon"
-          className={cn(iconButtonClass, iconButtonDangerClass)}
+          className={cn(ICON_BTN, ICON_BTN_DANGER)}
           aria-label="Мөр хасах"
           onClick={() => editor.remove(line.key)}
         >
@@ -583,8 +584,9 @@ function SheetLine({ line, byId, editor }: { line: Line; byId: VariantsById; edi
         <QtyStepper line={line} max={lineQtyMax(line, byId)} editor={editor} />
 
         <label className="inline-flex items-center gap-1.5">
-          <span className={mutedClass}>×</span>
+          <span className={MUTED}>×</span>
           <Input
+            inputSize="xs"
             className={cn(lineInputClass, 'w-25 text-right')}
             value={line.price}
             inputMode="numeric"
@@ -593,7 +595,7 @@ function SheetLine({ line, byId, editor }: { line: Line; byId: VariantsById; edi
             aria-invalid={price === null}
             onChange={(e) => editor.patch(line.key, { price: e.target.value })}
           />
-          <span className={mutedClass}>₮</span>
+          <span className={MUTED}>₮</span>
         </label>
 
         <strong className="ml-auto text-base whitespace-nowrap tabular-nums">
@@ -605,7 +607,7 @@ function SheetLine({ line, byId, editor }: { line: Line; byId: VariantsById; edi
 }
 
 /** A number typed into a line; a wrong one is flagged red. */
-const lineInputClass = 'h-8 px-2 tabular-nums aria-invalid:bg-danger-tint aria-invalid:text-danger'
+const lineInputClass = 'tabular-nums aria-invalid:bg-danger-tint aria-invalid:text-danger'
 
 const stepperButtonClass =
   'size-8 text-lg text-ink-soft hover:not-disabled:bg-surface disabled:cursor-not-allowed disabled:text-line-strong'
@@ -625,6 +627,7 @@ function QtyStepper({ line, max, editor }: { line: Line; max: number; editor: Li
         −
       </button>
       <Input
+        inputSize="xs"
         className={cn(lineInputClass, 'w-10 rounded-none border-y-0 px-0 text-center')}
         value={line.qty}
         inputMode="numeric"
@@ -651,7 +654,7 @@ function VariantLineName({ variant }: { variant: Variant | undefined }) {
     <div className="min-w-0 text-base font-semibold">
       {variant?.productName}
       {variant?.size ? ` · ${variant.size}` : ''}
-      <span className={cn(mutedClass, monoClass, 'mt-0.5 block font-normal')}>
+      <span className={cn(MUTED, MONO, 'mt-0.5 block font-normal')}>
         {variant?.sku} · нөөц {variant?.stockQty ?? 0}
       </span>
     </div>

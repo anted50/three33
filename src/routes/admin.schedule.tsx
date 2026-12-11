@@ -1,17 +1,19 @@
 import { useState } from 'react'
 import { createFileRoute, Link, useRouter } from '@tanstack/react-router'
 import { z } from 'zod'
+import {
+  HEAD_ACTIONS,
+  ICON_BTN,
+  ICON_BTN_NEUTRAL,
+  MUTED,
+  NOTE,
+  PAGE_HEAD,
+  PAGE_TITLE,
+} from '~/components/admin-bits'
 import { ChevronLeftIcon, ChevronRightIcon } from '~/components/admin-icons'
 import {
   BookingLoadFailed,
   bookingErrorText,
-  headActionsClass,
-  iconButtonClass,
-  iconButtonNeutralClass,
-  mutedClass,
-  noteClass,
-  pageHeadClass,
-  pageTitleClass,
   segButtonClass,
   segClass,
   sideHeadClass,
@@ -143,19 +145,19 @@ function Schedule() {
 function WeekHeader({ monday }: { monday: string }) {
   const navigate = Route.useNavigate()
   return (
-    <header className={pageHeadClass}>
+    <header className={PAGE_HEAD}>
       <div>
-        <h1 className={pageTitleClass}>Хуваарь</h1>
-        <p className={mutedClass}>
+        <h1 className={PAGE_TITLE}>Хуваарь</h1>
+        <p className={MUTED}>
           {monday.replaceAll('-', '.')} — {addDays(monday, 6).slice(5).replace('-', '.')}
         </p>
       </div>
-      <div className={headActionsClass}>
+      <div className={HEAD_ACTIONS}>
         <Button
           type="button"
           variant="outline"
           size="icon"
-          className={cn(iconButtonClass, iconButtonNeutralClass)}
+          className={cn(ICON_BTN, ICON_BTN_NEUTRAL)}
           aria-label="Өмнөх 7 хоног"
           title="Өмнөх 7 хоног"
           onClick={() => navigate({ search: { week: addDays(monday, -7) } })}
@@ -169,7 +171,7 @@ function WeekHeader({ monday }: { monday: string }) {
           type="button"
           variant="outline"
           size="icon"
-          className={cn(iconButtonClass, iconButtonNeutralClass)}
+          className={cn(ICON_BTN, ICON_BTN_NEUTRAL)}
           aria-label="Дараах 7 хоног"
           title="Дараах 7 хоног"
           onClick={() => navigate({ search: { week: addDays(monday, 7) } })}
@@ -181,9 +183,9 @@ function WeekHeader({ monday }: { monday: string }) {
   )
 }
 
-const legendSwatchClass = 'relative top-0.5 mr-1.5 inline-block size-3 rounded-sm'
+const legendSwatchClass = 'relative top-0.5 mr-1.5 inline-block size-3 rounded-md'
 /** The open window's tint: green, dashed. The grid draws it too (`windowClass`). */
-const windowTintClass = 'border border-dashed border-green-300 bg-ok-tint'
+const windowTintClass = 'border border-dashed border-ok-line-strong bg-ok-tint'
 
 function WeekGrid({ days, today, onCloseWindow }: { days: ScheduleDay[]; today: string; onCloseWindow: (closing: ClosingWindow) => void }) {
   const { startHour, hours } = gridHours(days)
@@ -204,13 +206,10 @@ function WeekGrid({ days, today, onCloseWindow }: { days: ScheduleDay[]; today: 
             Төлбөр хүлээж буй
           </span>
         </div>
-        <span className={noteClass}>Цонхны × товч тэр цонхыг хаана</span>
+        <span className={NOTE}>Цонхны × товч тэр цонхыг хаана</span>
       </CardHeader>
 
-      <div
-        className="grid grid-cols-[52px_repeat(7,minmax(84px,1fr))] overflow-x-auto"
-        style={{ ['--hours' as string]: hours.length, ['--hour-px' as string]: `${HOUR_PX}px` }}
-      >
+      <div className="grid grid-cols-[52px_repeat(7,minmax(84px,1fr))] overflow-x-auto">
         <div className="border-b border-border" />
         {days.map((d) => (
           <div
@@ -227,20 +226,30 @@ function WeekGrid({ days, today, onCloseWindow }: { days: ScheduleDay[]; today: 
 
         <div>
           {hours.map((hour) => (
-            <span key={hour} className="block h-(--hour-px) -translate-y-1.75 pr-2 text-right text-2xs text-muted-foreground">
+            <span key={hour} className="block h-12 -translate-y-1.75 pr-2 text-right text-2xs text-muted-foreground">
               {String(hour).padStart(2, '0')}:00
             </span>
           ))}
         </div>
         {days.map((d) => (
-          <DayColumn key={d.date} day={d} startHour={startHour} onCloseWindow={onCloseWindow} />
+          <DayColumn key={d.date} day={d} startHour={startHour} hoursCount={hours.length} onCloseWindow={onCloseWindow} />
         ))}
       </div>
     </Card>
   )
 }
 
-function DayColumn({ day, startHour, onCloseWindow }: { day: ScheduleDay; startHour: number; onCloseWindow: (closing: ClosingWindow) => void }) {
+function DayColumn({
+  day,
+  startHour,
+  hoursCount,
+  onCloseWindow,
+}: {
+  day: ScheduleDay
+  startHour: number
+  hoursCount: number
+  onCloseWindow: (closing: ClosingWindow) => void
+}) {
   const topPx = (instant: string) => (hourOf(instant) - startHour) * HOUR_PX
   // A block ending at midnight reads 00:00; it runs to the end of the day.
   const heightPx = (startsAt: string, endsAt: string) => Math.max(18, (hourOf(endsAt) - hourOf(startsAt) || 24 - hourOf(startsAt)) * HOUR_PX)
@@ -248,18 +257,17 @@ function DayColumn({ day, startHour, onCloseWindow }: { day: ScheduleDay; startH
   return (
     <div
       className={cn(
-        'relative h-[calc(var(--hours)*var(--hour-px))] border-l border-border',
-        // One rule per hour. A closed day keeps them, on a tinted ground.
-        'bg-[repeating-linear-gradient(to_bottom,transparent_0_calc(var(--hour-px)-1px),var(--color-line-soft)_calc(var(--hour-px)-1px)_var(--hour-px))]',
+        'relative border-l border-border bg-hour-grid',
         day.windows.length === 0 && 'bg-surface-2',
       )}
+      style={{ height: hoursCount * HOUR_PX }}
     >
       {day.windows.map((w) => {
         const label = `${weekdayShort(day.date)} ${dayOfMonth(day.date)} · ${slotTime(w.startsAt)}–${slotTime(w.endsAt)}`
         return (
           <div
             key={w.id}
-            className={cn('absolute right-0.75 left-0.75 rounded-sm', windowTintClass)}
+            className={cn('absolute right-0.75 left-0.75 rounded-md', windowTintClass)}
             style={{ top: topPx(w.startsAt), height: heightPx(w.startsAt, w.endsAt) }}
           >
             <span className="absolute bottom-0.75 left-1.25 text-3xs text-ok">
@@ -283,7 +291,7 @@ function DayColumn({ day, startHour, onCloseWindow }: { day: ScheduleDay; startH
           to="/admin/bookings"
           search={{ from: day.date, to: day.date, id: a.id, show: a.status === 'pending' ? 'pending' : undefined }}
           className={cn(
-            'absolute right-1.5 left-2 z-1 overflow-hidden rounded-sm bg-ink px-1.5 py-0.5 text-2xs leading-snug text-white hover:outline-2 hover:outline-brand',
+            'absolute right-1.5 left-2 z-1 overflow-hidden rounded-md bg-ink px-1.5 py-0.5 text-2xs leading-snug text-white hover:outline-2 hover:outline-brand',
             // An unpaid hold is drawn as an outline, not a block: not yet a booking.
             a.status === 'pending' && 'border border-dashed border-brand bg-white text-ink',
           )}
@@ -439,7 +447,7 @@ function ScheduleForm({ defaultFrom }: { defaultFrom: string }) {
         <WeekdayPicker weekdays={weekdays} onChange={setWeekdays} />
         {mode === 'open' && <HourRanges ranges={ranges} onChange={setRanges} />}
 
-        <p className={noteClass}>
+        <p className={NOTE}>
           Сонгосон өдрүүдийн хуваарийг <b>бүхэлд нь солино</b>. Хийгдсэн захиалгад нөлөөлөхгүй.
         </p>
 
@@ -510,7 +518,7 @@ function HourRanges({ ranges, onChange }: { ranges: HourRange[]; onChange: (rang
             type="button"
             variant="outline"
             size="icon"
-            className={cn(iconButtonClass, iconButtonNeutralClass)}
+            className={cn(ICON_BTN, ICON_BTN_NEUTRAL)}
             aria-label="Хасах"
             title="Хасах"
             onClick={() => onChange(ranges.filter((x) => x.id !== r.id))}

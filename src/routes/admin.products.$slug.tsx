@@ -3,16 +3,13 @@ import { usePostHog } from '@posthog/react'
 import { createFileRoute, Link, useRouter } from '@tanstack/react-router'
 import { ConfirmDialog } from '~/components/confirm-dialog'
 import { ImageUrlEditor, type ImageEntry } from '~/components/image-url-editor'
+import { COLS, ICON_BTN, ICON_BTN_DANGER, MONO, MUTED } from '~/components/admin-bits'
 import {
   actionsCellClass,
-  colsClass,
   groupBoxClass,
   inlineInputClass,
-  monoClass,
-  mutedClass,
   ProductForm,
   rowActionsClass,
-  rowDeleteClass,
   skuCodeClass,
   skuLineClass,
   type ProductFormValues,
@@ -33,6 +30,7 @@ import {
 } from '~/components/ui/table'
 import { formatMnt, munguToTugrik, tugrikToMungu } from '~/lib/money'
 import { uniqueSku } from '~/lib/sku'
+import { cn } from '~/lib/utils'
 import {
   addVariant,
   deleteVariant,
@@ -140,7 +138,7 @@ function ProductEditor({
     <>
       <header className="mb-5 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className={mutedClass}>
+          <p className={MUTED}>
             <Link to="/admin/products">Бүтээгдэхүүн</Link> ›
           </p>
           <h1 className="text-3xl">{product.nameMn}</h1>
@@ -525,7 +523,7 @@ function VariantDraftFields({
         <code className={skuCodeClass}>{draft.sku || '—'}</code>
       </p>
 
-      <div className={colsClass}>
+      <div className={COLS}>
         <Field>
           <FieldLabel>Хэмжээ</FieldLabel>
           <Input
@@ -545,7 +543,7 @@ function VariantDraftFields({
         </Field>
       </div>
 
-      <div className={colsClass}>
+      <div className={COLS}>
         <Field>
           <FieldLabel>Нөөц</FieldLabel>
           <Input
@@ -661,10 +659,11 @@ function VariantRow({
 
   return (
     <TableRow>
-      <TableCell className={monoClass}>{variant.sku}</TableCell>
+      <TableCell className={MONO}>{variant.sku}</TableCell>
       <TableCell>{variant.size ?? '—'}</TableCell>
       <TableCell>
         <Input
+          inputSize="sm"
           className={inlineInputClass}
           value={price}
           inputMode="numeric"
@@ -674,6 +673,7 @@ function VariantRow({
       </TableCell>
       <TableCell>
         <Input
+          inputSize="sm"
           className={inlineInputClass}
           value={stock}
           inputMode="numeric"
@@ -747,7 +747,7 @@ function VariantRowActions({
         type="button"
         size="icon"
         variant="outline"
-        className={rowDeleteClass}
+        className={cn(ICON_BTN, ICON_BTN_DANGER)}
         title="Устгах"
         aria-label="Устгах"
         disabled={busy}

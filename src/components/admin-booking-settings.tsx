@@ -10,8 +10,8 @@ import type { ReminderMinutes } from '~/lib/booking/reminder'
 import { SLOT_STEP_CHOICES } from '~/lib/booking/slot-step'
 import type { SlotStep } from '~/lib/booking/slot-step'
 import { formatMnt, munguToTugrik, tugrikToMungu } from '~/lib/money'
+import { NOTE } from '~/components/admin-bits'
 import {
-  noteClass,
   segButtonClass,
   segClass,
   sideActionsClass,
@@ -116,11 +116,11 @@ function BookingFeeCard({ bookingFee }: { bookingFee: number | null }) {
         <div className={sideHeadClass}>
           <CardTitle>Захиалгын төлбөр</CardTitle>
           {bookingFee === null ? (
-            <Badge tone="dead" className="text-center tabular-nums">
+            <Badge tone="muted" className="text-center tabular-nums">
               Онлайн захиалга хаалттай
             </Badge>
           ) : (
-            <Badge tone="done" className="text-center tabular-nums">
+            <Badge tone="ok" className="text-center tabular-nums">
               Онлайн захиалга нээлттэй
             </Badge>
           )}
@@ -131,7 +131,7 @@ function BookingFeeCard({ bookingFee }: { bookingFee: number | null }) {
           <Input value={value} inputMode="numeric" onChange={(e) => edit(e.target.value)} />
           <FieldDescription>{bookingFee === null ? 'Тохируулаагүй. Онлайн захиалга хаалттай байна.' : `Одоо: ${formatMnt(bookingFee)}`}</FieldDescription>
         </Field>
-        <p className={noteClass}>Шинэ захиалгад үйлчилнө. Өмнөх захиалгууд төлсөн дүнгээ хадгална. Урьдчилгаа буцаагдахгүй.</p>
+        <p className={NOTE}>Шинэ захиалгад үйлчилнө. Өмнөх захиалгууд төлсөн дүнгээ хадгална. Урьдчилгаа буцаагдахгүй.</p>
 
         {error && <Alert className={sidePaddedAlertClass}>{error}</Alert>}
 
@@ -228,7 +228,7 @@ function MinutesCard<T extends number>({
           </button>
         ))}
       </div>
-      <p className={noteClass}>{note}</p>
+      <p className={NOTE}>{note}</p>
       {error && <Alert className={sidePaddedAlertClass}>{error}</Alert>}
     </Card>
   )
@@ -292,12 +292,12 @@ function NotificationsCard({ reminderMinutes }: { reminderMinutes: ReminderMinut
         <div className={sideHeadClass}>
           <CardTitle>Мэдэгдэл</CardTitle>
           {state === 'on' && (
-            <Badge tone="done" className="text-center tabular-nums">
+            <Badge tone="ok" className="text-center tabular-nums">
               Асаалттай
             </Badge>
           )}
         </div>
-        <p className={noteClass}>
+        <p className={NOTE}>
           Шинэ захиалга төлөгдөхөд болон дараагийн үйлчлүүлэгч ирэхээс өмнө энэ төхөөрөмж рүү мэдэгдэл ирнэ.
         </p>
         <p className="mt-2 mb-3 text-xs leading-normal">{state ? PUSH_TEXT[state] : 'Шалгаж байна…'}</p>
@@ -333,7 +333,7 @@ function NotificationsCard({ reminderMinutes }: { reminderMinutes: ReminderMinut
             </Button>
           </div>
         )}
-        {note && (note.kind === 'error' ? <Alert className={sidePaddedAlertClass}>{note.text}</Alert> : <p className={noteClass}>{note.text}</p>)}
+        {note && (note.kind === 'error' ? <Alert className={sidePaddedAlertClass}>{note.text}</Alert> : <p className={NOTE}>{note.text}</p>)}
       </Card>
 
       <MinutesCard

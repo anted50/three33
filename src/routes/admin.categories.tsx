@@ -1,17 +1,15 @@
 import { useState } from 'react'
 import { createFileRoute, useRouter } from '@tanstack/react-router'
+import { COLS, ICON_BTN, ICON_BTN_DANGER, MONO, MUTED } from '~/components/admin-bits'
 import { TrashIcon } from '~/components/admin-icons'
 import { ConfirmDialog } from '~/components/confirm-dialog'
 import {
   actionsCellClass,
-  colsClass,
   groupBoxClass,
   inlineInputClass,
-  monoClass,
-  mutedClass,
   rowActionsClass,
-  rowDeleteClass,
 } from '~/components/product-form'
+import { cn } from '~/lib/utils'
 import { Alert } from '~/components/ui/alert'
 import { Button } from '~/components/ui/button'
 import { Card } from '~/components/ui/card'
@@ -184,7 +182,7 @@ function CategoriesTable({
       <TableBody>
         {categories.length === 0 && (
           <TableRow>
-            <TableCell colSpan={6} className={mutedClass}>
+            <TableCell colSpan={6} className={MUTED}>
               Ангилал алга.
             </TableCell>
           </TableRow>
@@ -295,6 +293,7 @@ function CategoryRow({
     <TableRow>
       <TableCell>
         <Input
+          inputSize="sm"
           className={inlineInputClass}
           value={nameMn}
           onChange={(e) => setNameMn(e.target.value)}
@@ -302,14 +301,16 @@ function CategoryRow({
       </TableCell>
       <TableCell>
         <Input
+          inputSize="sm"
           className={inlineInputClass}
           value={nameEn}
           onChange={(e) => setNameEn(e.target.value)}
         />
       </TableCell>
-      <TableCell className={monoClass}>{category.slug}</TableCell>
+      <TableCell className={MONO}>{category.slug}</TableCell>
       <TableCell>
         <Input
+          inputSize="sm"
           className={inlineInputClass}
           value={sortOrder}
           inputMode="numeric"
@@ -356,7 +357,7 @@ function CategoryRowActions({
         type="button"
         size="icon"
         variant="outline"
-        className={rowDeleteClass}
+        className={cn(ICON_BTN, ICON_BTN_DANGER)}
         title="Устгах"
         aria-label="Устгах"
         disabled={busy}
@@ -505,7 +506,7 @@ function NewCategoryInputs({
 }) {
   return (
     <>
-      <div className={colsClass}>
+      <div className={COLS}>
         <Field>
           <FieldLabel>Нэр (МН)</FieldLabel>
           <Input
@@ -525,7 +526,7 @@ function NewCategoryInputs({
         </Field>
       </div>
 
-      <div className={colsClass}>
+      <div className={COLS}>
         <Field>
           <FieldLabel>Slug</FieldLabel>
           <Input

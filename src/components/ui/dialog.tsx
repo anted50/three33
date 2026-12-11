@@ -23,14 +23,6 @@ function Dialog(props: React.ComponentProps<typeof DialogPrimitive.Root>) {
   return <DialogPrimitive.Root data-slot="dialog" {...props} />
 }
 
-function DialogTrigger(props: React.ComponentProps<typeof DialogPrimitive.Trigger>) {
-  return <DialogPrimitive.Trigger data-slot="dialog-trigger" {...props} />
-}
-
-function DialogClose(props: React.ComponentProps<typeof DialogPrimitive.Close>) {
-  return <DialogPrimitive.Close data-slot="dialog-close" {...props} />
-}
-
 /** The scrim, and the box that centres the card in it, 16px from any edge. */
 const dialogOverlayClass = 'fixed inset-0 z-50 flex items-center justify-center bg-night/45 p-4'
 
@@ -135,8 +127,6 @@ const dialogFormClass = 'flex min-h-0 flex-col'
 
 export {
   Dialog,
-  DialogTrigger,
-  DialogClose,
   DialogCloseButton,
   DialogContent,
   DialogHeader,

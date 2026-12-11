@@ -21,7 +21,7 @@ export const WRAP = "mx-auto w-full max-w-page px-(--gutter)";
  * glyph has to be centred on the box itself.
  */
 const ICON_BTN =
-  "relative inline-flex size-11 items-center justify-center rounded-sm p-0 active:bg-surface";
+  "relative inline-flex size-11 items-center justify-center rounded-md p-0 active:bg-surface";
 
 /**
  * Products and cart sit framed together (see Header), 38px tall inside their
@@ -38,7 +38,7 @@ const SHOP_BTN = cn(
  * everywhere (phone-copy.tsx), dark.
  */
 const FOOTER_COPY =
-  "border-ink-soft bg-zinc-900 text-border hover:border-muted-foreground hover:bg-zinc-800 hover:text-white data-[copied=true]:border-green-500 data-[copied=true]:[&_svg]:text-green-400";
+  "border-ink-soft bg-ink-surface text-border hover:border-muted-foreground hover:bg-ink-line hover:text-white data-[copied=true]:border-ok-line-on-dark data-[copied=true]:[&_svg]:text-ok-on-dark";
 
 /** The providers the checkout takes, in the order its form lists them. */
 const ACCEPTED_PROVIDERS = ["qpay", "storepay"] as const;
@@ -64,8 +64,8 @@ export function Header() {
         </Link>
 
         {/* Inline field, desktop only. Phones search from the products page. */}
-        <div className="hidden lg:mx-auto lg:block lg:max-w-95 lg:flex-1 lg:[&_input]:min-h-10 lg:[&_input]:text-base">
-          <SearchBox />
+        <div className="hidden lg:mx-auto lg:block lg:max-w-95 lg:flex-1">
+          <SearchBox compact />
         </div>
 
         {/*
@@ -77,7 +77,7 @@ export function Header() {
         <div className="flex items-center gap-1">
           <Link
             to="/booking"
-            className="mr-1 inline-flex min-h-10 w-10 items-center justify-center rounded-sm border border-brand p-0 text-xs font-semibold tracking-wider whitespace-nowrap text-brand uppercase hover:bg-brand-tint data-[status=active]:bg-brand-tint lg:mr-2 lg:w-auto lg:px-3"
+            className="mr-1 inline-flex min-h-10 w-10 items-center justify-center rounded-md border border-brand p-0 text-xs font-semibold tracking-wider whitespace-nowrap text-brand uppercase hover:bg-brand-tint data-[status=active]:bg-brand-tint lg:mr-2 lg:w-auto lg:px-3"
             aria-label="Цаг захиалах"
           >
             <ScissorsIcon />
@@ -89,7 +89,7 @@ export function Header() {
             /products page (TanStack marks the link data-status="active"), the
             cart while its drawer is open.
           */}
-          <div className="flex rounded-sm border border-border">
+          <div className="flex rounded-md border border-border">
             <Link to="/products" className={cn(SHOP_BTN, "group")} aria-label="Бүтээгдэхүүн">
               {/* On a /products page the four tiles turn a quarter-diagonal,
                   into a diamond, and shrink a touch so its points stay inside
@@ -126,7 +126,7 @@ export function Header() {
 
 export function Footer() {
   return (
-    <footer className="mt-12 bg-ink pt-10 pb-[calc(var(--spacing)*10+var(--safe-bottom))] text-sm text-faint selection:bg-white selection:text-ink [&_p]:max-w-[46ch]">
+    <footer className="mt-12 bg-ink pt-10 pb-[calc(--spacing(10)+var(--safe-bottom))] text-sm text-faint selection:bg-white selection:text-ink [&_p]:max-w-copy">
       <div className={WRAP}>
         {/*
           Address, phone and social. Stacked on a phone and a row from a tablet
@@ -137,7 +137,7 @@ export function Footer() {
           a border on the note itself stopped dead two thirds of the way across
           and read as a broken divider.
         */}
-        <div className="mb-6 grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-x-8 gap-y-7 border-b border-zinc-800 pb-6">
+        <div className="mb-6 grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-x-8 gap-y-7 border-b border-ink-line pb-6">
           <FooterAddress />
           <FooterContact />
           <FooterPayments />
@@ -307,10 +307,10 @@ const BACK_TO_TOP_AFTER_SCREENS = 0.6;
  * bottom of the screen.
  */
 const BACK_TO_TOP =
-  "group fixed right-(--gutter) bottom-[calc(var(--gutter)+var(--safe-bottom))] z-40 flex size-12 translate-y-4 scale-92 items-center justify-center rounded-sm bg-brand p-0 text-white opacity-0 shadow-pop invisible " +
+  "group fixed right-(--gutter) bottom-[calc(var(--gutter)+var(--safe-bottom))] z-40 flex size-12 translate-y-4 scale-92 items-center justify-center rounded-md bg-brand p-0 text-white opacity-0 shadow-pop invisible " +
   "transition-[opacity,translate,scale,visibility,background-color,color] duration-350 ease-spring hover:bg-brand-dark motion-reduce:transition-none " +
   "data-[shown=true]:visible data-[shown=true]:translate-y-0 data-[shown=true]:scale-100 data-[shown=true]:opacity-100 data-[shown=true]:active:scale-94 " +
-  "max-lg:[body:has(.buybar)_&]:bottom-[calc(var(--spacing)*21+var(--safe-bottom))]";
+  "max-lg:[body:has(.buybar)_&]:bottom-[calc(--spacing(21)+var(--safe-bottom))]";
 
 /**
  * Square button, bottom right, that rises into view once the page has been

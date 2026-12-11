@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
+import { HEAD_ACTIONS, MUTED, PAGE_HEAD, PAGE_TITLE } from '~/components/admin-bits'
 import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
 import { Card } from '~/components/ui/card'
@@ -31,17 +32,15 @@ function stockTone(stockQuantity: number): 'out' | 'low' | undefined {
 const stockPillClass =
   'rounded-lg border border-border px-2 py-0.5 text-3xs tracking-wider whitespace-nowrap text-ink-soft uppercase data-[tone=low]:border-warn-line data-[tone=low]:text-warn-strong data-[tone=out]:border-danger-line data-[tone=out]:text-danger'
 
-const mutedClass = 'text-sm text-muted-foreground'
-
 function Products() {
   const products = Route.useLoaderData()
 
   return (
     <>
-      <header className="mb-5 flex flex-wrap items-start justify-between gap-4">
-        <h1 className="text-3xl">Бүтээгдэхүүн</h1>
-        <div className="flex items-center gap-3.5">
-          <span className={mutedClass}>{products.length} бүтээгдэхүүн</span>
+      <header className={PAGE_HEAD}>
+        <h1 className={PAGE_TITLE}>Бүтээгдэхүүн</h1>
+        <div className={HEAD_ACTIONS}>
+          <span className={MUTED}>{products.length} бүтээгдэхүүн</span>
           <Button asChild size="sm">
             <Link to="/admin/products/new">+ Шинэ бүтээгдэхүүн</Link>
           </Button>
@@ -63,7 +62,7 @@ function Products() {
           <TableBody>
             {products.length === 0 && (
               <TableRow>
-                <TableCell colSpan={6} className={mutedClass}>
+                <TableCell colSpan={6} className={MUTED}>
                   Бүтээгдэхүүн алга.
                 </TableCell>
               </TableRow>
@@ -78,7 +77,7 @@ function Products() {
                     {product.name}
                   </Link>
                 </TableCell>
-                <TableCell wide className={mutedClass}>
+                <TableCell wide className={MUTED}>
                   {product.category ?? '—'}
                 </TableCell>
                 <TableCell wide>{product.variants}</TableCell>
@@ -94,7 +93,7 @@ function Products() {
                   {formatMnt(product.minPrice)}
                 </TableCell>
                 <TableCell wide>
-                  <Badge tone={product.status === 'active' ? 'ok' : 'dead'}>
+                  <Badge tone={product.status === 'active' ? 'brand' : 'muted'}>
                     {product.status}
                   </Badge>
                 </TableCell>

@@ -105,7 +105,9 @@ export function SummaryCard({
           <span>Одоо төлөх урьдчилгаа</span>
           <b className="text-2xl font-semibold text-ink">{formatMnt(fee)}</b>
         </div>
-        <div className="px-4.5 [&_[data-slot=button]]:h-11.5 [&_[data-slot=button]]:text-xs">{children}</div>
+        <div data-density="compact" className="px-4.5">
+          {children}
+        </div>
         <p className="px-4.5 pt-4 pb-4.5 text-2xs leading-relaxed text-muted-foreground">
           {note ?? 'Урьдчилгаа QPay-р төлснөөр захиалга баталгаажна. Буцаагдахгүй. Үлдэгдлийг газар дээр нь төлнө.'}
         </p>

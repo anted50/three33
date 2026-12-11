@@ -370,7 +370,7 @@ function Confirmed({ booking }: { booking: BookingStatus }) {
           </p>
           <div className="mt-3 hidden gap-3 xl:flex">
             <BookingBar className="xl:w-auto xl:px-6" icon={<CalendarIcon size={16} />} label="Календарьт нэмэх" onClick={addToCalendar} />
-            <Button asChild variant="light" size="bar" className="flex rounded-none xl:w-auto xl:px-6">
+            <Button asChild variant="light" size="bar" className="xl:w-auto xl:px-6">
               <Link to="/products">
                 <span>Дэлгүүр үзэх</span>
               </Link>
@@ -437,7 +437,7 @@ function Expired({ onCheck, checking }: { onCheck?: () => void; checking?: boole
         {onCheck && <p className="text-2xs text-muted-foreground">Төлсөн бол хэдэн секунд хүлээгээд дахин шалгана уу.</p>}
       </div>
       <BookingDock>
-        <Button asChild size="bar" className="flex rounded-none">
+        <Button asChild size="bar">
           <Link to="/booking">
             <span>Дахин захиалах</span>
             <ArrowRight />
@@ -461,7 +461,7 @@ function Cancelled({ booking }: { booking: BookingStatus }) {
       </div>
       <BookingDock>
         <PhoneCopyBar />
-        <Button asChild variant="light" size="bar" className="flex rounded-none">
+        <Button asChild variant="light" size="bar">
           <Link to="/booking">
             <span>Шинэ цаг захиалах</span>
           </Link>

@@ -1,16 +1,17 @@
 import { useEffect, useState } from 'react'
 import { formatDateTime } from '~/lib/dates'
 import { createFileRoute, Link, useRouter } from '@tanstack/react-router'
-import { CopyButton, StatusBadge } from '~/components/admin-bits'
 import {
-  colsClass,
-  hintClass,
-  monoClass,
-  mutedClass,
-  pageHeadClass,
-  pageTitleClass,
-  statLabelClass,
-} from '~/components/admin-booking'
+  COLS,
+  CopyButton,
+  HINT,
+  MONO,
+  MUTED,
+  PAGE_HEAD,
+  PAGE_TITLE,
+  STAT_LABEL,
+  StatusBadge,
+} from '~/components/admin-bits'
 import { Alert } from '~/components/ui/alert'
 import { Button, buttonVariants } from '~/components/ui/button'
 import { Card, CardHeader, CardTitle } from '~/components/ui/card'
@@ -46,8 +47,8 @@ function InvoiceDetail() {
   if (!invoice) {
     return (
       <>
-        <header className={pageHeadClass}>
-          <h1 className={pageTitleClass}>Нэхэмжлэх олдсонгүй</h1>
+        <header className={PAGE_HEAD}>
+          <h1 className={PAGE_TITLE}>Нэхэмжлэх олдсонгүй</h1>
         </header>
         <Link to="/admin/invoices">← Буцах</Link>
       </>
@@ -83,19 +84,19 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
 
   return (
     <>
-      <header className={pageHeadClass}>
+      <header className={PAGE_HEAD}>
         <div>
-          <p className={mutedClass}>
+          <p className={MUTED}>
             <Link to="/admin/invoices">Нэхэмжлэх</Link> ›
           </p>
-          <h1 className={pageTitleClass}>{invoice.orderNo}</h1>
+          <h1 className={PAGE_TITLE}>{invoice.orderNo}</h1>
         </div>
         <StatusBadge status={invoice.status} />
       </header>
 
       {error && <Alert className="mb-3">{error}</Alert>}
 
-      <div className={colsClass}>
+      <div className={COLS}>
         <PaymentCard invoice={invoice} now={now} busy={busy} onCancel={cancel} />
         <InvoiceLines invoice={invoice} />
       </div>
@@ -120,7 +121,7 @@ function PaymentCard({
 
   return (
     <Card className="mb-4 p-(--gutter) text-center">
-      <p className={cn(statLabelClass, 'inline-flex items-center gap-1.5')}>
+      <p className={cn(STAT_LABEL, 'inline-flex items-center gap-1.5')}>
         <img src={PAYMENT_METHOD_LOGOS[provider]} alt="" width={18} height={18} className="object-contain" />
         {PAYMENT_METHOD_LABELS[provider]}
       </p>
@@ -142,7 +143,7 @@ function PaymentCard({
       )}
 
       {pending && expired && (
-        <p className={mutedClass}>
+        <p className={MUTED}>
           Хугацаа дууссан. Удахгүй автоматаар цуцлагдана. Шинээр үүсгэнэ үү.
         </p>
       )}
@@ -217,7 +218,7 @@ function PaymentPrompt({ invoice, provider }: { invoice: Invoice; provider: Invo
 
   if (provider === 'storepay') {
     return (
-      <p className={mutedClass}>
+      <p className={MUTED}>
         Нэхэмжлэх <strong>{invoice.address.phone}</strong> дугаар руу
         илгээгдлээ. Хэрэглэгч StorePay апп-аараа нэвтэрч баталгаажуулна.
       </p>
@@ -261,7 +262,7 @@ function InvoiceLines({ invoice }: { invoice: Invoice }) {
                 {item.sku !== 'CUSTOM' && (
                   <>
                     <br />
-                    <span className={cn(mutedClass, monoClass)}>{item.sku}</span>
+                    <span className={cn(MUTED, MONO)}>{item.sku}</span>
                   </>
                 )}
               </TableCell>
@@ -276,7 +277,7 @@ function InvoiceLines({ invoice }: { invoice: Invoice }) {
           <span>Нийт</span>
           <strong>{formatMnt(invoice.total)}</strong>
         </div>
-        <p className={hintClass}>
+        <p className={HINT}>
           {formatDateTime(invoice.createdAt)}
           {invoice.createdBy ? ` · ${invoice.createdBy}` : ''}
           {invoice.address.phone ? ` · ${invoice.address.phone}` : ''}

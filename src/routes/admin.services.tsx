@@ -1,14 +1,7 @@
 import { useState } from 'react'
 import { createFileRoute, Link, useRouter } from '@tanstack/react-router'
-import {
-  BookingLoadFailed,
-  actionsClass,
-  colsClass,
-  hintClass,
-  mutedClass,
-  pageHeadClass,
-  pageTitleClass,
-} from '~/components/admin-booking'
+import { COLS, HINT, MUTED, PAGE_HEAD, PAGE_TITLE } from '~/components/admin-bits'
+import { BookingLoadFailed, actionsClass } from '~/components/admin-booking'
 import { Alert } from '~/components/ui/alert'
 import { Button } from '~/components/ui/button'
 import { Card } from '~/components/ui/card'
@@ -50,10 +43,10 @@ function Services() {
 
   return (
     <>
-      <header className={pageHeadClass}>
+      <header className={PAGE_HEAD}>
         <div>
-          <h1 className={pageTitleClass}>Үйлчилгээ</h1>
-          <p className={mutedClass}>
+          <h1 className={PAGE_TITLE}>Үйлчилгээ</h1>
+          <p className={MUTED}>
             Хэрэглэгч онлайнаар захиалах үйлчилгээ, хугацаа, үнэ. Захиалгын төлбөр, мэдэгдэл зэрэг тохиргоо{' '}
             <Link to="/admin/settings">Тохиргоо</Link> хэсэгт байна.
           </p>
@@ -70,17 +63,17 @@ function Services() {
               <TableRow>
                 <TableHead className="lg:w-1/5">Нэр</TableHead>
                 <TableHead className="lg:w-3/10">Тайлбар</TableHead>
-                <TableHead className="lg:w-[11%]">Хугацаа (мин)</TableHead>
-                <TableHead className="lg:w-[12%]">Үнэ (₮)</TableHead>
-                <TableHead className="lg:w-[8%]">Эрэмбэ</TableHead>
-                <TableHead className="lg:w-[9%]">Идэвхтэй</TableHead>
+                <TableHead className="lg:w-11/100">Хугацаа (мин)</TableHead>
+                <TableHead className="lg:w-12/100">Үнэ (₮)</TableHead>
+                <TableHead className="lg:w-8/100">Эрэмбэ</TableHead>
+                <TableHead className="lg:w-9/100">Идэвхтэй</TableHead>
                 <TableHead className="lg:w-1/10" />
               </TableRow>
             </TableHeader>
             <TableBody>
               {services.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={7} className={mutedClass}>
+                  <TableCell colSpan={7} className={MUTED}>
                     Үйлчилгээ алга. Доороос нэмнэ үү.
                   </TableCell>
                 </TableRow>
@@ -175,26 +168,26 @@ function ServiceRow({ service }: { service: AdminService }) {
   /* 36px, the admin's compact control height: the same as the small save
      button and the icon buttons that share a row. A switched-off service's
      fields are greyed. */
-  const cellInput = cn('h-9 px-2 tabular-nums', !service.isActive && 'text-muted-foreground')
+  const cellInput = cn('px-2 tabular-nums', !service.isActive && 'text-muted-foreground')
 
   return (
     <>
       <TableRow data-inactive={!service.isActive}>
         <TableCell>
-          <Input className={cellInput} value={name} onChange={(e) => setName(e.target.value)} aria-label="Нэр" />
+          <Input inputSize="sm" className={cellInput} value={name} onChange={(e) => setName(e.target.value)} aria-label="Нэр" />
         </TableCell>
         <TableCell>
-          <Input className={cellInput} value={description} onChange={(e) => setDescription(e.target.value)} aria-label="Тайлбар" placeholder="—" />
+          <Input inputSize="sm" className={cellInput} value={description} onChange={(e) => setDescription(e.target.value)} aria-label="Тайлбар" placeholder="—" />
         </TableCell>
         <TableCell>
-          <Input className={cellInput} value={minutes} inputMode="numeric" size={4} onChange={(e) => setMinutes(e.target.value)} aria-label="Хугацаа" />
-          <div className={hintClass}>{Number(minutes) > 0 ? formatDuration(Number(minutes)) : ''}</div>
+          <Input inputSize="sm" className={cellInput} value={minutes} inputMode="numeric" size={4} onChange={(e) => setMinutes(e.target.value)} aria-label="Хугацаа" />
+          <div className={HINT}>{Number(minutes) > 0 ? formatDuration(Number(minutes)) : ''}</div>
         </TableCell>
         <TableCell>
-          <Input className={cellInput} value={price} inputMode="numeric" size={8} onChange={(e) => setPrice(e.target.value)} aria-label="Үнэ" placeholder="—" />
+          <Input inputSize="sm" className={cellInput} value={price} inputMode="numeric" size={8} onChange={(e) => setPrice(e.target.value)} aria-label="Үнэ" placeholder="—" />
         </TableCell>
         <TableCell>
-          <Input className={cellInput} value={sortOrder} inputMode="numeric" size={3} onChange={(e) => setSortOrder(e.target.value)} aria-label="Эрэмбэ" />
+          <Input inputSize="sm" className={cellInput} value={sortOrder} inputMode="numeric" size={3} onChange={(e) => setSortOrder(e.target.value)} aria-label="Эрэмбэ" />
         </TableCell>
         <TableCell>
           <label className="inline-flex cursor-pointer items-center gap-1.5 text-sm">
@@ -290,7 +283,7 @@ function AddServiceForm({ nextSortOrder }: { nextSortOrder: number }) {
 function NewServiceFields({ draft, onChange }: { draft: NewService; onChange: (fields: Partial<NewService>) => void }) {
   return (
     <>
-      <div className={colsClass}>
+      <div className={COLS}>
         <Field>
           <FieldLabel>Нэр</FieldLabel>
           <Input value={draft.name} required maxLength={120} onChange={(e) => onChange({ name: e.target.value })} placeholder="Үс засалт" />
@@ -300,7 +293,7 @@ function NewServiceFields({ draft, onChange }: { draft: NewService; onChange: (f
           <Input value={draft.description} maxLength={2000} onChange={(e) => onChange({ description: e.target.value })} />
         </Field>
       </div>
-      <div className={colsClass}>
+      <div className={COLS}>
         <Field>
           <FieldLabel>Хугацаа (минут)</FieldLabel>
           <Input value={draft.minutes} required inputMode="numeric" onChange={(e) => onChange({ minutes: e.target.value })} />

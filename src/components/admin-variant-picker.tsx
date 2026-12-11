@@ -79,7 +79,7 @@ export function VariantPicker({
 
         <DialogBody>
           <Input
-            className="mb-3 h-11.75"
+            className="mb-3"
             value={query}
             placeholder="Нэр эсвэл SKU-гаар хайх…"
             onChange={(e) => setQuery(e.target.value)}

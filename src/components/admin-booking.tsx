@@ -7,6 +7,7 @@ import type { AdminService, Appointment, ScheduleDay } from '~/lib/booking/admin
 import { dayTitle, formatDuration, localDateOf, slotTime, todayUb } from '~/lib/booking/calendar'
 import { clearValidity, localizeValidity } from '~/lib/form-messages'
 import { cn } from '~/lib/utils'
+import { COLS, MUTED, STAT_LABEL } from '~/components/admin-bits'
 import { Alert } from '~/components/ui/alert'
 import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
@@ -26,35 +27,6 @@ import {
 } from '~/components/ui/dialog'
 
 /** Pieces the admin booking pages share: the add/reschedule dialogs and labels. */
-
-/* Class lists the admin booking and invoice pages share. */
-
-/** The page header: title (and a line under it) on the left, actions on the right. */
-export const pageHeadClass = 'mb-5 flex flex-wrap items-start justify-between gap-4'
-export const pageTitleClass = 'text-3xl'
-export const headActionsClass = 'flex items-center gap-3.5'
-
-export const mutedClass = 'text-sm text-muted-foreground'
-/** A line of small print under a control or total. */
-export const hintClass = 'mt-0.5 text-2xs text-muted-foreground'
-/** An SKU or id: small, and allowed to break anywhere so it never pushes a cell wider. */
-export const monoClass = 'text-xs break-all'
-/** Small print under a form, a card's controls or a panel. */
-export const noteClass = 'mt-2 mb-3 text-xs leading-normal text-muted-foreground'
-export const statLabelClass = 'mb-2.5 text-2xs tracking-wider text-muted-foreground uppercase'
-
-/** Two columns from 1000px, the wider one first; one column below. */
-export const colsClass = 'grid grid-cols-1 gap-4 xl:grid-cols-[3fr_2fr] xl:items-start'
-
-/**
- * Small square icon button: row-level actions and page-forward chevrons. The
- * 44px touch-sized one is too big for a dense admin table row. Neutral hovers
- * ink; "delete" hovers red.
- */
-export const iconButtonClass = 'font-normal tracking-normal text-muted-foreground'
-export const iconButtonNeutralClass = 'hover:not-disabled:border-ink hover:not-disabled:text-ink'
-export const iconButtonDangerClass =
-  'hover:not-disabled:border-danger-line hover:not-disabled:bg-danger-tint hover:not-disabled:text-danger'
 
 /**
  * Segmented filter (Өнөөдөр / 7 хоног / 30 хоног, statuses, Нээх / Хаах).
@@ -90,7 +62,7 @@ export const sideButtonClass = 'min-h-10.5'
 export const actionsClass = 'mt-2.5 flex flex-wrap gap-2'
 
 export const APPOINTMENT_LABEL = { booked: 'Баталгаажсан', cancelled: 'Цуцалсан', pending: 'Төлбөр хүлээж буй' } as const
-const APPOINTMENT_TONE = { booked: 'done', cancelled: 'dead', pending: 'wait' } as const
+const APPOINTMENT_TONE = { booked: 'ok', cancelled: 'muted', pending: 'warn' } as const
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 const PHONE_DIGITS = /^\d{8}$/
@@ -105,7 +77,7 @@ export function AppointmentBadge({ status }: { status: Appointment['status'] }) 
 
 export function SourceBadge({ source }: { source: Appointment['source'] }) {
   return (
-    <Badge tone={source === 'online' ? 'blue' : undefined} className="text-center tabular-nums">
+    <Badge tone={source === 'online' ? 'info' : undefined} className="text-center tabular-nums">
       {source === 'online' ? 'Онлайн' : 'Гараар'}
     </Badge>
   )
@@ -179,7 +151,7 @@ function DayPreview({ date, ignoreId }: { date: string; ignoreId?: string }) {
   // Only an answer for the date on screen: never the last day under a new heading.
   if (result === null || result.date !== date) return null
   if (result.kind === 'failed') {
-    return <p className={cn(previewClass, mutedClass)}>Энэ өдрийн захиалгыг харуулж чадсангүй.</p>
+    return <p className={cn(previewClass, MUTED)}>Энэ өдрийн захиалгыг харуулж чадсангүй.</p>
   }
   if (result.day === null) return null
   return <DayPreviewList day={result.day} ignoreId={ignoreId} />
@@ -189,13 +161,13 @@ function DayPreviewList({ day, ignoreId }: { day: ScheduleDay; ignoreId?: string
   const taken = day.appointments.filter((a) => a.id !== ignoreId)
   return (
     <div className={previewClass}>
-      <p className={statLabelClass}>{dayTitle(day.date)}</p>
-      <p className={mutedClass}>
+      <p className={STAT_LABEL}>{dayTitle(day.date)}</p>
+      <p className={MUTED}>
         Нээлттэй:{' '}
         {day.windows.length === 0 ? 'хуваарь нээгээгүй' : day.windows.map((w) => `${slotTime(w.startsAt)}–${slotTime(w.endsAt)}`).join(', ')}
       </p>
       {taken.length === 0 ? (
-        <p className={mutedClass}>Захиалга алга.</p>
+        <p className={MUTED}>Захиалга алга.</p>
       ) : (
         <ul className="mt-1.5 flex list-none flex-col gap-1 p-0">
           {taken.map((a) => (
@@ -204,7 +176,7 @@ function DayPreviewList({ day, ignoreId }: { day: ScheduleDay; ignoreId?: string
                 {slotTime(a.startsAt)}–{slotTime(a.endsAt)}
               </b>{' '}
               {a.customerName} · {a.serviceName}
-              {a.status === 'pending' && <span className={mutedClass}> (төлбөр хүлээж буй)</span>}
+              {a.status === 'pending' && <span className={MUTED}> (төлбөр хүлээж буй)</span>}
             </li>
           ))}
         </ul>
@@ -328,7 +300,7 @@ export function AddBookingDialog({
           {error && <Alert className="mb-3">{error}</Alert>}
         </DialogBody>
         <DialogFooter>
-          <span className={mutedClass}>
+          <span className={MUTED}>
             {service && draft.time && ISO_DATE.test(draft.date)
               ? `${dayTitle(draft.date)} · ${draft.time} · ${formatDuration(service.durationMinutes)}`
               : 'Хуваарьт баригдахгүй. Зөвхөн давхцал хориглоно.'}
@@ -358,7 +330,7 @@ function AddBookingFields({
 }) {
   return (
     <>
-      <div className={colsClass}>
+      <div className={COLS}>
         <Field>
           <FieldLabel>Үйлчилгээ</FieldLabel>
           <NativeSelect value={draft.serviceId} onChange={(e) => onChange({ serviceId: e.target.value })} required>
@@ -383,7 +355,7 @@ function AddBookingFields({
 
       <DayPreview date={draft.date} />
 
-      <div className={colsClass}>
+      <div className={COLS}>
         <Field>
           <FieldLabel>Нэр</FieldLabel>
           <Input value={draft.name} required maxLength={120} onChange={(e) => onChange({ name: e.target.value })} />
@@ -393,7 +365,7 @@ function AddBookingFields({
           <Input value={draft.phone} required inputMode="numeric" maxLength={9} onChange={(e) => onChange({ phone: e.target.value })} />
         </Field>
       </div>
-      <div className={colsClass}>
+      <div className={COLS}>
         <Field>
           <FieldLabel>И-мэйл (заавал биш, байвал баталгаа очно)</FieldLabel>
           <Input type="email" value={draft.email} maxLength={255} onChange={(e) => onChange({ email: e.target.value })} />
@@ -441,11 +413,11 @@ export function RescheduleDialog({
     <BookingDialog title={`Цаг өөрчлөх · ${appointment.bookingNo}`} onClose={onClose} busy={busy}>
       <form className={dialogFormClass} onSubmit={submit}>
         <DialogBody>
-          <p className={mutedClass}>
+          <p className={MUTED}>
             Одоо: <b>{dayTitle(currentDate)}</b>{' '}
             {slotTime(appointment.startsAt)}–{slotTime(appointment.endsAt)} · {appointment.serviceName}
           </p>
-          <div className={colsClass}>
+          <div className={COLS}>
             <Field>
               <FieldLabel>Шинэ огноо</FieldLabel>
               <Input type="date" value={date} required onChange={(e) => setDate(e.target.value)} />
@@ -459,7 +431,7 @@ export function RescheduleDialog({
           {error && <Alert className="mb-3">{error}</Alert>}
         </DialogBody>
         <DialogFooter>
-          <span className={mutedClass}>{appointment.customerEmail ? 'Үйлчлүүлэгчид и-мэйл очно.' : 'И-мэйлгүй. Утсаар мэдэгдэнэ үү.'}</span>
+          <span className={MUTED}>{appointment.customerEmail ? 'Үйлчлүүлэгчид и-мэйл очно.' : 'И-мэйлгүй. Утсаар мэдэгдэнэ үү.'}</span>
           <div className={actionsClass}>
             <Button type="button" variant="outline" size="sm" disabled={busy} onClick={onClose}>
               Болих

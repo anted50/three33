@@ -178,7 +178,7 @@ function CodeStep({
                 <Button
                     type="button"
                     variant="link"
-                    className="mt-3 min-h-0 w-auto px-0 pt-1.5 text-xs text-muted-foreground"
+                    className="mt-3 pt-1.5 text-xs text-muted-foreground"
                     disabled={busy}
                     onClick={onUseDifferentEmail}
                 >

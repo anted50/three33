@@ -2,6 +2,29 @@ import { useState } from 'react'
 import { createFileRoute, useRouter } from '@tanstack/react-router'
 import { TrashIcon } from '~/components/admin-icons'
 import { ConfirmDialog } from '~/components/confirm-dialog'
+import {
+  actionsCellClass,
+  colsClass,
+  groupBoxClass,
+  inlineInputClass,
+  monoClass,
+  mutedClass,
+  rowActionsClass,
+  rowDeleteClass,
+} from '~/components/product-form'
+import { Alert } from '~/components/ui/alert'
+import { Button } from '~/components/ui/button'
+import { Card } from '~/components/ui/card'
+import { Field, FieldLabel } from '~/components/ui/field'
+import { Input } from '~/components/ui/input'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '~/components/ui/table'
 import { clearValidity, localizeValidity } from '~/lib/form-messages'
 import { SLUG_RE, slugify } from '~/lib/slugify'
 import {
@@ -42,7 +65,10 @@ function errorMessage(error: unknown, fallback: string): string {
 }
 
 /** One save per row: only the parts the admin actually touched are sent. */
-async function sendCategoryChanges(categoryId: string, changes: CategoryChanges) {
+async function sendCategoryChanges(
+  categoryId: string,
+  changes: CategoryChanges,
+) {
   if (changes.names) {
     await renameCategory({ data: { categoryId, ...changes.names } })
   }
@@ -97,15 +123,15 @@ function Categories() {
 
   return (
     <>
-      <header className="adm__head">
+      <header className="mb-5 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1>Ангилал</h1>
+          <h1 className="text-3xl">Ангилал</h1>
         </div>
       </header>
 
-      {error && <p className="error">{error}</p>}
+      {error && <Alert className="mb-3">{error}</Alert>}
 
-      <section className="adm__card">
+      <Card className="mb-4">
         <CategoriesTable
           categories={categories}
           busyId={busy}
@@ -115,7 +141,7 @@ function Categories() {
         />
 
         <AddCategoryForm />
-      </section>
+      </Card>
 
       {target && (
         <DeleteCategoryDialog
@@ -144,24 +170,24 @@ function CategoriesTable({
   onRequestDelete: (categoryId: string) => void
 }) {
   return (
-    <table className="adm__table adm__table--form">
-      <thead>
-        <tr>
-          <th>Нэр (МН)</th>
-          <th>Нэр (EN)</th>
-          <th>Slug</th>
-          <th>Эрэмбэ</th>
-          <th>Бараа</th>
-          <th />
-        </tr>
-      </thead>
-      <tbody>
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>Нэр (МН)</TableHead>
+          <TableHead>Нэр (EN)</TableHead>
+          <TableHead>Slug</TableHead>
+          <TableHead>Эрэмбэ</TableHead>
+          <TableHead>Бараа</TableHead>
+          <TableHead />
+        </TableRow>
+      </TableHeader>
+      <TableBody>
         {categories.length === 0 && (
-          <tr>
-            <td colSpan={6} className="adm__muted">
+          <TableRow>
+            <TableCell colSpan={6} className={mutedClass}>
               Ангилал алга.
-            </td>
-          </tr>
+            </TableCell>
+          </TableRow>
         )}
         {categories.map((category) => (
           <CategoryRow
@@ -173,8 +199,8 @@ function CategoriesTable({
             onRequestDelete={() => onRequestDelete(category.id)}
           />
         ))}
-      </tbody>
-    </table>
+      </TableBody>
+    </Table>
   )
 }
 
@@ -266,32 +292,41 @@ function CategoryRow({
   }
 
   return (
-    <tr>
-      <td>
-        <input value={nameMn} onChange={(e) => setNameMn(e.target.value)} />
-      </td>
-      <td>
-        <input value={nameEn} onChange={(e) => setNameEn(e.target.value)} />
-      </td>
-      <td className="adm__mono">{category.slug}</td>
-      <td>
-        <input
+    <TableRow>
+      <TableCell>
+        <Input
+          className={inlineInputClass}
+          value={nameMn}
+          onChange={(e) => setNameMn(e.target.value)}
+        />
+      </TableCell>
+      <TableCell>
+        <Input
+          className={inlineInputClass}
+          value={nameEn}
+          onChange={(e) => setNameEn(e.target.value)}
+        />
+      </TableCell>
+      <TableCell className={monoClass}>{category.slug}</TableCell>
+      <TableCell>
+        <Input
+          className={inlineInputClass}
           value={sortOrder}
           inputMode="numeric"
           onChange={(e) => setSortOrder(e.target.value)}
           size={4}
         />
-      </td>
-      <td className="adm__num">{category.productCount}</td>
-      <td className="adm__actionscell">
+      </TableCell>
+      <TableCell className="tabular-nums">{category.productCount}</TableCell>
+      <TableCell className={actionsCellClass}>
         <CategoryRowActions
           busy={busy}
           canSave={dirty}
           onSave={save}
           onRequestDelete={onRequestDelete}
         />
-      </td>
-    </tr>
+      </TableCell>
+    </TableRow>
   )
 }
 
@@ -308,25 +343,27 @@ function CategoryRowActions({
   onRequestDelete: () => void
 }) {
   return (
-    <div className="adm__rowactions">
-      <button
+    <div className={rowActionsClass}>
+      <Button
         type="button"
-        className="btn btn--sm"
+        size="sm"
         disabled={!canSave || busy}
         onClick={onSave}
       >
         {busy ? '…' : 'Хадгалах'}
-      </button>
-      <button
+      </Button>
+      <Button
         type="button"
-        className="adm__iconbtn"
+        size="icon"
+        variant="outline"
+        className={rowDeleteClass}
         title="Устгах"
         aria-label="Устгах"
         disabled={busy}
         onClick={onRequestDelete}
       >
         <TrashIcon />
-      </button>
+      </Button>
     </div>
   )
 }
@@ -342,20 +379,21 @@ function AddCategoryForm() {
 
   if (!open) {
     return (
-      <div className="adm__pad">
-        <button
+      <div className="p-(--gutter)">
+        <Button
           type="button"
-          className="btn btn--sm btn--ghost"
+          size="sm"
+          variant="outline"
           onClick={() => setOpen(true)}
         >
           + Ангилал нэмэх
-        </button>
+        </Button>
       </div>
     )
   }
 
   return (
-    <div className="adm__pad">
+    <div className="p-(--gutter)">
       <NewCategoryFields onClose={() => setOpen(false)} />
     </div>
   )
@@ -400,7 +438,7 @@ function NewCategoryFields({ onClose }: { onClose: () => void }) {
 
   return (
     <form
-      className="varrow"
+      className={groupBoxClass}
       onInvalidCapture={localizeValidity}
       onInput={clearValidity}
       onSubmit={(event) => {
@@ -426,20 +464,21 @@ function NewCategoryFields({ onClose }: { onClose: () => void }) {
         onSortOrderChange={setSortOrder}
       />
 
-      {error && <p className="error">{error}</p>}
+      {error && <Alert className="mb-3">{error}</Alert>}
 
-      <div className="adm__actions">
-        <button type="submit" className="btn btn--sm" disabled={busy}>
+      <div className="mt-2.5 flex flex-wrap gap-2">
+        <Button type="submit" size="sm" disabled={busy}>
           {busy ? 'Хадгалж байна…' : 'Ангилал нэмэх'}
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
-          className="btn btn--sm btn--ghost"
+          size="sm"
+          variant="outline"
           disabled={busy}
           onClick={onClose}
         >
           Цуцлах
-        </button>
+        </Button>
       </div>
     </form>
   )
@@ -466,44 +505,44 @@ function NewCategoryInputs({
 }) {
   return (
     <>
-      <div className="adm__cols">
-        <label className="field">
-          <span>Нэр (МН)</span>
-          <input
+      <div className={colsClass}>
+        <Field>
+          <FieldLabel>Нэр (МН)</FieldLabel>
+          <Input
             value={nameMn}
             required
             onChange={(e) => onNameMnChange(e.target.value)}
           />
-        </label>
+        </Field>
 
-        <label className="field">
-          <span>Нэр (EN)</span>
-          <input
+        <Field>
+          <FieldLabel>Нэр (EN)</FieldLabel>
+          <Input
             value={nameEn}
             required
             onChange={(e) => onNameEnChange(e.target.value)}
           />
-        </label>
+        </Field>
       </div>
 
-      <div className="adm__cols">
-        <label className="field">
-          <span>Slug</span>
-          <input
+      <div className={colsClass}>
+        <Field>
+          <FieldLabel>Slug</FieldLabel>
+          <Input
             value={slug}
             required
             onChange={(e) => onSlugChange(e.target.value)}
           />
-        </label>
+        </Field>
 
-        <label className="field">
-          <span>Эрэмбэ</span>
-          <input
+        <Field>
+          <FieldLabel>Эрэмбэ</FieldLabel>
+          <Input
             value={sortOrder}
             inputMode="numeric"
             onChange={(e) => onSortOrderChange(e.target.value)}
           />
-        </label>
+        </Field>
       </div>
     </>
   )

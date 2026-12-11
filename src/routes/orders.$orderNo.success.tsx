@@ -1,9 +1,16 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { z } from 'zod'
 import { Page } from '~/components/layout'
+import { Button } from '~/components/ui/button'
+import { buybarClass } from '~/components/product-card'
 import { formatAddress } from '~/lib/address'
 import { formatMnt } from '~/lib/money'
 import { getOrder } from '~/lib/server/orders/queries'
+import { cn } from '~/lib/utils'
+
+/** A note in a row of its own, set well apart from what is above and below. */
+const crumbsNote = 'pt-5 pb-6 text-base text-muted-foreground lg:pt-7 lg:pb-9'
+const totalsRow = 'flex justify-between gap-3'
 
 /** Same access token as the payment page — see checkout.payment.$orderNo.tsx. */
 const successSearch = z.object({ t: z.string().max(200).optional() })
@@ -22,8 +29,8 @@ function Success() {
   if (!order) {
     return (
       <Page>
-        <div className="wrap">
-          <p className="empty">Захиалга олдсонгүй.</p>
+        <div className="mx-auto w-full max-w-page px-(--gutter)">
+          <p className="py-14 text-center text-muted-foreground">Захиалга олдсонгүй.</p>
         </div>
       </Page>
     )
@@ -34,18 +41,21 @@ function Success() {
 
   return (
     <Page>
-      <div className="wrap">
-        <div className="success">
-          <div className="success__mark" aria-hidden>
+      <div className="mx-auto w-full max-w-page px-(--gutter)">
+        <div className="pt-9 pb-3 text-center">
+          <div
+            className="mx-auto mb-4 grid size-14 place-items-center rounded-full bg-ok text-5xl text-white"
+            aria-hidden
+          >
             ✓
           </div>
-          <h1>{paid ? 'Захиалга баталгаажлаа' : 'Захиалга хүлээгдэж байна'}</h1>
-          <p className="crumbs">Захиалгын дугаар: {order.orderNo}</p>
+          <h1 className="text-3xl">{paid ? 'Захиалга баталгаажлаа' : 'Захиалга хүлээгдэж байна'}</h1>
+          <p className={crumbsNote}>Захиалгын дугаар: {order.orderNo}</p>
         </div>
 
-        <ul className="lines lines--compact">
+        <ul>
           {order.items.map((item) => (
-            <li key={item.sku} className="line line--compact">
+            <li key={item.sku} className="flex justify-between gap-3 border-b border-border py-2.5">
               <span>
                 {item.name} × {item.qty}
               </span>
@@ -54,37 +64,37 @@ function Success() {
           ))}
         </ul>
 
-        <div className="totals">
-          <div className="totals__row">
+        <div className="py-4">
+          <div className={cn(totalsRow, 'py-1.5')}>
             <span>Дүн</span>
             <strong>{formatMnt(order.subtotal)}</strong>
           </div>
-          <div className="totals__row">
+          <div className={cn(totalsRow, 'py-1.5')}>
             <span>Хүргэлт</span>
             <strong>
               {order.shippingFee === 0 ? 'Үнэгүй' : formatMnt(order.shippingFee)}
             </strong>
           </div>
-          <div className="totals__row totals__row--grand">
+          <div className={cn(totalsRow, 'mt-2 border-t border-border pt-3 pb-1.5 text-xl')}>
             <span>Нийт</span>
             <strong>{formatMnt(order.total)}</strong>
           </div>
         </div>
 
-        <div className="prose">
-          <h2>Хүргэлтийн хаяг</h2>
+        <div className="mt-8 border-t border-border py-8 text-ink-soft">
+          <h2 className="mb-4 text-xl">Хүргэлтийн хаяг</h2>
           <p>
             {address.name} · {address.phone}
             <br />
             {formatAddress(address)}
           </p>
-          {order.note && <p className="crumbs">Тэмдэглэл: {order.note}</p>}
+          {order.note && <p className={crumbsNote}>Тэмдэглэл: {order.note}</p>}
         </div>
 
-        <div className="buybar">
-          <Link to="/products" className="btn btn--ghost">
-            Үргэлжлүүлэн худалдан авах
-          </Link>
+        <div className={buybarClass}>
+          <Button asChild variant="outline">
+            <Link to="/products">Үргэлжлүүлэн худалдан авах</Link>
+          </Button>
         </div>
       </div>
     </Page>

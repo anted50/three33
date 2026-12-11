@@ -1,4 +1,8 @@
 import { useState } from 'react'
+import { Alert } from '~/components/ui/alert'
+import { Button } from '~/components/ui/button'
+import { Field, FieldDescription, FieldLabel } from '~/components/ui/field'
+import { Input } from '~/components/ui/input'
 
 export interface ImageEntry {
   url: string
@@ -53,11 +57,12 @@ export function ImageUrlEditor({ images, onChange }: ImageUrlEditorProps) {
   }
 
   return (
-    <div className="imgs">
-      <label className="field">
-        <span>Зургийн холбоос</span>
-        <div className="imgs__add">
-          <input
+    <div>
+      <Field>
+        <FieldLabel>Зургийн холбоос</FieldLabel>
+        <div className="flex gap-2">
+          <Input
+            className="flex-1"
             value={draft}
             placeholder="https://cdn.shopify.com/…/pomade.jpg"
             onChange={(e) => {
@@ -73,14 +78,14 @@ export function ImageUrlEditor({ images, onChange }: ImageUrlEditorProps) {
               }
             }}
           />
-          <button type="button" className="btn btn--sm" onClick={add}>
+          <Button type="button" size="sm" onClick={add}>
             Нэмэх
-          </button>
+          </Button>
         </div>
-        <small>Эхний зураг нь үндсэн зураг болно</small>
-      </label>
+        <FieldDescription>Эхний зураг нь үндсэн зураг болно</FieldDescription>
+      </Field>
 
-      {error && <p className="error">{error}</p>}
+      {error && <Alert className="mb-3">{error}</Alert>}
 
       {images.length > 0 && <ImageList images={images} onChange={onChange} />}
     </div>
@@ -102,26 +107,39 @@ function ImageList({ images, onChange }: ImageUrlEditorProps) {
   }
 
   return (
-    <ul className="imgs__list">
+    // The bottom margin keeps the list off whatever follows it (the "Зураг
+    // хадгалах" button, or the next section heading).
+    <ul className="mt-3 mb-5 grid grid-cols-1 gap-2.5 pb-0">
       {images.map((image, index) => (
-        <li key={image.url} className="imgs__item">
-          <img src={image.url} alt="" className="imgs__thumb" />
-          <div className="imgs__meta">
-            <p className="adm__mono adm__muted">{image.url}</p>
+        <li
+          key={image.url}
+          className="flex items-center gap-3 rounded-md border border-border p-2.5"
+        >
+          <img
+            src={image.url}
+            alt=""
+            className="size-16 flex-none rounded-md bg-surface object-cover"
+          />
+          <div className="min-w-0 flex-1">
+            <p className="mb-1.5 overflow-hidden text-xs break-all text-ellipsis text-muted-foreground">
+              {image.url}
+            </p>
             <input
+              className="w-full"
               value={image.alt}
               placeholder="Alt текст (заавал биш)"
               maxLength={MAX_ALT_LENGTH}
               onChange={(e) => changeAlt(index, e.target.value)}
             />
           </div>
-          <button
+          <Button
             type="button"
-            className="btn btn--sm btn--ghost"
+            size="sm"
+            variant="outline"
             onClick={() => remove(index)}
           >
             Хасах
-          </button>
+          </Button>
         </li>
       ))}
     </ul>

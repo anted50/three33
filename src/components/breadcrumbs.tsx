@@ -1,5 +1,13 @@
 import { Fragment } from "react";
 import type { ReactNode } from "react";
+import {
+  Breadcrumb,
+  BreadcrumbEllipsis,
+  BreadcrumbItem,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "~/components/ui/breadcrumb";
 import { SearchBox } from "./search-box";
 
 /**
@@ -20,7 +28,10 @@ const KEPT_ON_PHONE = 2;
  * On a phone the catalogue search bar sits under the trail, and the trail
  * stays on one line: steps past KEPT_ON_PHONE fold into
  * "…" (as shadcn's collapsed breadcrumb does), and a long current name is
- * cut with an ellipsis. See .breadcrumb in app.css.
+ * cut with an ellipsis.
+ *
+ * A row of its own: big enough to read and tap, and set well apart from the
+ * header above and the content below.
  */
 export function Breadcrumbs({
   trail,
@@ -33,64 +44,41 @@ export function Breadcrumbs({
 
   return (
     <>
-      <nav aria-label="Breadcrumb" className="breadcrumb">
-        <ol className="breadcrumb__list">
+      <Breadcrumb className="pt-5 pb-6 max-sm:pt-3.5 max-sm:pb-4.5 lg:pt-7 lg:pb-9">
+        <BreadcrumbList>
           {trail.map((step, index) => {
             const folded = index >= KEPT_ON_PHONE;
             return (
               <Fragment key={index}>
-                <li className="breadcrumb__item" data-folded={folded}>
-                  {step}
-                </li>
-                <li
-                  className="breadcrumb__sep"
+                <BreadcrumbItem
+                  className="max-sm:data-[folded=true]:hidden [&_a]:transition-colors [&_a:hover]:text-foreground"
                   data-folded={folded}
-                  aria-hidden="true"
                 >
-                  <Chevron />
-                </li>
+                  {step}
+                </BreadcrumbItem>
+                <BreadcrumbSeparator
+                  className="max-sm:data-[folded=true]:hidden"
+                  data-folded={folded}
+                />
                 {folds && index === KEPT_ON_PHONE - 1 && (
                   <>
-                    <li className="breadcrumb__more" aria-hidden="true">
-                      …
-                    </li>
-                    <li
-                      className="breadcrumb__sep breadcrumb__more"
-                      aria-hidden="true"
-                    >
-                      <Chevron />
-                    </li>
+                    <BreadcrumbEllipsis className="sm:hidden" />
+                    <BreadcrumbSeparator className="sm:hidden" />
                   </>
                 )}
               </Fragment>
             );
           })}
-          <li className="breadcrumb__item breadcrumb__item--current">
-            <span className="breadcrumb__current" aria-current="page">
-              {current}
-            </span>
-          </li>
-        </ol>
-      </nav>
+          <BreadcrumbItem className="max-sm:min-w-0 max-sm:shrink">
+            <BreadcrumbPage>{current}</BreadcrumbPage>
+          </BreadcrumbItem>
+        </BreadcrumbList>
+      </Breadcrumb>
       {/* Phones only (the header has the field from 900px): search lives
-        under the trail, full width. See .page-search in app.css. */}
-      <div className="page-search">
+        under the trail, full width. */}
+      <div className="-mt-1 mb-5 lg:hidden">
         <SearchBox />
       </div>
     </>
-  );
-}
-
-function Chevron() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
-      <path
-        d="m9 6 6 6-6 6"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
   );
 }

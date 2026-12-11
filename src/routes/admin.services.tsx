@@ -1,6 +1,21 @@
 import { useState } from 'react'
 import { createFileRoute, Link, useRouter } from '@tanstack/react-router'
-import { BookingLoadFailed } from '~/components/admin-booking'
+import {
+  BookingLoadFailed,
+  actionsClass,
+  colsClass,
+  hintClass,
+  mutedClass,
+  pageHeadClass,
+  pageTitleClass,
+} from '~/components/admin-booking'
+import { Alert } from '~/components/ui/alert'
+import { Button } from '~/components/ui/button'
+import { Card } from '~/components/ui/card'
+import { Field, FieldLabel } from '~/components/ui/field'
+import { Input } from '~/components/ui/input'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table'
+import { cn } from '~/lib/utils'
 import { clearValidity, localizeValidity } from '~/lib/form-messages'
 import { adminBookingApi } from '~/lib/booking/admin-api'
 import type { AdminService, ServiceInput } from '~/lib/booking/admin-api'
@@ -35,10 +50,10 @@ function Services() {
 
   return (
     <>
-      <header className="adm__head">
+      <header className={pageHeadClass}>
         <div>
-          <h1>Үйлчилгээ</h1>
-          <p className="adm__muted">
+          <h1 className={pageTitleClass}>Үйлчилгээ</h1>
+          <p className={mutedClass}>
             Хэрэглэгч онлайнаар захиалах үйлчилгээ, хугацаа, үнэ. Захиалгын төлбөр, мэдэгдэл зэрэг тохиргоо{' '}
             <Link to="/admin/settings">Тохиргоо</Link> хэсэгт байна.
           </p>
@@ -46,35 +61,37 @@ function Services() {
       </header>
 
       {/* Full width: seven editable columns don't fit beside a side panel. */}
-      <div className="bka-stack">
-        <section className="adm__card">
-          <table className="adm__table adm__table--form bka-services">
-            <thead>
-              <tr>
-                <th>Нэр</th>
-                <th>Тайлбар</th>
-                <th>Хугацаа (мин)</th>
-                <th>Үнэ (₮)</th>
-                <th>Эрэмбэ</th>
-                <th>Идэвхтэй</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
+      <div className="grid grid-cols-1 gap-4">
+        <Card>
+          {/* From 900px fixed columns, so the inputs fill their cell instead of
+              pushing the save button out of the card. */}
+          <Table className="lg:table-fixed">
+            <TableHeader>
+              <TableRow>
+                <TableHead className="lg:w-1/5">Нэр</TableHead>
+                <TableHead className="lg:w-3/10">Тайлбар</TableHead>
+                <TableHead className="lg:w-[11%]">Хугацаа (мин)</TableHead>
+                <TableHead className="lg:w-[12%]">Үнэ (₮)</TableHead>
+                <TableHead className="lg:w-[8%]">Эрэмбэ</TableHead>
+                <TableHead className="lg:w-[9%]">Идэвхтэй</TableHead>
+                <TableHead className="lg:w-1/10" />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {services.length === 0 && (
-                <tr>
-                  <td colSpan={7} className="adm__muted">
+                <TableRow>
+                  <TableCell colSpan={7} className={mutedClass}>
                     Үйлчилгээ алга. Доороос нэмнэ үү.
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               )}
               {services.map((service) => (
                 <ServiceRow key={service.id} service={service} />
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
           <AddServiceForm nextSortOrder={services.reduce((max, s) => Math.max(max, s.sortOrder + 1), 0)} />
-        </section>
+        </Card>
       </div>
     </>
   )
@@ -155,47 +172,55 @@ function ServiceRow({ service }: { service: AdminService }) {
     }
   }
 
+  /* 36px, the admin's compact control height: the same as the small save
+     button and the icon buttons that share a row. A switched-off service's
+     fields are greyed. */
+  const cellInput = cn('h-9 px-2 tabular-nums', !service.isActive && 'text-muted-foreground')
+
   return (
     <>
-      <tr data-inactive={!service.isActive}>
-        <td>
-          <input value={name} onChange={(e) => setName(e.target.value)} aria-label="Нэр" />
-        </td>
-        <td>
-          <input value={description} onChange={(e) => setDescription(e.target.value)} aria-label="Тайлбар" placeholder="—" />
-        </td>
-        <td>
-          <input value={minutes} inputMode="numeric" size={4} onChange={(e) => setMinutes(e.target.value)} aria-label="Хугацаа" />
-          <div className="adm__hint adm__muted">{Number(minutes) > 0 ? formatDuration(Number(minutes)) : ''}</div>
-        </td>
-        <td>
-          <input value={price} inputMode="numeric" size={8} onChange={(e) => setPrice(e.target.value)} aria-label="Үнэ" placeholder="—" />
-        </td>
-        <td>
-          <input value={sortOrder} inputMode="numeric" size={3} onChange={(e) => setSortOrder(e.target.value)} aria-label="Эрэмбэ" />
-        </td>
-        <td>
-          <label className="bka-check">
+      <TableRow data-inactive={!service.isActive}>
+        <TableCell>
+          <Input className={cellInput} value={name} onChange={(e) => setName(e.target.value)} aria-label="Нэр" />
+        </TableCell>
+        <TableCell>
+          <Input className={cellInput} value={description} onChange={(e) => setDescription(e.target.value)} aria-label="Тайлбар" placeholder="—" />
+        </TableCell>
+        <TableCell>
+          <Input className={cellInput} value={minutes} inputMode="numeric" size={4} onChange={(e) => setMinutes(e.target.value)} aria-label="Хугацаа" />
+          <div className={hintClass}>{Number(minutes) > 0 ? formatDuration(Number(minutes)) : ''}</div>
+        </TableCell>
+        <TableCell>
+          <Input className={cellInput} value={price} inputMode="numeric" size={8} onChange={(e) => setPrice(e.target.value)} aria-label="Үнэ" placeholder="—" />
+        </TableCell>
+        <TableCell>
+          <Input className={cellInput} value={sortOrder} inputMode="numeric" size={3} onChange={(e) => setSortOrder(e.target.value)} aria-label="Эрэмбэ" />
+        </TableCell>
+        <TableCell>
+          <label className="inline-flex cursor-pointer items-center gap-1.5 text-sm">
             <input type="checkbox" checked={service.isActive} disabled={busy} onChange={(e) => save({ isActive: e.target.checked })} />
             <span>{service.isActive ? 'Тийм' : 'Үгүй'}</span>
           </label>
-        </td>
-        <td className="adm__actionscell">
-          <button type="button" className="btn btn--sm" disabled={!edited || busy} onClick={() => save(patch)}>
+        </TableCell>
+        <TableCell className="text-right">
+          <Button type="button" size="sm" disabled={!edited || busy} onClick={() => save(patch)}>
             {busy ? '…' : 'Хадгалах'}
-          </button>
-        </td>
-      </tr>
+          </Button>
+        </TableCell>
+      </TableRow>
       {error && (
-        <tr>
-          <td colSpan={7}>
-            <p className="error">{error}</p>
-          </td>
-        </tr>
+        <TableRow>
+          <TableCell colSpan={7}>
+            <Alert className="mb-3">{error}</Alert>
+          </TableCell>
+        </TableRow>
       )}
     </>
   )
 }
+
+/** The add form's tinted box (the product forms' variant rows look the same). */
+const varRowClass = 'mb-4 rounded-md border border-border bg-surface-2 p-4'
 
 type NewService = { name: string; description: string; minutes: string; price: string }
 
@@ -234,28 +259,28 @@ function AddServiceForm({ nextSortOrder }: { nextSortOrder: number }) {
 
   if (!open) {
     return (
-      <div className="adm__pad">
-        <button type="button" className="btn btn--sm btn--ghost" onClick={() => setOpen(true)}>
+      <div className="p-(--gutter)">
+        <Button type="button" variant="outline" size="sm" onClick={() => setOpen(true)}>
           + Үйлчилгээ нэмэх
-        </button>
+        </Button>
       </div>
     )
   }
 
   return (
-    <div className="adm__pad">
-      <form className="varrow" onInvalidCapture={localizeValidity} onInput={clearValidity} onSubmit={submit}>
+    <div className="p-(--gutter)">
+      <form className={varRowClass} onInvalidCapture={localizeValidity} onInput={clearValidity} onSubmit={submit}>
         <NewServiceFields draft={draft} onChange={(fields) => setDraft((current) => ({ ...current, ...fields }))} />
 
-        {error && <p className="error">{error}</p>}
+        {error && <Alert className="mb-3">{error}</Alert>}
 
-        <div className="adm__actions">
-          <button type="submit" className="btn btn--sm" disabled={busy}>
+        <div className={actionsClass}>
+          <Button type="submit" size="sm" disabled={busy}>
             {busy ? 'Хадгалж байна…' : 'Үйлчилгээ нэмэх'}
-          </button>
-          <button type="button" className="btn btn--sm btn--ghost" disabled={busy} onClick={() => setOpen(false)}>
+          </Button>
+          <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => setOpen(false)}>
             Цуцлах
-          </button>
+          </Button>
         </div>
       </form>
     </div>
@@ -265,25 +290,25 @@ function AddServiceForm({ nextSortOrder }: { nextSortOrder: number }) {
 function NewServiceFields({ draft, onChange }: { draft: NewService; onChange: (fields: Partial<NewService>) => void }) {
   return (
     <>
-      <div className="adm__cols">
-        <label className="field">
-          <span>Нэр</span>
-          <input value={draft.name} required maxLength={120} onChange={(e) => onChange({ name: e.target.value })} placeholder="Үс засалт" />
-        </label>
-        <label className="field">
-          <span>Тайлбар (заавал биш)</span>
-          <input value={draft.description} maxLength={2000} onChange={(e) => onChange({ description: e.target.value })} />
-        </label>
+      <div className={colsClass}>
+        <Field>
+          <FieldLabel>Нэр</FieldLabel>
+          <Input value={draft.name} required maxLength={120} onChange={(e) => onChange({ name: e.target.value })} placeholder="Үс засалт" />
+        </Field>
+        <Field>
+          <FieldLabel>Тайлбар (заавал биш)</FieldLabel>
+          <Input value={draft.description} maxLength={2000} onChange={(e) => onChange({ description: e.target.value })} />
+        </Field>
       </div>
-      <div className="adm__cols">
-        <label className="field">
-          <span>Хугацаа (минут)</span>
-          <input value={draft.minutes} required inputMode="numeric" onChange={(e) => onChange({ minutes: e.target.value })} />
-        </label>
-        <label className="field">
-          <span>Үнэ (₮, газар дээр төлнө, заавал биш)</span>
-          <input value={draft.price} inputMode="numeric" onChange={(e) => onChange({ price: e.target.value })} />
-        </label>
+      <div className={colsClass}>
+        <Field>
+          <FieldLabel>Хугацаа (минут)</FieldLabel>
+          <Input value={draft.minutes} required inputMode="numeric" onChange={(e) => onChange({ minutes: e.target.value })} />
+        </Field>
+        <Field>
+          <FieldLabel>Үнэ (₮, газар дээр төлнө, заавал биш)</FieldLabel>
+          <Input value={draft.price} inputMode="numeric" onChange={(e) => onChange({ price: e.target.value })} />
+        </Field>
       </div>
     </>
   )

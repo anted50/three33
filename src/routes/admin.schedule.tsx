@@ -2,7 +2,30 @@ import { useState } from 'react'
 import { createFileRoute, Link, useRouter } from '@tanstack/react-router'
 import { z } from 'zod'
 import { ChevronLeftIcon, ChevronRightIcon } from '~/components/admin-icons'
-import { BookingLoadFailed, bookingErrorText } from '~/components/admin-booking'
+import {
+  BookingLoadFailed,
+  bookingErrorText,
+  headActionsClass,
+  iconButtonClass,
+  iconButtonNeutralClass,
+  mutedClass,
+  noteClass,
+  pageHeadClass,
+  pageTitleClass,
+  segButtonClass,
+  segClass,
+  sideHeadClass,
+  sidePaddedAlertClass,
+  sidePaddedOkClass,
+  whenColsClass,
+  whenInputClass,
+} from '~/components/admin-booking'
+import { Alert } from '~/components/ui/alert'
+import { Button } from '~/components/ui/button'
+import { Card, CardHeader, CardTitle } from '~/components/ui/card'
+import { Field, FieldLabel } from '~/components/ui/field'
+import { Input } from '~/components/ui/input'
+import { cn } from '~/lib/utils'
 import { ConfirmDialog } from '~/components/confirm-dialog'
 import { assert } from '~/lib/assert'
 import { adminBookingApi } from '~/lib/booking/admin-api'
@@ -91,9 +114,12 @@ function Schedule() {
     <>
       <WeekHeader monday={monday} />
 
-      {error && <p className="error">{error}</p>}
+      {error && <Alert className="mb-3">{error}</Alert>}
 
-      <div className="bka-split bka-split--schedule">
+      {/* The week first, the form after, however narrow. From 1200px two date
+          fields and three time ranges side by side need the room: a 12-hour
+          browser locale adds AM/PM to every time field. */}
+      <div className="grid grid-cols-1 items-start gap-4 3xl:grid-cols-[minmax(0,1fr)_420px]">
         <WeekGrid days={days} today={today} onCloseWindow={setClosing} />
         {/* Starts at the week on screen, but never in the past. */}
         <ScheduleForm defaultFrom={monday > today ? monday : today} />
@@ -117,81 +143,100 @@ function Schedule() {
 function WeekHeader({ monday }: { monday: string }) {
   const navigate = Route.useNavigate()
   return (
-    <header className="adm__head">
+    <header className={pageHeadClass}>
       <div>
-        <h1>Хуваарь</h1>
-        <p className="adm__muted">
+        <h1 className={pageTitleClass}>Хуваарь</h1>
+        <p className={mutedClass}>
           {monday.replaceAll('-', '.')} — {addDays(monday, 6).slice(5).replace('-', '.')}
         </p>
       </div>
-      <div className="adm__headactions">
-        <button
+      <div className={headActionsClass}>
+        <Button
           type="button"
-          className="adm__iconbtn adm__iconbtn--neutral"
+          variant="outline"
+          size="icon"
+          className={cn(iconButtonClass, iconButtonNeutralClass)}
           aria-label="Өмнөх 7 хоног"
           title="Өмнөх 7 хоног"
           onClick={() => navigate({ search: { week: addDays(monday, -7) } })}
         >
           <ChevronLeftIcon />
-        </button>
-        <button type="button" className="btn btn--sm btn--ghost" onClick={() => navigate({ search: {} })}>
+        </Button>
+        <Button type="button" variant="outline" size="sm" onClick={() => navigate({ search: {} })}>
           Энэ 7 хоног
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
-          className="adm__iconbtn adm__iconbtn--neutral"
+          variant="outline"
+          size="icon"
+          className={cn(iconButtonClass, iconButtonNeutralClass)}
           aria-label="Дараах 7 хоног"
           title="Дараах 7 хоног"
           onClick={() => navigate({ search: { week: addDays(monday, 7) } })}
         >
           <ChevronRightIcon />
-        </button>
+        </Button>
       </div>
     </header>
   )
 }
 
+const legendSwatchClass = 'relative top-0.5 mr-1.5 inline-block size-3 rounded-sm'
+/** The open window's tint: green, dashed. The grid draws it too (`windowClass`). */
+const windowTintClass = 'border border-dashed border-green-300 bg-ok-tint'
+
 function WeekGrid({ days, today, onCloseWindow }: { days: ScheduleDay[]; today: string; onCloseWindow: (closing: ClosingWindow) => void }) {
   const { startHour, hours } = gridHours(days)
   return (
-    <section className="adm__card">
-      <div className="adm__cardhead">
-        <div className="bka-legend">
+    <Card>
+      <CardHeader>
+        <div className="flex flex-wrap gap-4 text-xs text-muted-foreground">
           <span>
-            <i data-kind="window" />
+            <i className={cn(legendSwatchClass, windowTintClass)} />
             Нээлттэй цонх
           </span>
           <span>
-            <i data-kind="online" />
+            <i className={cn(legendSwatchClass, 'bg-ink')} />
             Онлайн
           </span>
           <span>
-            <i data-kind="pending" />
+            <i className={cn(legendSwatchClass, 'border border-dashed border-brand')} />
             Төлбөр хүлээж буй
           </span>
         </div>
-        <span className="adm__muted bka-note">Цонхны × товч тэр цонхыг хаана</span>
-      </div>
+        <span className={noteClass}>Цонхны × товч тэр цонхыг хаана</span>
+      </CardHeader>
 
-      <div className="bka-week" style={{ ['--hours' as string]: hours.length, ['--hour-px' as string]: `${HOUR_PX}px` }}>
-        <div className="bka-week__corner" />
+      <div
+        className="grid grid-cols-[52px_repeat(7,minmax(84px,1fr))] overflow-x-auto"
+        style={{ ['--hours' as string]: hours.length, ['--hour-px' as string]: `${HOUR_PX}px` }}
+      >
+        <div className="border-b border-border" />
         {days.map((d) => (
-          <div key={d.date} className="bka-week__head" data-today={d.date === today} data-closed={d.windows.length === 0}>
+          <div
+            key={d.date}
+            className={cn(
+              'border-b border-l border-border px-1.5 py-2.5 text-center text-2xs text-muted-foreground',
+              d.windows.length === 0 && 'bg-surface-2',
+            )}
+          >
             {weekdayShort(d.date)}
-            <b>{dayOfMonth(d.date)}</b>
+            <b className={cn('block text-lg', d.date === today ? 'text-brand' : 'text-ink')}>{dayOfMonth(d.date)}</b>
           </div>
         ))}
 
-        <div className="bka-week__hours">
+        <div>
           {hours.map((hour) => (
-            <span key={hour}>{String(hour).padStart(2, '0')}:00</span>
+            <span key={hour} className="block h-(--hour-px) -translate-y-1.75 pr-2 text-right text-2xs text-muted-foreground">
+              {String(hour).padStart(2, '0')}:00
+            </span>
           ))}
         </div>
         {days.map((d) => (
           <DayColumn key={d.date} day={d} startHour={startHour} onCloseWindow={onCloseWindow} />
         ))}
       </div>
-    </section>
+    </Card>
   )
 }
 
@@ -201,15 +246,32 @@ function DayColumn({ day, startHour, onCloseWindow }: { day: ScheduleDay; startH
   const heightPx = (startsAt: string, endsAt: string) => Math.max(18, (hourOf(endsAt) - hourOf(startsAt) || 24 - hourOf(startsAt)) * HOUR_PX)
 
   return (
-    <div className="bka-week__col" data-closed={day.windows.length === 0}>
+    <div
+      className={cn(
+        'relative h-[calc(var(--hours)*var(--hour-px))] border-l border-border',
+        // One rule per hour. A closed day keeps them, on a tinted ground.
+        'bg-[repeating-linear-gradient(to_bottom,transparent_0_calc(var(--hour-px)-1px),var(--color-line-soft)_calc(var(--hour-px)-1px)_var(--hour-px))]',
+        day.windows.length === 0 && 'bg-surface-2',
+      )}
+    >
       {day.windows.map((w) => {
         const label = `${weekdayShort(day.date)} ${dayOfMonth(day.date)} · ${slotTime(w.startsAt)}–${slotTime(w.endsAt)}`
         return (
-          <div key={w.id} className="bka-win" style={{ top: topPx(w.startsAt), height: heightPx(w.startsAt, w.endsAt) }}>
-            <span>
+          <div
+            key={w.id}
+            className={cn('absolute right-0.75 left-0.75 rounded-sm', windowTintClass)}
+            style={{ top: topPx(w.startsAt), height: heightPx(w.startsAt, w.endsAt) }}
+          >
+            <span className="absolute bottom-0.75 left-1.25 text-3xs text-ok">
               {slotTime(w.startsAt)}–{slotTime(w.endsAt)}
             </span>
-            <button type="button" aria-label={`Цонх хаах: ${label}`} title="Цонх хаах" onClick={() => onCloseWindow({ id: w.id, label })}>
+            <button
+              type="button"
+              className="absolute top-px right-px size-4.5 text-base leading-none text-ok opacity-60 hover:text-danger hover:opacity-100"
+              aria-label={`Цонх хаах: ${label}`}
+              title="Цонх хаах"
+              onClick={() => onCloseWindow({ id: w.id, label })}
+            >
               ×
             </button>
           </div>
@@ -220,13 +282,16 @@ function DayColumn({ day, startHour, onCloseWindow }: { day: ScheduleDay; startH
           key={a.id}
           to="/admin/bookings"
           search={{ from: day.date, to: day.date, id: a.id, show: a.status === 'pending' ? 'pending' : undefined }}
-          className="bka-appt"
-          data-status={a.status}
+          className={cn(
+            'absolute right-1.5 left-2 z-1 overflow-hidden rounded-sm bg-ink px-1.5 py-0.5 text-2xs leading-snug text-white hover:outline-2 hover:outline-brand',
+            // An unpaid hold is drawn as an outline, not a block: not yet a booking.
+            a.status === 'pending' && 'border border-dashed border-brand bg-white text-ink',
+          )}
           style={{ top: topPx(a.startsAt) + 1, height: heightPx(a.startsAt, a.endsAt) - 2 }}
           title={`${slotTime(a.startsAt)}–${slotTime(a.endsAt)} ${a.customerName} · ${a.serviceName}`}
         >
-          <b>{a.customerName}</b>
-          <span>
+          <b className="block truncate">{a.customerName}</b>
+          <span className="block truncate opacity-80">
             {slotTime(a.startsAt)} {a.serviceName}
           </span>
         </Link>
@@ -356,46 +421,48 @@ function ScheduleForm({ defaultFrom }: { defaultFrom: string }) {
   }
 
   return (
-    <form className="adm__card adm__pad bka-side" onSubmit={submit}>
-      <ScheduleModePicker mode={mode} onChange={setMode} />
+    <Card className="p-(--gutter) 3xl:sticky 3xl:top-4">
+      <form onSubmit={submit}>
+        <ScheduleModePicker mode={mode} onChange={setMode} />
 
-      <div className="adm__cols bka-when">
-        <label className="field">
-          <span>Эхлэх</span>
-          <input type="date" value={from} required onChange={(e) => setFrom(e.target.value)} />
-        </label>
-        <label className="field">
-          <span>Дуусах</span>
-          <input type="date" value={to} min={from} required onChange={(e) => setTo(e.target.value)} />
-        </label>
-      </div>
+        <div className={whenColsClass}>
+          <Field>
+            <FieldLabel>Эхлэх</FieldLabel>
+            <Input type="date" className={whenInputClass} value={from} required onChange={(e) => setFrom(e.target.value)} />
+          </Field>
+          <Field>
+            <FieldLabel>Дуусах</FieldLabel>
+            <Input type="date" className={whenInputClass} value={to} min={from} required onChange={(e) => setTo(e.target.value)} />
+          </Field>
+        </div>
 
-      <WeekdayPicker weekdays={weekdays} onChange={setWeekdays} />
-      {mode === 'open' && <HourRanges ranges={ranges} onChange={setRanges} />}
+        <WeekdayPicker weekdays={weekdays} onChange={setWeekdays} />
+        {mode === 'open' && <HourRanges ranges={ranges} onChange={setRanges} />}
 
-      <p className="adm__muted bka-note">
-        Сонгосон өдрүүдийн хуваарийг <b>бүхэлд нь солино</b>. Хийгдсэн захиалгад нөлөөлөхгүй.
-      </p>
+        <p className={noteClass}>
+          Сонгосон өдрүүдийн хуваарийг <b>бүхэлд нь солино</b>. Хийгдсэн захиалгад нөлөөлөхгүй.
+        </p>
 
-      {error && <p className="error">{error}</p>}
-      {saved && <p className="bka-ok">{saved}</p>}
+        {error && <Alert className={sidePaddedAlertClass}>{error}</Alert>}
+        {saved && <p className={sidePaddedOkClass}>{saved}</p>}
 
-      <button type="submit" className={mode === 'open' ? 'btn' : 'btn btn--danger'} disabled={busy || days.length === 0}>
-        {busy ? 'Хадгалж байна…' : `${days.length} өдөрт ${mode === 'open' ? 'хадгалах' : 'хаах'}`}
-      </button>
-    </form>
+        <Button type="submit" variant={mode === 'open' ? 'default' : 'destructive'} disabled={busy || days.length === 0}>
+          {busy ? 'Хадгалж байна…' : `${days.length} өдөрт ${mode === 'open' ? 'хадгалах' : 'хаах'}`}
+        </Button>
+      </form>
+    </Card>
   )
 }
 
 function ScheduleModePicker({ mode, onChange }: { mode: ScheduleMode; onChange: (mode: ScheduleMode) => void }) {
   return (
-    <div className="bka-side__head">
-      <h2>{mode === 'open' ? 'Цаг нээх' : 'Өдөр хаах'}</h2>
-      <div className="bka-seg" role="group" aria-label="Үйлдэл">
-        <button type="button" data-active={mode === 'open'} onClick={() => onChange('open')}>
+    <div className={sideHeadClass}>
+      <CardTitle>{mode === 'open' ? 'Цаг нээх' : 'Өдөр хаах'}</CardTitle>
+      <div className={segClass} role="group" aria-label="Үйлдэл">
+        <button type="button" className={segButtonClass} data-active={mode === 'open'} onClick={() => onChange('open')}>
           Нээх
         </button>
-        <button type="button" data-active={mode === 'closed'} onClick={() => onChange('closed')}>
+        <button type="button" className={segButtonClass} data-active={mode === 'closed'} onClick={() => onChange('closed')}>
           Хаах
         </button>
       </div>
@@ -405,9 +472,9 @@ function ScheduleModePicker({ mode, onChange }: { mode: ScheduleMode; onChange: 
 
 function WeekdayPicker({ weekdays, onChange }: { weekdays: number[]; onChange: (weekdays: number[]) => void }) {
   return (
-    <div className="field">
-      <span>Гарагууд</span>
-      <div className="bka-weekdays">
+    <div className="mb-4">
+      <FieldLabel>Гарагууд</FieldLabel>
+      <div className="flex gap-1.5">
         {WEEKDAYS.map((label, index) => {
           const weekday = index + 1
           const on = weekdays.includes(weekday)
@@ -415,6 +482,7 @@ function WeekdayPicker({ weekdays, onChange }: { weekdays: number[]; onChange: (
             <button
               key={label}
               type="button"
+              className="size-9 rounded-md border border-border bg-background text-xs data-[active=true]:border-ink data-[active=true]:bg-ink data-[active=true]:font-semibold data-[active=true]:text-white"
               aria-pressed={on}
               data-active={on}
               onClick={() => onChange(on ? weekdays.filter((x) => x !== weekday) : [...weekdays, weekday].sort((a, b) => a - b))}
@@ -431,26 +499,32 @@ function WeekdayPicker({ weekdays, onChange }: { weekdays: number[]; onChange: (
 function HourRanges({ ranges, onChange }: { ranges: HourRange[]; onChange: (ranges: HourRange[]) => void }) {
   const update = (id: number, fields: Partial<HourRange>) => onChange(ranges.map((r) => (r.id === id ? { ...r, ...fields } : r)))
   return (
-    <div className="field">
-      <span>Цагууд</span>
+    <div className="mb-4">
+      <FieldLabel>Цагууд</FieldLabel>
       {ranges.map((r) => (
-        <div key={r.id} className="bka-range">
-          <input type="time" step={900} value={r.start} aria-label="Эхлэх цаг" onChange={(e) => update(r.id, { start: e.target.value })} />
+        <div key={r.id} className="mb-2 flex items-center gap-2">
+          <Input type="time" step={900} className={cn('flex-1', whenInputClass)} value={r.start} aria-label="Эхлэх цаг" onChange={(e) => update(r.id, { start: e.target.value })} />
           <span aria-hidden>—</span>
-          <input type="time" step={900} value={r.end} aria-label="Дуусах цаг" onChange={(e) => update(r.id, { end: e.target.value })} />
-          <button
+          <Input type="time" step={900} className={cn('flex-1', whenInputClass)} value={r.end} aria-label="Дуусах цаг" onChange={(e) => update(r.id, { end: e.target.value })} />
+          <Button
             type="button"
-            className="adm__iconbtn adm__iconbtn--neutral"
+            variant="outline"
+            size="icon"
+            className={cn(iconButtonClass, iconButtonNeutralClass)}
             aria-label="Хасах"
             title="Хасах"
             onClick={() => onChange(ranges.filter((x) => x.id !== r.id))}
           >
             ×
-          </button>
+          </Button>
         </div>
       ))}
       {ranges.length < HOUR_RANGES_MAX && (
-        <button type="button" className="linkish" onClick={() => onChange([...ranges, hourRange('18:00', '21:00')])}>
+        <button
+          type="button"
+          className="pt-1.5 text-xs text-muted-foreground underline"
+          onClick={() => onChange([...ranges, hourRange('18:00', '21:00')])}
+        >
           + Цаг нэмэх
         </button>
       )}

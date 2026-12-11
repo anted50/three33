@@ -3,9 +3,18 @@ import { usePostHog } from '@posthog/react'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { ImageUrlEditor, type ImageEntry } from '~/components/image-url-editor'
 import {
+  colsClass,
+  groupBoxClass,
+  mutedClass,
   ProductForm,
+  skuCodeClass,
+  skuLineClass,
   type ProductFormValues,
 } from '~/components/product-form'
+import { Button } from '~/components/ui/button'
+import { CardHeader, CardTitle } from '~/components/ui/card'
+import { Field, FieldLabel } from '~/components/ui/field'
+import { Input } from '~/components/ui/input'
 import { tugrikToMungu } from '~/lib/money'
 import { uniqueSku } from '~/lib/sku'
 import { createProduct, getCategoryOptions } from '~/lib/server/admin/admin'
@@ -108,7 +117,9 @@ function NewProduct() {
   const posthog = usePostHog()
   const navigate = useNavigate()
   const [nameEn, setNameEn] = useState('')
-  const [variants, setVariants] = useState<VariantDraft[]>([{ ...emptyVariant }])
+  const [variants, setVariants] = useState<VariantDraft[]>([
+    { ...emptyVariant },
+  ])
   const [images, setImages] = useState<ImageEntry[]>([])
 
   async function create(values: ProductFormValues) {
@@ -151,12 +162,12 @@ function NewProduct() {
 
   return (
     <>
-      <header className="adm__head">
+      <header className="mb-5 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="adm__muted">
+          <p className={mutedClass}>
             <Link to="/admin/products">Бүтээгдэхүүн</Link> ›
           </p>
-          <h1>Шинэ бүтээгдэхүүн</h1>
+          <h1 className="text-3xl">Шинэ бүтээгдэхүүн</h1>
         </div>
       </header>
 
@@ -168,10 +179,14 @@ function NewProduct() {
         onNameEnChange={changeNameEn}
         onSubmit={create}
       >
-        <h2 className="adm__cardhead adm__cardhead--flush">Зураг</h2>
+        <CardHeader flush>
+          <CardTitle className="text-3xl">Зураг</CardTitle>
+        </CardHeader>
         <ImageUrlEditor images={images} onChange={setImages} />
 
-        <h2 className="adm__cardhead adm__cardhead--flush">Хувилбар</h2>
+        <CardHeader flush>
+          <CardTitle className="text-3xl">Хувилбар</CardTitle>
+        </CardHeader>
         <VariantDrafts
           variants={variants}
           nameEn={nameEn}
@@ -213,7 +228,10 @@ function VariantDrafts({
 
   function removeRow(index: number) {
     onChange((rows) =>
-      withSkus(rows.filter((_, rowIndex) => rowIndex !== index), nameEn),
+      withSkus(
+        rows.filter((_, rowIndex) => rowIndex !== index),
+        nameEn,
+      ),
     )
   }
 
@@ -236,14 +254,17 @@ function VariantDrafts({
         />
       ))}
 
-      <button
+      {/* A gap below it: both it and the submit button are full-height, so
+          flush together they read as one bar. */}
+      <Button
         type="button"
-        className="btn btn--sm addvariant-btn"
+        size="sm"
+        className="mt-1 mb-6"
         disabled={variants.length >= MAX_VARIANTS}
         onClick={addRow}
       >
         + Хувилбар нэмэх
-      </button>
+      </Button>
     </>
   )
 }
@@ -262,51 +283,49 @@ function VariantDraftRow({
   onRemove: () => void
 }) {
   return (
-    <div className="varrow">
-      <p className="varrow__sku">
+    <div className={groupBoxClass}>
+      <p className={skuLineClass}>
         <span>SKU</span>
-        <code>{variant.sku || 'Нэр (EN) бөглөхөд үүснэ'}</code>
+        <code className={skuCodeClass}>
+          {variant.sku || 'Нэр (EN) бөглөхөд үүснэ'}
+        </code>
       </p>
 
-      <div className="adm__cols">
-        <label className="field">
-          <span>Хэмжээ</span>
-          <input
+      <div className={colsClass}>
+        <Field>
+          <FieldLabel>Хэмжээ</FieldLabel>
+          <Input
             value={variant.size}
             placeholder="100g"
             onChange={(e) => onSizeChange(e.target.value)}
           />
-        </label>
+        </Field>
 
-        <label className="field">
-          <span>Үнэ (₮)</span>
-          <input
+        <Field>
+          <FieldLabel>Үнэ (₮)</FieldLabel>
+          <Input
             value={variant.price}
             inputMode="numeric"
             onChange={(e) => onPatch({ price: e.target.value })}
           />
-        </label>
+        </Field>
       </div>
 
-      <div className="adm__cols">
-        <label className="field">
-          <span>Нөөц</span>
-          <input
+      <div className={colsClass}>
+        <Field>
+          <FieldLabel>Нөөц</FieldLabel>
+          <Input
             value={variant.stockQty}
             inputMode="numeric"
             onChange={(e) => onPatch({ stockQty: e.target.value })}
           />
-        </label>
+        </Field>
       </div>
 
       {canRemove && (
-        <button
-          type="button"
-          className="btn btn--sm btn--ghost"
-          onClick={onRemove}
-        >
+        <Button type="button" size="sm" variant="outline" onClick={onRemove}>
           Хувилбар хасах
-        </button>
+        </Button>
       )}
     </div>
   )

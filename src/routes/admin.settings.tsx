@@ -4,6 +4,19 @@ import { BookingLoadFailed } from '~/components/admin-booking'
 import { BookingSettings, loadBookingSettings } from '~/components/admin-booking-settings'
 import { formatMnt, munguToTugrik, tugrikToMungu } from '~/lib/money'
 import { getShopSettings, setShippingRates } from '~/lib/server/admin/admin'
+import { COLS, PAGE_HEAD, PAGE_TITLE } from '~/components/admin-bits'
+import { Alert } from '~/components/ui/alert'
+import { Button } from '~/components/ui/button'
+import { Card } from '~/components/ui/card'
+import { Field, FieldDescription, FieldLabel } from '~/components/ui/field'
+import { Input } from '~/components/ui/input'
+
+/**
+ * A section title between cards on one page (Хүргэлт, Цаг захиалга): smaller
+ * than the page's h1, with room above it.
+ */
+const SUBHEAD_CLASS =
+  'mt-7 mb-3 text-sm font-semibold tracking-widest text-ink-soft uppercase first-of-type:mt-1'
 
 /**
  * The shop's settings: delivery rates, and the online booking settings
@@ -76,49 +89,50 @@ function Settings() {
 
   return (
     <>
-      <header className="adm__head">
+      <header className={PAGE_HEAD}>
         <div>
-          <h1>Тохиргоо</h1>
+          <h1 className={PAGE_TITLE}>Тохиргоо</h1>
         </div>
       </header>
 
-      <h2 className="adm__subhead">Хүргэлт</h2>
-      {error && <p className="error">{error}</p>}
+      <h2 className={SUBHEAD_CLASS}>Хүргэлт</h2>
+      {error && <Alert className="mb-3">{error}</Alert>}
 
       <form
-        className="adm__card adm__pad"
         onSubmit={(event) => {
           event.preventDefault()
           if (busy) return
           void save()
         }}
       >
-        <div className="adm__cols">
-          <RateField
-            label="Хүргэлтийн төлбөр (₮)"
-            value={fee}
-            current={rates.fee}
-            onChange={(value) => {
-              setFee(value)
-              setSaved(false)
-            }}
-          />
-          <RateField
-            label="Үнэгүй хүргэлтийн босго (₮)"
-            value={threshold}
-            current={rates.freeThreshold}
-            onChange={(value) => {
-              setThreshold(value)
-              setSaved(false)
-            }}
-          />
-        </div>
-        <button type="submit" className="btn" disabled={busy}>
-          {busy ? 'Хадгалж байна…' : saved ? '✓ Хадгалсан' : 'Хадгалах'}
-        </button>
+        <Card className="mb-4 p-(--gutter)">
+          <div className={COLS}>
+            <RateField
+              label="Хүргэлтийн төлбөр (₮)"
+              value={fee}
+              current={rates.fee}
+              onChange={(value) => {
+                setFee(value)
+                setSaved(false)
+              }}
+            />
+            <RateField
+              label="Үнэгүй хүргэлтийн босго (₮)"
+              value={threshold}
+              current={rates.freeThreshold}
+              onChange={(value) => {
+                setThreshold(value)
+                setSaved(false)
+              }}
+            />
+          </div>
+          <Button type="submit" disabled={busy}>
+            {busy ? 'Хадгалж байна…' : saved ? '✓ Хадгалсан' : 'Хадгалах'}
+          </Button>
+        </Card>
       </form>
 
-      <h2 className="adm__subhead">Цаг захиалга</h2>
+      <h2 className={SUBHEAD_CLASS}>Цаг захиалга</h2>
       <BookingSettings {...booking} />
     </>
   )
@@ -138,14 +152,14 @@ function RateField({
   onChange: (value: string) => void
 }) {
   return (
-    <label className="field">
-      <span>{label}</span>
-      <input
+    <Field>
+      <FieldLabel>{label}</FieldLabel>
+      <Input
         value={value}
         inputMode="numeric"
         onChange={(e) => onChange(e.target.value)}
       />
-      <small>Одоо: {formatMnt(current)}</small>
-    </label>
+      <FieldDescription>Одоо: {formatMnt(current)}</FieldDescription>
+    </Field>
   )
 }

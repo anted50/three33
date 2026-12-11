@@ -1,14 +1,16 @@
 import type { ReactNode } from 'react'
 import { dayOfMonth, formatDuration, localDateOf, monthLabel, shortDay, slotTime } from '~/lib/booking/calendar'
 import { formatMnt } from '~/lib/money'
+import { cn } from '~/lib/utils'
+import { BookingDock } from './shell'
 
 /** The date tile: a black "10-р сар" band over a big "27", in a black frame. */
 export function DateTile({ startsAt }: { startsAt: string }) {
   const date = localDateOf(new Date(startsAt))
   return (
-    <span className="bk-date">
-      <small>{monthLabel(date)}</small>
-      <b>{dayOfMonth(date)}</b>
+    <span className="flex w-16 shrink-0 flex-col items-stretch border border-ink text-center">
+      <small className="bg-ink py-0.5 text-3xs tracking-caps text-white uppercase">{monthLabel(date)}</small>
+      <b className="py-1 text-5xl leading-cozy font-semibold">{dayOfMonth(date)}</b>
     </span>
   )
 }
@@ -24,11 +26,11 @@ export function dayOf(instant: string): string {
 }
 
 /** A label-left, value-right row; consecutive rows are split by a hairline. */
-export function KvRow({ k, v, tone }: { k: ReactNode; v: ReactNode; tone?: 'ok' }) {
+export function KvRow({ k, v, tone, className }: { k: ReactNode; v: ReactNode; tone?: 'ok'; className?: string }) {
   return (
-    <div className="bk-kv">
-      <span>{k}</span>
-      <b data-tone={tone}>{v}</b>
+    <div className={cn('flex justify-between gap-3 px-4 py-2.5 text-sm [&+&]:border-t', className)}>
+      <span className="text-muted-foreground">{k}</span>
+      <b className={cn('text-right font-semibold', tone === 'ok' && 'text-ok')}>{v}</b>
     </div>
   )
 }
@@ -42,23 +44,27 @@ interface Order {
 }
 
 /** Үйлчилгээ, Огноо, Цаг and, when known, what is paid at the shop. */
-function OrderRows({ service, durationMinutes, startsAt, endsAt, price }: Order) {
+function OrderRows({ service, durationMinutes, startsAt, endsAt, price, className }: Order & { className?: string }) {
   const what = service && durationMinutes ? `${service} · ${formatDuration(durationMinutes)}` : (service ?? '—')
   return (
     <>
-      <KvRow k="Үйлчилгээ" v={what} />
-      <KvRow k="Огноо" v={startsAt ? dayOf(startsAt) : '—'} />
-      <KvRow k="Цаг" v={startsAt && endsAt ? timeRange(startsAt, endsAt) : '—'} />
-      {price !== null && <KvRow k="Газар дээр" v={formatMnt(price)} />}
+      <KvRow className={className} k="Үйлчилгээ" v={what} />
+      <KvRow className={className} k="Огноо" v={startsAt ? dayOf(startsAt) : '—'} />
+      <KvRow className={className} k="Цаг" v={startsAt && endsAt ? timeRange(startsAt, endsAt) : '—'} />
+      {price !== null && <KvRow className={className} k="Газар дээр" v={formatMnt(price)} />}
     </>
   )
 }
 
+/** A card's header strip: a small uppercase label left, a bold figure or action right. */
+export const CARD_HEAD =
+  'flex items-center justify-between border-b px-4 py-3 text-2xs tracking-caps text-muted-foreground uppercase [&_b]:font-semibold [&_b]:text-ink'
+
 /** The "ТАНЫ ЗАХИАЛГА" card: what is booked, row by row. */
 export function OrderCard({ action, ...order }: Order & { action?: ReactNode }) {
   return (
-    <div className="bk-card">
-      <div className="bk-card__head">
+    <div className="border bg-white">
+      <div className={CARD_HEAD}>
         <span>Таны захиалга</span>
         {action}
       </div>
@@ -87,24 +93,28 @@ export function SummaryCard({
   note?: ReactNode
 }) {
   return (
-    <aside className="bk-side">
-      <div className="bk-side__card">
-        <div className="bk-card__head">
+    <aside className="xl:sticky xl:top-6">
+      {/* The summary column is just its dock on a phone. */}
+      <div className="hidden border bg-white xl:block">
+        <div className={cn(CARD_HEAD, 'px-4.5 py-3.5')}>
           <span>Таны захиалга</span>
           {bookingNo && <b>№ {bookingNo}</b>}
         </div>
-        <OrderRows {...order} />
-        <div className="bk-side__total">
+        <OrderRows {...order} className="px-4.5 py-3" />
+        <div className="flex items-baseline justify-between border-t px-4.5 pt-5 pb-4 text-2xs text-muted-foreground">
           <span>Одоо төлөх урьдчилгаа</span>
-          <b>{formatMnt(fee)}</b>
+          <b className="text-2xl font-semibold text-ink">{formatMnt(fee)}</b>
         </div>
-        <div className="bk-side__action">{children}</div>
-        <p className="bk-side__note">{note ?? 'Урьдчилгаа QPay-р төлснөөр захиалга баталгаажна. Буцаагдахгүй. Үлдэгдлийг газар дээр нь төлнө.'}</p>
+        <div className="px-4.5 [&_[data-slot=button]]:h-11.5 [&_[data-slot=button]]:text-xs">{children}</div>
+        <p className="px-4.5 pt-4 pb-4.5 text-2xs leading-relaxed text-muted-foreground">
+          {note ?? 'Урьдчилгаа QPay-р төлснөөр захиалга баталгаажна. Буцаагдахгүй. Үлдэгдлийг газар дээр нь төлнө.'}
+        </p>
       </div>
-      <div className="bk-dock">
+      {/* On desktop the summary card above does the dock's job. */}
+      <BookingDock className="xl:hidden">
         {dock}
         {children}
-      </div>
+      </BookingDock>
     </aside>
   )
 }

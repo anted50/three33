@@ -2,7 +2,24 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { createFileRoute, Link, useRouter } from '@tanstack/react-router'
 import { z } from 'zod'
-import { BookingBar, BookingDock, BookingShell, BookingTitle, PhoneCopyBar, SectionHead, Steps, useIsDesktop } from '~/components/booking/shell'
+import {
+  BookingBar,
+  BookingDock,
+  BookingShell,
+  BookingTitle,
+  CENTER,
+  CENTER_TITLE,
+  FLOW,
+  FLOW_STEPS,
+  PhoneCopyBar,
+  SEC,
+  SKELETON,
+  SectionHead,
+  Steps,
+  useIsDesktop,
+} from '~/components/booking/shell'
+import { Button } from '~/components/ui/button'
+import { cn } from '~/lib/utils'
 import { PhoneCopy } from '~/components/phone-copy'
 import { ClockIcon, InfoIcon, ScissorsIcon } from '~/components/booking/icons'
 import { DayPicker } from '~/components/booking/day-picker'
@@ -20,7 +37,7 @@ import { formatMnt } from '~/lib/money'
  *
  * Every choice lives in the URL, so the phone's back button walks back
  * through the steps and a refresh loses nothing. Phones show one step per
- * screen; desktop shows service and time side by side (booking.css).
+ * screen; desktop shows service and time side by side.
  */
 
 /** How far ahead the calendar reaches — the API's maximum per request. */
@@ -131,11 +148,11 @@ function OpenBookingFlow({ services, fee, days }: { services: BookableService[];
 
   return (
     <BookingShell>
-      <div className="bk-flow" data-step={step}>
-        <div className="bk-flow__steps">
+      <div className={FLOW} data-step={step}>
+        <div className={FLOW_STEPS}>
           <Steps current={current} />
         </div>
-        <div className="bk-flow__main">
+        <div>
           {step === 'details' && service && time && endsAt ? (
             <DetailsStep
               booking={booking}
@@ -288,19 +305,19 @@ function DetailsStep({
   }
 
   const edit = (
-    <button type="button" className="bk-link" onClick={onBack}>
+    <Button variant="link" className="min-h-0 w-auto rounded-none px-0 text-2xs text-ink" onClick={onBack}>
       Засах
-    </button>
+    </Button>
   )
 
   return (
-    <form id="bk-details" className="bk-sec" onSubmit={onSubmit} noValidate>
-      <BookingTitle className="bk-only-mobile" onBack={onBack} backLabel="Цаг">
+    <form id="bk-details" className={SEC} onSubmit={onSubmit} noValidate>
+      <BookingTitle className="xl:hidden" onBack={onBack} backLabel="Цаг">
         Таны мэдээлэл
       </BookingTitle>
       <SectionHead n={3} title="Таны мэдээлэл" hint={edit} />
 
-      <div className="bk-only-mobile">
+      <div className="xl:hidden">
         <OrderCard
           service={service.name}
           durationMinutes={service.durationMinutes}
@@ -311,14 +328,16 @@ function DetailsStep({
         />
       </div>
 
-      <div className="bk-fields">
+      <div className="flex flex-col gap-4 xl:grid xl:grid-cols-2 xl:gap-x-4.5">
         <Field label="Нэр" error={errors.name}>
-          <input value={form.name} onChange={(e) => update('name', e.target.value)} autoComplete="name" maxLength={120} />
+          <input className={inputClass(errors.name)} value={form.name} onChange={(e) => update('name', e.target.value)} autoComplete="name" maxLength={120} />
         </Field>
         <Field label="Утас" hint="8 оронтой" error={errors.phone}>
-          <span className="bk-input bk-input--phone">
-            <span className="bk-input__prefix">+976</span>
+          {/* "+976 | 9914 1630": the prefix and the input share one frame. */}
+          <span className={cn(inputClass(errors.phone, true), 'flex items-center gap-2.5')}>
+            <span className="border-r pr-2.5 text-base leading-5 text-muted-foreground">+976</span>
             <input
+              className="min-h-11 w-full bg-white p-0 text-lg outline-none"
               value={form.phone}
               onChange={(e) => update('phone', e.target.value)}
               inputMode="numeric"
@@ -328,10 +347,11 @@ function DetailsStep({
           </span>
         </Field>
         <Field label="И-мэйл" hint="Баталгаажуулалт энд ирнэ" error={errors.email} wide>
-          <input type="email" value={form.email} onChange={(e) => update('email', e.target.value)} autoComplete="email" maxLength={255} />
+          <input className={inputClass(errors.email)} type="email" value={form.email} onChange={(e) => update('email', e.target.value)} autoComplete="email" maxLength={255} />
         </Field>
         <Field label="Тэмдэглэл" hint="Заавал биш" wide>
           <textarea
+            className={cn(inputClass(), 'min-h-17 py-3 resize-y')}
             value={form.note}
             onChange={(e) => update('note', e.target.value)}
             placeholder="Тэмдэглэл"
@@ -361,25 +381,35 @@ function ServiceSection({
   onPick: (service: BookableService) => void
 }) {
   return (
-    <section className="bk-sec bk-sec--service">
-      <BookingTitle className="bk-only-mobile">Цаг захиалах</BookingTitle>
+    <section className={cn(SEC, 'group-data-[step=time]/flow:max-xl:hidden')}>
+      <BookingTitle className="xl:hidden">Цаг захиалах</BookingTitle>
       <SectionHead n={1} title="Үйлчилгээ" hint="Үнийг газар дээр төлнө" />
-      <ul className="bk-services">
+      <ul className="flex flex-col gap-2 xl:grid xl:grid-cols-2">
         {services.map((s) => {
           const on = s.id === selected?.id
           return (
             <li key={s.id}>
-              <button type="button" className="bk-service" aria-pressed={on} onClick={() => onPick(s)}>
-                <span className="bk-radio" data-on={on} />
-                <span className="bk-service__text">
-                  <span className="bk-service__name">{s.name}</span>
-                  {s.description && <span className="bk-service__desc">{s.description}</span>}
-                  <span className="bk-service__meta">
+              <button
+                type="button"
+                className="flex h-full w-full items-start gap-3.5 border bg-white p-4 text-left aria-pressed:border-ink xl:hover:border-ink"
+                aria-pressed={on}
+                onClick={() => onPick(s)}
+              >
+                <span
+                  className={cn(
+                    'relative mt-px size-4.5 shrink-0 rounded-full border border-faint',
+                    on && 'border-ink after:absolute after:inset-1 after:rounded-full after:bg-ink',
+                  )}
+                />
+                <span className="flex min-w-0 flex-1 flex-col gap-1">
+                  <span className="text-base font-semibold">{s.name}</span>
+                  {s.description && <span className="text-xs text-muted-foreground">{s.description}</span>}
+                  <span className="inline-flex items-center gap-1.5 pt-1 text-xs text-muted-foreground">
                     <ClockIcon size={16} />
                     {formatDuration(s.durationMinutes)}
                   </span>
                 </span>
-                {s.price !== null && <span className="bk-service__price">{formatMnt(s.price)}</span>}
+                {s.price !== null && <span className="shrink-0 font-semibold">{formatMnt(s.price)}</span>}
               </button>
             </li>
           )
@@ -413,31 +443,32 @@ function TimeSection({
   onPickTime: (slot: string) => void
 }) {
   return (
-    <section className="bk-sec bk-sec--time">
-      <BookingTitle className="bk-only-mobile" onBack={onBack} backLabel="Үйлчилгээ">
+    <section className={cn(SEC, 'group-data-[step=service]/flow:max-xl:hidden xl:mt-10')}>
+      <BookingTitle className="xl:hidden" onBack={onBack} backLabel="Үйлчилгээ">
         Цагаа сонгоно уу
       </BookingTitle>
       {service && (
-        <span className="bk-chip bk-only-mobile">
+        <span className="inline-flex items-center gap-2 self-start border px-3 py-2 text-xs xl:hidden [&_svg]:text-muted-foreground">
           <ClockIcon size={20} />
           <b>{service.name}</b>
-          <span>· {formatDuration(service.durationMinutes)}</span>
+          <span className="text-muted-foreground">· {formatDuration(service.durationMinutes)}</span>
         </span>
       )}
       <SectionHead n={2} title="Огноо, цаг" hint="Улаанбаатарын цагаар" />
       {!service ? (
-        <p className="bk-muted bk-empty">Эхлээд үйлчилгээгээ сонгоно уу.</p>
+        <p className="py-2 leading-relaxed text-muted-foreground">Эхлээд үйлчилгээгээ сонгоно уу.</p>
       ) : open.size === 0 ? (
-        <div className="bk-empty">
+        <div className="py-2 leading-relaxed">
           <p>Энэ сар цаг алга.</p>
-          <p className="bk-muted">
+          <p className="text-muted-foreground">
             Утсаар холбогдоно уу: <PhoneCopy />
           </p>
         </div>
       ) : (
-        <div className="bk-when">
+        // Desktop: the month calendar beside the day's times.
+        <div className="xl:grid xl:grid-cols-[300px_minmax(0,1fr)] xl:items-start xl:gap-5">
           <DayPicker dates={days.map((d) => d.date)} open={open} selected={date} onSelect={onPickDate} />
-          <div className="bk-when__times">
+          <div className="mt-5 flex flex-col gap-4.5 xl:mt-0 xl:gap-3.5">
             {taken && (
               <Alert tone="red" title={`${slotTime(taken)} дөнгөж сая захиалагдлаа`}>
                 Өөр хүн таныг түрүүлж авлаа. Өөр цаг сонгоно уу.
@@ -445,7 +476,8 @@ function TimeSection({
             )}
             {date && (
               <>
-                <h4 className="bk-dayhead">{shortDay(date)}</h4>
+                {/* The day's heading is desktop's; on a phone the row above says which day. */}
+                <h4 className="hidden text-sm font-semibold xl:block">{shortDay(date)}</h4>
                 <TimeGrid slots={daySlots} selected={time} onSelect={onPickTime} />
               </>
             )}
@@ -455,6 +487,11 @@ function TimeSection({
     </section>
   )
 }
+
+const DOCK_ROW = 'flex items-end justify-between gap-3'
+const DOCK_CELL = 'flex min-w-0 flex-col'
+const DOCK_LABEL = 'text-2xs text-muted-foreground uppercase'
+const DOCK_VALUE = 'text-sm font-semibold'
 
 /** The line above the phone's button: the fee note, then the picked time, then the fee. */
 function StepDock({
@@ -472,31 +509,31 @@ function StepDock({
 }) {
   if (step === 'details') {
     return (
-      <div className="bk-dock__info">
-        <div>
-          <small>Захиалгын төлбөр</small>
-          <b className="bk-dock__big">{formatMnt(fee)}</b>
+      <div className={DOCK_ROW}>
+        <div className={DOCK_CELL}>
+          <small className={DOCK_LABEL}>Захиалгын төлбөр</small>
+          <b className="text-lg font-semibold">{formatMnt(fee)}</b>
         </div>
       </div>
     )
   }
   if (step === 'time' && service && time && endsAt) {
     return (
-      <div className="bk-dock__info">
-        <div>
-          <small>{dayOf(time)}</small>
-          <b>{timeRange(time, endsAt)}</b>
+      <div className={DOCK_ROW}>
+        <div className={DOCK_CELL}>
+          <small className={DOCK_LABEL}>{dayOf(time)}</small>
+          <b className={DOCK_VALUE}>{timeRange(time, endsAt)}</b>
         </div>
-        <div data-end>
-          <small>{service.name}</small>
-          <b>{formatDuration(service.durationMinutes)}</b>
+        <div className={cn(DOCK_CELL, 'items-end text-right')}>
+          <small className={DOCK_LABEL}>{service.name}</small>
+          <b className={DOCK_VALUE}>{formatDuration(service.durationMinutes)}</b>
         </div>
       </div>
     )
   }
   if (step === 'service') {
     return (
-      <p className="bk-note">
+      <p className="flex gap-2.5 bg-surface px-3 py-2.5 text-xs leading-normal text-ink-soft [&_b]:text-ink [&_svg]:shrink-0 [&_svg]:text-muted-foreground">
         <InfoIcon />
         <span>
           Урьдчилгаа <b>{formatMnt(fee)}</b> төлнө.
@@ -546,6 +583,18 @@ function StepBar({
   return <BookingBar key="to-details" label="Үргэлжлүүлэх" arrow disabled={!time} onClick={() => onNext('details')} />
 }
 
+/**
+ * A text box, square and 46px: ink border on focus, red once the field has
+ * an error. 16px type, because iOS zooms the page on focus below that.
+ */
+function inputClass(error?: string, frame = false): string {
+  return cn(
+    'w-full border bg-white text-lg text-ink outline-none placeholder:text-faint',
+    'min-h-11.5 px-3.5',
+    error ? 'border-brand' : frame ? 'focus-within:border-ink' : 'focus:border-ink',
+  )
+}
+
 /** Label above the input, a hint to its right, the error under it. */
 function Field({
   label,
@@ -561,13 +610,13 @@ function Field({
   children: React.ReactNode
 }) {
   return (
-    <label className="bk-field" data-invalid={Boolean(error)} data-wide={wide}>
-      <span className="bk-field__top">
-        <span className="bk-field__label">{label}</span>
-        {hint && <span className="bk-field__hint">{hint}</span>}
+    <label className={cn('flex flex-col gap-1.5', wide && 'xl:col-span-full')}>
+      <span className="flex justify-between gap-3 text-2xs">
+        <span className="tracking-widest text-ink-soft uppercase">{label}</span>
+        {hint && <span className="text-muted-foreground">{hint}</span>}
       </span>
       {children}
-      {error && <span className="bk-field__error">{error}</span>}
+      {error && <span className="text-xs text-brand">{error}</span>}
     </label>
   )
 }
@@ -575,10 +624,16 @@ function Field({
 /** A boxed message: red for what went wrong, grey for what to know. */
 function Alert({ tone, title, children }: { tone: 'red' | 'grey'; title: string; children: React.ReactNode }) {
   return (
-    <div className="bk-alert" data-tone={tone} role="alert">
+    <div
+      className={cn(
+        'flex gap-2.5 px-4 py-3.5 text-xs leading-normal [&_svg]:mt-px [&_svg]:shrink-0',
+        tone === 'red' ? 'border border-brand-line bg-brand-tint text-danger' : 'bg-surface text-ink-soft [&_b]:text-ink',
+      )}
+      role="alert"
+    >
       <InfoIcon size={18} />
-      <div>
-        <b>{title}</b>
+      <div className="flex flex-col gap-1">
+        <b className="font-semibold">{title}</b>
         <span>{children}</span>
       </div>
     </div>
@@ -594,9 +649,11 @@ function HoldExists() {
         Энэ утас/и-мэйлээр төлбөр хүлээж буй цаг бий. Түүнийгээ төлөх эсвэл хугацаа дуусахыг хүлээнэ үү.
       </Alert>
       {held && (
-        <Link to="/booking/$bookingNo" params={{ bookingNo: held.bookingNo }} search={{ t: held.token }} className="bk-bar" data-tone="light">
-          <span>Хадгалсан захиалга руу</span>
-        </Link>
+        <Button asChild variant="light" size="bar" className="flex rounded-none">
+          <Link to="/booking/$bookingNo" params={{ bookingNo: held.bookingNo }} search={{ t: held.token }}>
+            <span>Хадгалсан захиалга руу</span>
+          </Link>
+        </Button>
       )}
     </>
   )
@@ -606,10 +663,10 @@ function HoldExists() {
 function BookingClosed() {
   return (
     <BookingShell>
-      <div className="bk-center">
+      <div className={CENTER}>
         <ScissorsIcon size={24} />
-        <h2 className="bk-center__title">Онлайн захиалга түр хаалттай</h2>
-        <p className="bk-muted">Удахгүй нээгдэнэ. Одоо цаг авах бол утсаар холбогдоно уу.</p>
+        <h2 className={CENTER_TITLE}>Онлайн захиалга түр хаалттай</h2>
+        <p className="text-muted-foreground">Удахгүй нээгдэнэ. Одоо цаг авах бол утсаар холбогдоно уу.</p>
       </div>
       <BookingDock>
         <PhoneCopyBar />
@@ -621,9 +678,9 @@ function BookingClosed() {
 function BookingLoading() {
   return (
     <BookingShell>
-      <div className="bk-flow">
-        <div className="bk-flow__main">
-          <div className="bk-skeleton" aria-busy="true" aria-label="Ачаалж байна" />
+      <div className={FLOW}>
+        <div>
+          <div className={SKELETON} aria-busy="true" aria-label="Ачаалж байна" />
         </div>
       </div>
     </BookingShell>
@@ -634,9 +691,9 @@ function BookingFailed({ error }: { error: unknown }) {
   const router = useRouter()
   return (
     <BookingShell>
-      <div className="bk-center">
-        <h2 className="bk-center__title">Ачаалж чадсангүй</h2>
-        <p className="bk-muted">{loadFailureHint(error)}</p>
+      <div className={CENTER}>
+        <h2 className={CENTER_TITLE}>Ачаалж чадсангүй</h2>
+        <p className="text-muted-foreground">{loadFailureHint(error)}</p>
       </div>
       <BookingDock>
         <BookingBar label="Дахин оролдох" onClick={() => void router.invalidate()} />

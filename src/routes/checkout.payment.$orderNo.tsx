@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { createFileRoute, Link, useNavigate, useRouter } from '@tanstack/react-router'
 import { z } from 'zod'
 import { Page } from '~/components/layout'
+import { Button } from '~/components/ui/button'
+import { Spinner } from '~/components/ui/spinner'
 import { assert } from '~/lib/assert'
 import { formatCountdown } from '~/lib/countdown'
 import { formatMnt } from '~/lib/money'
@@ -11,6 +13,12 @@ import {
   type InvoicePresentation,
 } from '~/lib/server/orders/presentation'
 import { PAYMENT_METHOD_LOGOS } from '~/lib/payment-methods'
+
+/** A note in a row of its own: big enough to read, and set well apart from what is above and below. */
+const crumbsNote = 'pt-5 pb-6 text-base text-muted-foreground lg:pt-7 lg:pb-9'
+const labelClass = 'mb-2 text-2xs tracking-wider text-muted-foreground uppercase'
+const wrap = 'mx-auto w-full max-w-page px-(--gutter)'
+const emptyNote = 'py-14 text-center text-muted-foreground'
 
 /**
  * `?t=` carries the order's access token for the case where the checkout cookie
@@ -87,13 +95,13 @@ function PendingPayment({ data }: { data: PaymentData }) {
 
   return (
     <Page>
-      <div className="wrap pay">
-        <h1 className="page-title">Төлбөр төлөх</h1>
-        <p className="crumbs">
+      <div className={`${wrap} pb-10`}>
+        <h1 className="pt-4 pb-1 text-4xl">Төлбөр төлөх</h1>
+        <p className={crumbsNote}>
           Захиалга {orderNo} · {formatMnt(data.amount)}
         </p>
 
-        <p className="crumbs">
+        <p className={crumbsNote}>
           Төлөх хугацаа: <Countdown msLeft={expiresAt - now} />
         </p>
 
@@ -101,10 +109,10 @@ function PendingPayment({ data }: { data: PaymentData }) {
         {data.provider === 'storepay' && <StorePayNote />}
         {invoice?.qrImage && <QpayQr invoice={invoice} orderNo={orderNo} />}
 
-        <p className="polling">
-          <span className="spinner" aria-hidden /> Төлбөрийг хүлээж байна…
+        <p className="flex items-center justify-center gap-2.5 pt-5 pb-1 text-base text-muted-foreground">
+          <Spinner aria-hidden /> Төлбөрийг хүлээж байна…
         </p>
-        <p className="crumbs">
+        <p className={crumbsNote}>
           Төлсний дараа энэ хуудас автоматаар шинэчлэгдэнэ. Хаачихсан бол санаа
           зоволтгүй. Сагсанд тань буцаж орох холбоос үлдэнэ.
         </p>
@@ -194,18 +202,34 @@ function usePaymentPolling(expiresAt: number) {
  */
 function BankLinks({ links }: { links: InvoicePresentation['links'] }) {
   return (
-    <section className="banks">
-      <p className="label">Банкны аппаар төлөх</p>
-      <ul className="banks__list">
+    <section>
+      <p className={labelClass}>Банкны аппаар төлөх</p>
+      <ul className="grid grid-cols-3 gap-2.5 2xs:grid-cols-4">
         {links.map((link) => (
           <li key={link.name}>
-            <a href={link.link} className="bank">
+            {/* Fixed height, not min-height: bank names range from "Sono" to
+                "Үндэсний хөрөнгө оруулалтын банк", and letting the tallest
+                one set each row's height made the grid look ragged. The
+                label clamps to two lines instead. */}
+            <a
+              href={link.link}
+              className="flex h-26 flex-col items-center justify-center gap-2 rounded-md border border-border bg-background px-2 pt-3.5 pb-2.5 text-center text-xs transition-colors hover:border-brand active:bg-surface"
+            >
               {link.logo ? (
-                <img src={link.logo} alt="" width={36} height={36} loading="lazy" />
+                <img
+                  src={link.logo}
+                  alt=""
+                  width={36}
+                  height={36}
+                  loading="lazy"
+                  className="size-9 flex-none rounded-xl object-contain"
+                />
               ) : (
-                <span className="bank__dot" />
+                <span className="size-9 flex-none rounded-xl bg-surface" />
               )}
-              <span>{link.description || link.name}</span>
+              <span className="line-clamp-2 leading-snug break-keep">
+                {link.description || link.name}
+              </span>
             </a>
           </li>
         ))}
@@ -220,18 +244,18 @@ function BankLinks({ links }: { links: InvoicePresentation['links'] }) {
  */
 function StorePayNote() {
   return (
-    <section className="qr">
-      <p className="label">
+    <section className="mt-7 border-t border-border py-7 text-center">
+      <p className={labelClass}>
         <img
           src={PAYMENT_METHOD_LOGOS.storepay}
           alt=""
           width={18}
           height={18}
-          className="qr__provider-logo"
+          className="mr-1.5 -mb-0.75 rounded-lg object-contain"
         />
         StorePay аппаар баталгаажуулах
       </p>
-      <p className="storepay-steps">
+      <p className="mx-auto mt-3 max-w-90 text-base leading-normal">
         Таны утасны дугаарт StorePay нэхэмжлэх илгээгдлээ. StorePay апп-аа
         нээж, «Хүлээгдэж буй» нэхэмжлэхээ баталгаажуулна уу.
       </p>
@@ -247,14 +271,14 @@ function QpayQr({
   orderNo: string
 }) {
   return (
-    <section className="qr">
-      <p className="label">
+    <section className="mt-7 border-t border-border py-7 text-center">
+      <p className={labelClass}>
         <img
           src={PAYMENT_METHOD_LOGOS.qpay}
           alt=""
           width={18}
           height={18}
-          className="qr__provider-logo"
+          className="mr-1.5 -mb-0.75 rounded-lg object-contain"
         />
         Эсвэл QR уншуулах
       </p>
@@ -263,9 +287,10 @@ function QpayQr({
         alt={`QPay QR ${orderNo}`}
         width={240}
         height={240}
+        className="mx-auto my-3 rounded-md border border-border bg-background p-2"
       />
       {invoice.shortUrl && (
-        <p className="crumbs">
+        <p className={crumbsNote}>
           <a href={invoice.shortUrl}>{invoice.shortUrl}</a>
         </p>
       )}
@@ -280,8 +305,8 @@ function Countdown({ msLeft }: { msLeft: number }) {
 function OrderNotFound() {
   return (
     <Page>
-      <div className="wrap">
-        <p className="empty">Захиалга олдсонгүй.</p>
+      <div className={wrap}>
+        <p className={emptyNote}>Захиалга олдсонгүй.</p>
       </div>
     </Page>
   )
@@ -293,20 +318,16 @@ function PaymentSettled() {
   const { t } = Route.useSearch()
   return (
     <Page>
-      <div className="wrap">
-        <p className="empty">
+      <div className={wrap}>
+        <p className={emptyNote}>
           Энэ захиалгын төлбөр аль хэдийн шийдэгдсэн байна.
           <br />
           <br />
-          <Link
-            to="/orders/$orderNo/success"
-            params={{ orderNo }}
-            search={{ t }}
-            className="btn"
-            style={{ maxWidth: 260 }}
-          >
-            Захиалга харах
-          </Link>
+          <Button asChild className="max-w-65">
+            <Link to="/orders/$orderNo/success" params={{ orderNo }} search={{ t }}>
+              Захиалга харах
+            </Link>
+          </Button>
         </p>
       </div>
     </Page>
@@ -316,17 +337,17 @@ function PaymentSettled() {
 function PaymentExpired() {
   return (
     <Page>
-      <div className="wrap">
-        <p className="empty">
+      <div className={wrap}>
+        <p className={emptyNote}>
           Төлбөрийн хугацаа дууссан байна.
           <br />
           <br />
           Таны сагс хэвээр байгаа тул дахин захиалга үүсгэнэ үү.
           <br />
           <br />
-          <Link to="/products" className="btn" style={{ maxWidth: 260 }}>
-            Дэлгүүр рүү буцах
-          </Link>
+          <Button asChild className="max-w-65">
+            <Link to="/products">Дэлгүүр рүү буцах</Link>
+          </Button>
         </p>
       </div>
     </Page>

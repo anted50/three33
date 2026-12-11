@@ -1,7 +1,6 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { formatDateTime } from '~/lib/dates'
-import { StatusBadge } from '~/components/admin-bits'
-import { mutedClass, pageHeadClass, pageTitleClass } from '~/components/admin-booking'
+import { MUTED, PAGE_HEAD, PAGE_TITLE, StatusBadge } from '~/components/admin-bits'
 import { Button } from '~/components/ui/button'
 import { Card } from '~/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table'
@@ -26,9 +25,9 @@ function Invoices() {
 
   return (
     <>
-      <header className={pageHeadClass}>
+      <header className={PAGE_HEAD}>
         <div>
-          <h1 className={pageTitleClass}>Нэхэмжлэх</h1>
+          <h1 className={PAGE_TITLE}>Нэхэмжлэх</h1>
         </div>
         <Button asChild size="sm">
           <Link to="/admin/invoices/new">+ Шинэ нэхэмжлэх</Link>
@@ -37,7 +36,7 @@ function Invoices() {
 
       <Card className="mb-4">
         {invoices.length === 0 ? (
-          <p className={`${mutedClass} p-(--gutter)`}>
+          <p className={`${MUTED} p-(--gutter)`}>
             Нэхэмжлэх алга. «Шинэ нэхэмжлэх» дарж эхэлнэ үү.
           </p>
         ) : (
@@ -76,12 +75,12 @@ function InvoiceTableRow({ invoice }: { invoice: InvoiceRow }) {
           {invoice.orderNo}
         </Link>
       </TableCell>
-      <TableCell className={mutedClass}>
+      <TableCell className={MUTED}>
         {formatDateTime(invoice.createdAt)}
       </TableCell>
       <TableCell>{invoice.provider ? methodLabel(invoice.provider) : '—'}</TableCell>
-      <TableCell className={`${mutedClass} tabular-nums`}>{invoice.phone || '—'}</TableCell>
-      <TableCell className={mutedClass}>{invoice.createdBy ?? '—'}</TableCell>
+      <TableCell className={`${MUTED} tabular-nums`}>{invoice.phone || '—'}</TableCell>
+      <TableCell className={MUTED}>{invoice.createdBy ?? '—'}</TableCell>
       <TableCell className="tabular-nums">{formatMnt(invoice.total)}</TableCell>
       <TableCell>
         <StatusBadge status={invoice.status} />

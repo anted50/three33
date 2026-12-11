@@ -29,4 +29,8 @@ function FieldDescription({ className, ...props }: React.ComponentProps<'small'>
   )
 }
 
-export { Field, FieldLabel, FieldDescription }
+function FieldError({ className, ...props }: React.ComponentProps<'span'>) {
+  return <span data-slot="field-error" className={cn('block text-xs text-brand', className)} {...props} />
+}
+
+export { Field, FieldLabel, FieldDescription, FieldError }

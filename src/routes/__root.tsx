@@ -25,7 +25,7 @@ export const Route = createRootRoute({
             { name: 'viewport', content: 'width=device-width, initial-scale=1' },
             { title: 'Three33 Barber' },
             // Tints the browser chrome on Android to match the hero band.
-            { name: 'theme-color', content: '#0b0b0b' },
+            { name: 'theme-color', content: '#121212' },
             // Label under the icon when iOS saves the site to the home screen.
             { name: 'apple-mobile-web-app-title', content: inAdmin ? 'Three33 Admin' : 'Three33' },
         ],

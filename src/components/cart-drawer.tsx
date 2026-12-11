@@ -41,6 +41,7 @@ import { Button } from '~/components/ui/button'
 import { Field, FieldDescription, FieldLabel } from '~/components/ui/field'
 import { Input } from '~/components/ui/input'
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle } from '~/components/ui/sheet'
+import { Spinner } from '~/components/ui/spinner'
 import { Textarea } from '~/components/ui/textarea'
 
 /**
@@ -844,7 +845,11 @@ function SuggestionItem({
         disabled={adding !== null}
         onClick={onAdd}
       >
-        {adding === item.variantId ? <BusyArc /> : <PlusIcon />}
+        {adding === item.variantId ? (
+          <Spinner aria-hidden className="size-4 border-white/30 border-t-white" />
+        ) : (
+          <PlusIcon />
+        )}
       </Button>
     </li>
   )
@@ -855,20 +860,6 @@ function PlusIcon() {
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden>
       <path
         d="M12 5v14M5 12h14"
-        stroke="currentColor"
-        strokeWidth="2.2"
-        strokeLinecap="square"
-      />
-    </svg>
-  )
-}
-
-/** A quarter-arc that spins while a + tap is in flight. */
-function BusyArc() {
-  return (
-    <svg className="animate-spin-fast motion-reduce:[animation-duration:2s]" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden>
-      <path
-        d="M12 3a9 9 0 0 1 9 9"
         stroke="currentColor"
         strokeWidth="2.2"
         strokeLinecap="square"

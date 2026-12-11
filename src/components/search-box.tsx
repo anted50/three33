@@ -5,6 +5,7 @@ import { assert } from '~/lib/assert'
 import { formatMnt } from '~/lib/money'
 import { sizeSuffix } from '~/lib/product-name'
 import { useContainedTouchScroll } from '~/lib/scroll-lock'
+import { cn } from '~/lib/utils'
 import {
   listProducts,
   type ProductCard,
@@ -46,8 +47,10 @@ const SEARCH_IDLE: ProductSearch = { status: 'idle', products: [] }
 
 export function SearchBox({
   placeholder = 'Бүтээгдэхүүн хайх',
+  compact = false,
 }: {
   placeholder?: string
+  compact?: boolean
 }) {
   const [value, setValue] = useFieldValue()
   const [open, setOpen] = useState(false)
@@ -108,6 +111,7 @@ export function SearchBox({
         inputRef={inputRef}
         value={value}
         placeholder={placeholder}
+        compact={compact}
         expanded={expanded}
         listId={listId}
         highlighted={highlighted}
@@ -195,6 +199,7 @@ function SearchField({
   inputRef,
   value,
   placeholder,
+  compact,
   expanded,
   listId,
   highlighted,
@@ -206,6 +211,7 @@ function SearchField({
   inputRef: RefObject<HTMLInputElement | null>
   value: string
   placeholder: string
+  compact: boolean
   expanded: boolean
   listId: string
   highlighted: number
@@ -216,7 +222,7 @@ function SearchField({
 }) {
   return (
     <form
-      className="flex items-center gap-2 rounded-sm border border-border bg-white px-3 focus-within:border-ink"
+      className="flex items-center gap-2 rounded-md border border-border bg-white px-3 focus-within:border-ink"
       role="search"
       onSubmit={(event) => {
         event.preventDefault()
@@ -225,7 +231,10 @@ function SearchField({
     >
       <SearchIcon />
       <input
-        className="min-h-11.5 min-w-0 flex-1 bg-transparent text-lg outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none"
+        className={cn(
+          'min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none',
+          compact ? 'min-h-10 text-base' : 'min-h-11.5 text-lg',
+        )}
         ref={inputRef}
         type="search"
         value={value}
@@ -269,7 +278,7 @@ function SearchField({
  * page search's list slides under it on scroll.
  */
 const PANEL =
-  'absolute inset-x-0 top-full z-15 mt-1.5 animate-rise-in overflow-hidden rounded-sm border border-border bg-white shadow-panel motion-reduce:animate-none'
+  'absolute inset-x-0 top-full z-15 mt-1.5 animate-rise-in overflow-hidden rounded-md border border-border bg-white shadow-panel motion-reduce:animate-none'
 
 /**
  * The dropdown under the field: a note while loading, on failure or when
@@ -340,7 +349,7 @@ function SearchPanel({
               onClick={onPick}
               onPointerEnter={() => onHighlight(index)}
             >
-              <span className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-sm border border-border bg-white">
+              <span className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-white">
                 {product.imageUrl && (
                   <img className="size-full object-contain" src={product.imageUrl} alt="" loading="lazy" />
                 )}

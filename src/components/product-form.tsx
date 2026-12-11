@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { COLS } from '~/components/admin-bits'
 import { RichTextEditor } from '~/components/rich-text-editor'
 import { Alert } from '~/components/ui/alert'
 import { Button } from '~/components/ui/button'
@@ -15,10 +16,6 @@ import { SLUG_RE, slugify } from '~/lib/slugify'
  * were first written for.
  */
 
-/** Two fields side by side from `xl`, the wider one first. */
-export const colsClass =
-  'grid grid-cols-1 gap-4 pb-0 xl:grid-cols-[3fr_2fr] xl:items-start'
-
 /** A boxed group of fields for one variant, or one new category. */
 export const groupBoxClass =
   'mb-4 rounded-md border border-border bg-surface-2 p-4'
@@ -30,12 +27,6 @@ export const skuLineClass = 'mb-3 flex items-baseline gap-2 text-sm'
 export const skuCodeClass =
   'rounded-md border border-border bg-surface-2 px-2 py-1 font-sans text-sm text-muted-foreground'
 
-/** Small print under a table cell or beside a count. */
-export const mutedClass = 'text-sm text-muted-foreground'
-
-/** A code or slug in a table cell: small, and allowed to break anywhere. */
-export const monoClass = 'text-xs break-all'
-
 /** The cell that holds a row's buttons, kept to the right. */
 export const actionsCellClass = 'text-right'
 
@@ -43,17 +34,10 @@ export const actionsCellClass = 'text-right'
 export const rowActionsClass = 'flex items-center justify-end gap-2'
 
 /**
- * The row-level delete: a 36px white square (size `icon`) that goes red on
- * hover, so it reads as the destructive one. Goes on an outline Button.
- */
-export const rowDeleteClass =
-  'font-normal tracking-normal text-muted-foreground hover:not-disabled:border-danger-line hover:not-disabled:bg-danger-tint hover:not-disabled:text-danger disabled:bg-background disabled:text-line-strong'
-
-/**
  * A table whose cells are inputs. Their 36px height matches the save button
  * and the delete square that share the row.
  */
-export const inlineInputClass = 'h-9 w-auto px-2 tabular-nums'
+export const inlineInputClass = 'w-auto tabular-nums'
 
 const PRODUCT_STATUSES = ['draft', 'active', 'archived'] as const
 
@@ -196,7 +180,7 @@ function NameFields({
   onNameEnChange: (value: string) => void
 }) {
   return (
-    <div className={colsClass}>
+    <div className={COLS}>
       <Field>
         <FieldLabel>Нэр (МН)</FieldLabel>
         <Input
@@ -262,7 +246,7 @@ function UncontrolledFields({
 }) {
   return (
     <>
-      <div className={colsClass}>
+      <div className={COLS}>
         <Field>
           <FieldLabel>Ангилал</FieldLabel>
           <NativeSelect name="categoryId" defaultValue={initial.categoryId}>

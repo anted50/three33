@@ -38,7 +38,7 @@ export function BookingShell({ children, band = true }: { children: ReactNode; b
         <section className="relative hidden h-50 overflow-hidden bg-ink text-white selection:bg-white selection:text-ink xl:block">
           <img src="/hero-road-to-barber-1200.webp" alt="" className="absolute inset-0 size-full object-cover opacity-45" />
           <div className="relative mx-auto max-w-page px-(--gutter) pt-13">
-            <p className="mb-3 text-2xs tracking-caps-wide text-red-400 uppercase">Онлайн цаг захиалга</p>
+            <p className="mb-3 text-2xs tracking-caps-wide text-brand-on-dark uppercase">Онлайн цаг захиалга</p>
             <h1 className="text-7xl leading-none font-semibold tracking-tight uppercase">Цаг захиалах</h1>
             <p className="mt-4 flex gap-3.5 text-xs text-line-strong">
               <span>Нэг сандал · нэг барбер</span>
@@ -220,7 +220,7 @@ export function BookingBar({
       form={form}
       variant={BAR_VARIANT[tone]}
       size="bar"
-      className={cn('flex rounded-none', className)}
+      className={className}
       onClick={onClick}
       disabled={disabled}
     >
@@ -242,10 +242,9 @@ export function PhoneCopyBar() {
     <Button
       type="button"
       size="bar"
-      className="flex rounded-none"
       onClick={copy}
     >
-      {copied ? <CopiedIcon size={16} className="text-green-400" /> : <CopyIcon size={16} className="text-current" />}
+      {copied ? <CopiedIcon size={16} className="text-ok-on-dark" /> : <CopyIcon size={16} className="text-current" />}
       <span role="status">
         {copied ? (
           'Хуулсан'

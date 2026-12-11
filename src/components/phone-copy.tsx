@@ -88,12 +88,9 @@ export function CopiedIcon({ size = 14, className }: { size?: number; className?
  * Set like inline code: a bordered, tinted chip in the mono face, with the
  * copy icon after the number. It is the same box before and after a copy;
  * only the icon swaps and the border goes green.
- *
- * The size is em-relative (0.95em) because the chip sits in running text of
- * different sizes: the footer's 13px, the booking pages' copy.
  */
 const CHIP =
-  'inline-flex cursor-copy items-center gap-2 rounded-sm border border-border bg-surface px-2 py-0.5 align-baseline font-sans text-[0.95em] leading-normal text-ink tabular-nums transition-colors hover:border-line-strong hover:bg-line-soft data-[copied=true]:border-ok'
+  'inline-flex cursor-copy items-center gap-2 rounded-md border border-border bg-surface px-2 py-0.5 align-baseline font-sans text-xs leading-normal text-ink tabular-nums transition-colors hover:border-line-strong hover:bg-line-soft data-[copied=true]:border-ok'
 
 /**
  * The number inline in running text, set as a small code-style chip with a

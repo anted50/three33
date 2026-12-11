@@ -1,11 +1,10 @@
 import { useState } from 'react'
 import { usePostHog } from '@posthog/react'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
+import { COLS, MUTED } from '~/components/admin-bits'
 import { ImageUrlEditor, type ImageEntry } from '~/components/image-url-editor'
 import {
-  colsClass,
   groupBoxClass,
-  mutedClass,
   ProductForm,
   skuCodeClass,
   skuLineClass,
@@ -164,7 +163,7 @@ function NewProduct() {
     <>
       <header className="mb-5 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className={mutedClass}>
+          <p className={MUTED}>
             <Link to="/admin/products">Бүтээгдэхүүн</Link> ›
           </p>
           <h1 className="text-3xl">Шинэ бүтээгдэхүүн</h1>
@@ -291,7 +290,7 @@ function VariantDraftRow({
         </code>
       </p>
 
-      <div className={colsClass}>
+      <div className={COLS}>
         <Field>
           <FieldLabel>Хэмжээ</FieldLabel>
           <Input
@@ -311,7 +310,7 @@ function VariantDraftRow({
         </Field>
       </div>
 
-      <div className={colsClass}>
+      <div className={COLS}>
         <Field>
           <FieldLabel>Нөөц</FieldLabel>
           <Input

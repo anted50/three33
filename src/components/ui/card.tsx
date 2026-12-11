@@ -36,7 +36,7 @@ function CardTitle({ className, ...props }: React.ComponentProps<'h2'>) {
 }
 
 function CardContent({ className, ...props }: React.ComponentProps<'div'>) {
-  return <div data-slot="card-content" className={cn('px-(--gutter) py-4', className)} {...props} />
+  return <div data-slot="card-content" className={cn('p-(--gutter)', className)} {...props} />
 }
 
 export { Card, CardHeader, CardTitle, CardContent }

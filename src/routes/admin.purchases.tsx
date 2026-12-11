@@ -1,11 +1,8 @@
 import { useMemo, useState } from 'react'
 import { createFileRoute, useRouter } from '@tanstack/react-router'
+import { MONO, MUTED } from '~/components/admin-bits'
 import { VariantPicker } from '~/components/admin-variant-picker'
-import {
-  inlineInputClass,
-  monoClass,
-  mutedClass,
-} from '~/components/product-form'
+import { inlineInputClass } from '~/components/product-form'
 import { Alert } from '~/components/ui/alert'
 import { Button } from '~/components/ui/button'
 import { Card } from '~/components/ui/card'
@@ -147,12 +144,12 @@ function Purchases() {
 
       {error && <Alert className="mb-3">{error}</Alert>}
       {saved !== null && (
-        <p className={mutedClass}>{saved} мөр амжилттай бүртгэгдлээ.</p>
+        <p className={MUTED}>{saved} мөр амжилттай бүртгэгдлээ.</p>
       )}
 
       <Card className="mb-4">
         {lines.length === 0 ? (
-          <p className={cn(mutedClass, 'p-(--gutter)')}>
+          <p className={cn(MUTED, 'p-(--gutter)')}>
             Бараа сонгоогүй байна. «Бараа сонгох» дарж эхэлнэ үү.
           </p>
         ) : (
@@ -302,10 +299,11 @@ function ReceiveRow({
         {variant.productName}
         {variant.size ? ` · ${variant.size}` : ''}
       </TableCell>
-      <TableCell className={monoClass}>{variant.sku}</TableCell>
+      <TableCell className={MONO}>{variant.sku}</TableCell>
       <TableCell className="tabular-nums">{variant.stockQty}</TableCell>
       <TableCell>
         <Input
+          inputSize="sm"
           className={inlineInputClass}
           value={line.qty}
           inputMode="numeric"
@@ -315,6 +313,7 @@ function ReceiveRow({
       </TableCell>
       <TableCell>
         <Input
+          inputSize="sm"
           className={inlineInputClass}
           value={line.price}
           inputMode="numeric"

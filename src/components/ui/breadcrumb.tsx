@@ -28,10 +28,6 @@ function BreadcrumbItem({ className, ...props }: React.ComponentProps<'li'>) {
   return <li data-slot="breadcrumb-item" className={cn('max-sm:shrink-0', className)} {...props} />
 }
 
-function BreadcrumbLink({ className, ...props }: React.ComponentProps<'a'>) {
-  return <a data-slot="breadcrumb-link" className={cn('transition-colors hover:text-foreground', className)} {...props} />
-}
-
 /** Where you are: red, cut with an ellipsis on a phone when it is long. */
 function BreadcrumbPage({ className, ...props }: React.ComponentProps<'span'>) {
   return (
@@ -71,7 +67,6 @@ export {
   Breadcrumb,
   BreadcrumbList,
   BreadcrumbItem,
-  BreadcrumbLink,
   BreadcrumbPage,
   BreadcrumbSeparator,
   BreadcrumbEllipsis,

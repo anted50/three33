@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { z } from 'zod'
 import { Breadcrumbs } from '~/components/breadcrumbs'
-import { Page } from '~/components/layout'
+import { Page, WRAP } from '~/components/layout'
 import { ProductCard, ProductGrid } from '~/components/product-card'
 import { ProductGroups } from '~/components/product-groups'
 import {
@@ -54,7 +54,7 @@ function Listing() {
   if (data.mode === 'grouped') {
     return (
       <Page>
-        <div className="mx-auto w-full max-w-page px-(--gutter)">
+        <div className={WRAP}>
           <Breadcrumbs
             trail={[<Link to="/">Нүүр</Link>]}
             current="Бүтээгдэхүүн"
@@ -84,7 +84,7 @@ function FlatListing({
 
   return (
     <Page>
-      <div className="mx-auto w-full max-w-page px-(--gutter)">
+      <div className={WRAP}>
         {narrowed === null ? (
           <Breadcrumbs trail={[<Link to="/">Нүүр</Link>]} current="Бүтээгдэхүүн" />
         ) : (

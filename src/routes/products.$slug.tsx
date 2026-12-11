@@ -8,7 +8,7 @@ import {
 } from '@tanstack/react-router'
 import { Breadcrumbs } from '~/components/breadcrumbs'
 import { assert } from '~/lib/assert'
-import { Page } from '~/components/layout'
+import { Page, WRAP } from '~/components/layout'
 import { useCartDrawer } from '~/components/cart-drawer'
 import {
   buybarClass,
@@ -56,7 +56,7 @@ export const Route = createFileRoute('/products/$slug')({
   component: ProductDetail,
   notFoundComponent: () => (
     <Page>
-      <div className="mx-auto w-full max-w-page px-(--gutter)">
+      <div className={WRAP}>
         <p className="py-14 text-center text-muted-foreground">
           Бүтээгдэхүүн олдсонгүй. <Link to="/products">Бүгдийг үзэх</Link>
         </p>
@@ -97,7 +97,7 @@ function ProductPage({ product }: { product: Product }) {
   if (!variant) {
     return (
       <Page>
-        <div className="mx-auto w-full max-w-page px-(--gutter)">
+        <div className={WRAP}>
           <p className="py-14 text-center text-muted-foreground">Энэ бүтээгдэхүүн одоогоор борлуулалтад алга.</p>
         </div>
       </Page>
@@ -106,7 +106,7 @@ function ProductPage({ product }: { product: Product }) {
 
   return (
     <Page>
-      <div className="mx-auto w-full max-w-page px-(--gutter)">
+      <div className={WRAP}>
         <ProductCrumbs product={product} />
 
         <div className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-12">

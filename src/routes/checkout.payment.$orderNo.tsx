@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { createFileRoute, Link, useNavigate, useRouter } from '@tanstack/react-router'
 import { z } from 'zod'
-import { Page } from '~/components/layout'
+import { Page, WRAP } from '~/components/layout'
 import { Button } from '~/components/ui/button'
 import { Spinner } from '~/components/ui/spinner'
 import { assert } from '~/lib/assert'
@@ -17,7 +17,6 @@ import { PAYMENT_METHOD_LOGOS } from '~/lib/payment-methods'
 /** A note in a row of its own: big enough to read, and set well apart from what is above and below. */
 const crumbsNote = 'pt-5 pb-6 text-base text-muted-foreground lg:pt-7 lg:pb-9'
 const labelClass = 'mb-2 text-2xs tracking-wider text-muted-foreground uppercase'
-const wrap = 'mx-auto w-full max-w-page px-(--gutter)'
 const emptyNote = 'py-14 text-center text-muted-foreground'
 
 /**
@@ -95,7 +94,7 @@ function PendingPayment({ data }: { data: PaymentData }) {
 
   return (
     <Page>
-      <div className={`${wrap} pb-10`}>
+      <div className={`${WRAP} pb-10`}>
         <h1 className="pt-4 pb-1 text-4xl">Төлбөр төлөх</h1>
         <p className={crumbsNote}>
           Захиалга {orderNo} · {formatMnt(data.amount)}
@@ -305,7 +304,7 @@ function Countdown({ msLeft }: { msLeft: number }) {
 function OrderNotFound() {
   return (
     <Page>
-      <div className={wrap}>
+      <div className={WRAP}>
         <p className={emptyNote}>Захиалга олдсонгүй.</p>
       </div>
     </Page>
@@ -318,7 +317,7 @@ function PaymentSettled() {
   const { t } = Route.useSearch()
   return (
     <Page>
-      <div className={wrap}>
+      <div className={WRAP}>
         <p className={emptyNote}>
           Энэ захиалгын төлбөр аль хэдийн шийдэгдсэн байна.
           <br />
@@ -337,7 +336,7 @@ function PaymentSettled() {
 function PaymentExpired() {
   return (
     <Page>
-      <div className={wrap}>
+      <div className={WRAP}>
         <p className={emptyNote}>
           Төлбөрийн хугацаа дууссан байна.
           <br />

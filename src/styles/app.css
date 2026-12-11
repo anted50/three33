@@ -15,7 +15,6 @@
  */
 
 @import 'tailwindcss';
-@import 'tw-animate-css';
 
 /* The admin remembers a collapsed sidebar on <html data-adm-side>, set
    before first paint (admin.route.tsx). */
@@ -32,8 +31,7 @@
   --font-*: initial;
   --font-sans:
     'Noto Sans Mono', ui-monospace, SFMono-Regular, 'Cascadia Mono', Menlo, Consolas, monospace;
-  --font-mono:
-    'Noto Sans Mono', ui-monospace, SFMono-Regular, 'Cascadia Mono', Menlo, Consolas, monospace;
+  --font-mono: var(--font-sans);
   /* The cart count only: at 11px the system face's figures sit centred in
      the dot, where the mono face's look off. */
   --font-system: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
@@ -47,19 +45,22 @@
   --color-ink: #121212;
   --color-ink-hover: #2f2f33;
   --color-ink-soft: #3f3f46;
+  --color-ink-surface: #18181b;
+  --color-ink-line: #27272a;
+  --color-muted-foreground: #71717a;
   --color-faint: #a1a1aa;
   --color-line-strong: #d4d4d8;
+  --color-border: #e4e4e7;
   --color-line-soft: #f0f0f1;
   --color-surface: #f4f4f5;
   --color-surface-2: #fafafa;
   --color-night: #080809;
-  --color-zinc-800: #27272a;
-  --color-zinc-900: #18181b;
 
   /* Accent, not decoration: actions and live state. */
   --color-brand: #d81f26;
   --color-brand-dark: #b3161c;
   --color-brand-light: #f04148;
+  --color-brand-on-dark: #f87171;
   --color-brand-tint: #fdf2f2;
   --color-brand-line: #f6c6c8;
 
@@ -67,15 +68,14 @@
   --color-danger-dark: #991b1b;
   --color-danger-tint: #fef2f2;
   --color-danger-line: #fecaca;
-  --color-red-400: #f87171;
 
   --color-ok: #15803d;
   --color-ok-dark: #166534;
   --color-ok-tint: #f0fdf4;
   --color-ok-line: #bbf7d0;
-  --color-green-300: #86efac;
-  --color-green-400: #4ade80;
-  --color-green-500: #22c55e;
+  --color-ok-line-strong: #86efac;
+  --color-ok-on-dark: #4ade80;
+  --color-ok-line-on-dark: #22c55e;
 
   --color-warn: #92400e;
   --color-warn-strong: #b45309;
@@ -86,28 +86,19 @@
   --color-info-tint: #eff6ff;
   --color-info-line: #bfdbfe;
 
-  /* shadcn's semantic names, on the same values. */
-  --color-background: #ffffff;
-  --color-foreground: #121212;
-  --color-card: #ffffff;
-  --color-card-foreground: #121212;
-  --color-popover: #ffffff;
-  --color-popover-foreground: #121212;
+  /* shadcn's semantic names, aliased to the canonical tokens above. */
+  --color-background: var(--color-white);
+  --color-foreground: var(--color-ink);
+  --color-card: var(--color-white);
+  --color-card-foreground: var(--color-ink);
   /* Black, not the red: the red is for state (active filters, focus rings,
      the sold-out flag), and a red badge beside a red button makes neither
      read as the primary thing to do. */
-  --color-primary: #121212;
-  --color-primary-foreground: #ffffff;
-  --color-secondary: #f4f4f5;
-  --color-secondary-foreground: #121212;
-  --color-muted: #f4f4f5;
-  --color-muted-foreground: #71717a;
-  --color-accent: #f4f4f5;
-  --color-accent-foreground: #121212;
-  --color-destructive: #b91c1c;
-  --color-border: #e4e4e7;
-  --color-input: #e4e4e7;
-  --color-ring: #d81f26;
+  --color-primary: var(--color-ink);
+  --color-primary-foreground: var(--color-white);
+  --color-destructive: var(--color-danger);
+  --color-input: var(--color-border);
+  --color-ring: var(--color-brand);
 
   /* Sizes only: line height is inherited, as it was before. */
   --text-*: initial;
@@ -150,7 +141,6 @@
 
   /* Sharper: a near-square corner reads as barbershop, not SaaS. */
   --radius-*: initial;
-  --radius-sm: 2px;
   --radius-md: 2px;
   --radius-lg: 3px;
   --radius-xl: 4px;
@@ -176,6 +166,7 @@
   --breakpoint-3xl: 1200px;
 
   --container-page: 1200px;
+  --container-copy: 46ch;
 
   --default-transition-duration: 150ms;
   --default-transition-timing-function: ease;
@@ -185,16 +176,15 @@
 
   --animate-rise-in: rise-in 0.18s ease-out;
   --animate-fade-in: fade-in 0.18s ease;
-  --animate-drawer-in: drawer-in 0.22s cubic-bezier(0.22, 1, 0.36, 1);
-  --animate-badge-pop: badge-pop 0.32s cubic-bezier(0.34, 1.56, 0.64, 1);
-  --animate-copy-pop: copy-pop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+  --animate-drawer-in: drawer-in 0.22s var(--ease-out-expo);
+  --animate-badge-pop: badge-pop 0.32s var(--ease-spring);
+  --animate-copy-pop: copy-pop 0.35s var(--ease-spring);
   --animate-copy-draw: copy-draw 0.3s ease-out 0.05s backwards;
   --animate-menu-in: menu-in 0.2s ease;
   --animate-burger-in: burger-in 0.2s ease;
   --animate-blink: blink 1.2s ease-in-out infinite;
   --animate-shimmer: shimmer 1.2s linear infinite;
   --animate-spin: spin 0.8s linear infinite;
-  --animate-spin-fast: spin 0.7s linear infinite;
 
   @keyframes rise-in {
     from {
@@ -390,6 +380,18 @@
 }
 
 /*
+ * The admin schedule's hourly grid lines: one hairline every 48px
+ * (--spacing(12)), matching HOUR_PX in admin.schedule.tsx.
+ */
+@utility bg-hour-grid {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0 calc(var(--spacing) * 12 - 1px),
+    var(--color-line-soft) calc(var(--spacing) * 12 - 1px) calc(var(--spacing) * 12)
+  );
+}
+
+/*
  * Admin-authored product description HTML. Only the tags lib/rich-text
  * allows can land here, so this list is the whole of it: utilities cannot
  * reach markup the page does not write. Reading text, so larger and darker
@@ -398,19 +400,19 @@
 @layer components {
   .rich-text {
     font-size: var(--text-md);
-    line-height: 1.8;
-    color: var(--color-zinc-800);
+    line-height: var(--leading-loose);
+    color: var(--color-ink-line);
 
     @variant lg {
       font-size: var(--text-lg);
     }
 
     & p {
-      margin-bottom: 18px;
+      margin-bottom: calc(var(--spacing) * 4.5);
     }
 
     & h3 {
-      margin: 0 0 12px;
+      margin: 0 0 calc(var(--spacing) * 3);
       font-size: var(--text-base);
       font-weight: 600;
       letter-spacing: var(--tracking-widest);
@@ -419,15 +421,15 @@
     }
 
     & > h3:not(:first-child) {
-      margin-top: 28px;
-      padding-top: 24px;
+      margin-top: calc(var(--spacing) * 7);
+      padding-top: calc(var(--spacing) * 6);
       border-top: 1px solid var(--color-border);
     }
 
     & ul,
     & ol {
-      margin: 0 0 16px;
-      padding-left: 20px;
+      margin: 0 0 calc(var(--spacing) * 4);
+      padding-left: calc(var(--spacing) * 5);
     }
 
     & ul {
@@ -439,7 +441,7 @@
     }
 
     & li {
-      margin-bottom: 8px;
+      margin-bottom: calc(var(--spacing) * 2);
     }
 
     & strong {
@@ -448,8 +450,8 @@
     }
 
     & blockquote {
-      margin: 0 0 12px;
-      padding-left: 12px;
+      margin: 0 0 calc(var(--spacing) * 3);
+      padding-left: calc(var(--spacing) * 3);
       border-left: 2px solid var(--color-border);
     }
 

@@ -60,7 +60,7 @@ export function ScrollTrack({
     <div className={cn('relative h-0.75 border-t border-border', className)} aria-hidden>
       {thumb && (
         <span
-          className="absolute -top-px bottom-0 rounded-sm bg-ink"
+          className="absolute -top-px bottom-0 rounded-md bg-ink"
           style={{
             left: `${thumb.start * 100}%`,
             width: `${thumb.size * 100}%`,

@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { z } from 'zod'
-import { Page } from '~/components/layout'
+import { Page, WRAP } from '~/components/layout'
 import { Button } from '~/components/ui/button'
 import { buybarClass } from '~/components/product-card'
 import { formatAddress } from '~/lib/address'
@@ -29,7 +29,7 @@ function Success() {
   if (!order) {
     return (
       <Page>
-        <div className="mx-auto w-full max-w-page px-(--gutter)">
+        <div className={WRAP}>
           <p className="py-14 text-center text-muted-foreground">Захиалга олдсонгүй.</p>
         </div>
       </Page>
@@ -41,7 +41,7 @@ function Success() {
 
   return (
     <Page>
-      <div className="mx-auto w-full max-w-page px-(--gutter)">
+      <div className={WRAP}>
         <div className="pt-9 pb-3 text-center">
           <div
             className="mx-auto mb-4 grid size-14 place-items-center rounded-full bg-ok text-5xl text-white"

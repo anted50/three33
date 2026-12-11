@@ -18,10 +18,6 @@ function Sheet(props: React.ComponentProps<typeof SheetPrimitive.Root>) {
   return <SheetPrimitive.Root data-slot="sheet" {...props} />
 }
 
-function SheetTrigger(props: React.ComponentProps<typeof SheetPrimitive.Trigger>) {
-  return <SheetPrimitive.Trigger data-slot="sheet-trigger" {...props} />
-}
-
 function SheetClose(props: React.ComponentProps<typeof SheetPrimitive.Close>) {
   return <SheetPrimitive.Close data-slot="sheet-close" {...props} />
 }
@@ -31,13 +27,13 @@ function SheetContent({ className, children, ...props }: React.ComponentProps<ty
     <SheetPrimitive.Portal>
       <SheetPrimitive.Overlay
         data-slot="sheet-overlay"
-        className="fixed inset-0 z-60 animate-fade-in bg-black/45 motion-reduce:animate-none"
+        className="fixed inset-0 z-45 animate-fade-in bg-night/45 motion-reduce:animate-none"
       />
       <SheetPrimitive.Content
         data-slot="sheet-content"
         aria-describedby={undefined}
         className={cn(
-          'fixed inset-y-0 right-0 z-60 flex max-h-dvh w-full max-w-105 animate-drawer-in flex-col border-l border-border bg-background outline-none motion-reduce:animate-none',
+          'fixed inset-y-0 right-0 z-45 flex max-h-dvh w-full max-w-105 animate-drawer-in flex-col border-l border-border bg-background outline-none motion-reduce:animate-none',
           className,
         )}
         {...props}
@@ -69,4 +65,4 @@ function SheetTitle({ className, ...props }: React.ComponentProps<typeof SheetPr
   return <SheetPrimitive.Title data-slot="sheet-title" className={cn('text-lg', className)} {...props} />
 }
 
-export { Sheet, SheetTrigger, SheetClose, SheetContent, SheetHeader, SheetTitle }
+export { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle }

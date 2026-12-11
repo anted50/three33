@@ -2,19 +2,22 @@ import { useState } from 'react'
 import { createFileRoute, Link, useRouter } from '@tanstack/react-router'
 import { z } from 'zod'
 import {
+  HEAD_ACTIONS,
+  ICON_BTN,
+  ICON_BTN_NEUTRAL,
+  MUTED,
+  NOTE,
+  PAGE_HEAD,
+  PAGE_TITLE,
+  STAT_LABEL,
+} from '~/components/admin-bits'
+import {
   AddBookingDialog,
   AppointmentBadge,
   BookingLoadFailed,
   RescheduleDialog,
   SourceBadge,
   bookingErrorText,
-  headActionsClass,
-  iconButtonClass,
-  iconButtonNeutralClass,
-  mutedClass,
-  noteClass,
-  pageHeadClass,
-  pageTitleClass,
   segButtonClass,
   segClass,
   sideActionsClass,
@@ -22,7 +25,6 @@ import {
   sideButtonClass,
   sideOkClass,
   sidePanelClass,
-  statLabelClass,
 } from '~/components/admin-booking'
 import { Alert } from '~/components/ui/alert'
 import { Button } from '~/components/ui/button'
@@ -152,7 +154,7 @@ function Bookings() {
       <div className="grid grid-cols-1 items-start gap-4 3xl:grid-cols-[minmax(0,1fr)_360px]">
         <Card>
           {appointments.length === 0 ? (
-            <p className={cn(mutedClass, 'p-(--gutter)')}>Энэ хугацаанд захиалга алга.</p>
+            <p className={cn(MUTED, 'p-(--gutter)')}>Энэ хугацаанд захиалга алга.</p>
           ) : (
             <AppointmentTable appointments={appointments} selectedId={selected?.id} onSelect={select} />
           )}
@@ -162,7 +164,7 @@ function Bookings() {
           <BookingDetail key={selected.id} appointment={selected} onClose={() => select(undefined)} />
         ) : (
           <Card className={cn(sidePanelClass, 'hidden 3xl:sticky 3xl:top-4 3xl:block')}>
-            <p className={mutedClass}>Захиалга сонгоход дэлгэрэнгүй энд гарна.</p>
+            <p className={MUTED}>Захиалга сонгоход дэлгэрэнгүй энд гарна.</p>
           </Card>
         )}
       </div>
@@ -174,10 +176,10 @@ function Bookings() {
 
 function BookingsHeader({ bookingFee, onAdd }: { bookingFee: number | null; onAdd: () => void }) {
   return (
-    <header className={pageHeadClass}>
+    <header className={PAGE_HEAD}>
       <div>
-        <h1 className={pageTitleClass}>Цаг захиалга</h1>
-        <p className={mutedClass}>
+        <h1 className={PAGE_TITLE}>Цаг захиалга</h1>
+        <p className={MUTED}>
           {bookingFee === null ? (
             <>
               Онлайн захиалга хаалттай. <Link to="/admin/services">Захиалгын төлбөр тохируулна уу</Link>.
@@ -187,7 +189,7 @@ function BookingsHeader({ bookingFee, onAdd }: { bookingFee: number | null; onAd
           )}
         </p>
       </div>
-      <div className={headActionsClass}>
+      <div className={HEAD_ACTIONS}>
         <Button asChild variant="outline" size="sm">
           <Link to="/admin/schedule">Хуваарь</Link>
         </Button>
@@ -214,19 +216,19 @@ function BookingStats({ appointments, from, to }: { appointments: Appointment[];
   return (
     <div className="mb-3 grid grid-cols-1 gap-3 md:grid-cols-3">
       <Card className={statCardClass}>
-        <p className={statLabelClass}>Баталгаажсан</p>
+        <p className={STAT_LABEL}>Баталгаажсан</p>
         <p className={statValueClass}>{booked.length}</p>
-        <p className={mutedClass}>{from === to ? dayTitle(from) : `${monthAndDay(from)} — ${monthAndDay(to)}`}</p>
+        <p className={MUTED}>{from === to ? dayTitle(from) : `${monthAndDay(from)} — ${monthAndDay(to)}`}</p>
       </Card>
       <Card className={statCardClass}>
-        <p className={statLabelClass}>Дараагийн захиалга</p>
+        <p className={STAT_LABEL}>Дараагийн захиалга</p>
         <p className={statValueClass}>{next ? slotTime(next.startsAt) : '—'}</p>
-        <p className={mutedClass}>{next ? `${dayTitle(localDateOf(new Date(next.startsAt)))} · ${next.customerName}` : 'Энэ хугацаанд алга'}</p>
+        <p className={MUTED}>{next ? `${dayTitle(localDateOf(new Date(next.startsAt)))} · ${next.customerName}` : 'Энэ хугацаанд алга'}</p>
       </Card>
       <Card className={statCardClass}>
-        <p className={statLabelClass}>Орсон урьдчилгаа</p>
+        <p className={STAT_LABEL}>Орсон урьдчилгаа</p>
         <p className={statValueClass}>{formatMnt(feesPaid)}</p>
-        <p className={mutedClass}>Харуулж буй онлайн захиалгаас</p>
+        <p className={MUTED}>Харуулж буй онлайн захиалгаас</p>
       </Card>
     </div>
   )
@@ -361,18 +363,18 @@ function AppointmentRow({ appointment: a, selected, onSelect }: { appointment: A
     <TableRow className={rowClass} data-selected={selected} data-status={a.status} onClick={onSelect}>
       <TableCell className="tabular-nums">
         <b>{slotTime(a.startsAt)}</b>
-        <span className={mutedClass}> – {slotTime(a.endsAt)}</span>
+        <span className={MUTED}> – {slotTime(a.endsAt)}</span>
       </TableCell>
       <TableCell>
         {/* A real link too, so keyboard users can open a row. */}
         <Link to="/admin/bookings" search={(prev) => ({ ...prev, id: a.id })} replace>
           {a.customerName}
         </Link>
-        <div className={cn(mutedClass, 'tabular-nums')}>{a.customerPhone}</div>
+        <div className={cn(MUTED, 'tabular-nums')}>{a.customerPhone}</div>
       </TableCell>
       <TableCell>
         {a.serviceName}
-        <div className={mutedClass}>{formatDuration(a.durationMinutes)}</div>
+        <div className={MUTED}>{formatDuration(a.durationMinutes)}</div>
       </TableCell>
       <TableCell>
         <SourceBadge source={a.source} />
@@ -468,13 +470,13 @@ function BookingDetailHead({ appointment: a, onClose }: { appointment: Appointme
   return (
     <CardHeader>
       <div>
-        <p className={statLabelClass}>{a.bookingNo}</p>
+        <p className={STAT_LABEL}>{a.bookingNo}</p>
         <h2 className="text-xl">{a.customerName}</h2>
       </div>
       {/* Close the panel and the status badge, close together. */}
       <div className="flex items-center justify-end gap-2">
         <AppointmentBadge status={a.status} />
-        <Button type="button" variant="outline" size="icon" className={cn(iconButtonClass, iconButtonNeutralClass)} aria-label="Хаах" title="Хаах" onClick={onClose}>
+        <Button type="button" variant="outline" size="icon" className={cn(ICON_BTN, ICON_BTN_NEUTRAL)} aria-label="Хаах" title="Хаах" onClick={onClose}>
           ×
         </Button>
       </div>
@@ -501,7 +503,7 @@ function BookingWhen({ appointment: a }: { appointment: Appointment }) {
         <div className="text-lg font-bold tabular-nums">
           {slotTime(a.startsAt)} — {slotTime(a.endsAt)}
         </div>
-        <div className={mutedClass}>
+        <div className={MUTED}>
           {dayTitle(date)} · {a.serviceName} · {formatDuration(a.durationMinutes)}
         </div>
       </div>
@@ -570,7 +572,7 @@ function BookingActions({
   onCancel: () => void
 }) {
   if (a.status === 'pending') {
-    return <p className={cn(noteClass, 'p-(--gutter)')}>Төлбөр орвол автоматаар баталгаажна; орохгүй бол хугацаа дуусахад устна.</p>
+    return <p className={cn(NOTE, 'p-(--gutter)')}>Төлбөр орвол автоматаар баталгаажна; орохгүй бол хугацаа дуусахад устна.</p>
   }
   if (a.status === 'cancelled') return null
   return (
@@ -581,10 +583,10 @@ function BookingActions({
       <Button type="button" variant="outline" className={sideButtonClass} disabled={busy || !a.customerEmail} onClick={onResend}>
         {busy ? '…' : 'Баталгаа дахин илгээх'}
       </Button>
-      <Button type="button" variant="outline" className={cn(sideButtonClass, 'border-danger-line text-danger')} disabled={busy} onClick={onCancel}>
+      <Button type="button" variant="outline-destructive" className={sideButtonClass} disabled={busy} onClick={onCancel}>
         Цуцлах
       </Button>
-      <p className={noteClass}>Цуцалбал цаг чөлөөлөгдөж, үйлчлүүлэгчид и-мэйл очно. Онлайн урьдчилгаа буцаагдахгүй.</p>
+      <p className={NOTE}>Цуцалбал цаг чөлөөлөгдөж, үйлчлүүлэгчид и-мэйл очно. Онлайн урьдчилгаа буцаагдахгүй.</p>
     </div>
   )
 }

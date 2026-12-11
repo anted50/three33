@@ -29,38 +29,38 @@ tokens themselves live in `src/styles/app.css` (`@theme`).
 
 ### Colour
 
-Semantic names first. The zinc/red/green/amber/blue steps exist for the few
-places that need a specific tint; they are the exact hex values the old CSS
-used (Tailwind's own OKLCH palette is switched off).
+Semantic names only — Tailwind's own OKLCH palette is switched off, and
+shadcn's semantic aliases (`background`, `foreground`, `card`, `primary`,
+`destructive`, `input`, `ring`) point at the canonical tokens via `var()`.
 
 | Token | Value | Use |
 |---|---|---|
-| `ink` / `foreground` / `primary` | #121212 | text, primary buttons |
+| `ink` (`foreground`, `primary`, `card-foreground`) | #121212 | text, primary buttons |
 | `ink-hover` | #2f2f33 | primary button hover |
 | `ink-soft` | #3f3f46 | secondary text |
-| `muted-foreground` (`muted`) | #71717a | captions, labels |
+| `ink-surface` / `ink-line` | #18181b / #27272a | dark-band surfaces, dividers, rich-text body |
+| `muted-foreground` | #71717a | captions, labels |
 | `faint` | #a1a1aa | placeholder, disabled text |
 | `line-strong` | #d4d4d8 | disabled fill, strong rules |
-| `border` / `input` | #e4e4e7 | every hairline |
+| `border` (`input`) | #e4e4e7 | every hairline |
 | `line-soft` | #f0f0f1 | table row dividers |
-| `surface` (`secondary`, `muted`, `accent`) | #f4f4f5 | tiles, hover fills |
+| `surface` | #f4f4f5 | tiles, hover fills |
 | `surface-2` | #fafafa | row hover, subtle panels |
-| `background` | #ffffff | page |
+| `background` (`white`, `card`, `primary-foreground`) | #ffffff | page |
 | `brand` (`ring`) | #d81f26 | live state, focus ring |
-| `brand-dark` / `brand-tint` / `brand-line` / `brand-light` | #b3161c / #fdf2f2 / #f6c6c8 / #f04148 | |
+| `brand-dark` / `brand-tint` / `brand-line` / `brand-light` / `brand-on-dark` | #b3161c / #fdf2f2 / #f6c6c8 / #f04148 / #f87171 | |
 | `danger` (`destructive`) / `danger-dark` / `danger-tint` / `danger-line` | #b91c1c / #991b1b / #fef2f2 / #fecaca | errors, destructive |
-| `ok` / `ok-dark` / `ok-tint` / `ok-line` | #15803d / #166534 / #f0fdf4 / #bbf7d0 | success |
+| `ok` / `ok-dark` / `ok-tint` / `ok-line` / `ok-line-strong` | #15803d / #166534 / #f0fdf4 / #bbf7d0 / #86efac | success, open schedule windows |
+| `ok-on-dark` / `ok-line-on-dark` | #4ade80 / #22c55e | success accents on dark bands |
 | `warn` / `warn-strong` / `warn-tint` / `warn-line` | #92400e / #b45309 / #fffbeb / #fde68a | waiting |
 | `info` / `info-tint` / `info-line` | #1d4ed8 / #eff6ff / #bfdbfe | delivered |
 | `night` | #080809 | photo bands and scrims, with `/NN` alpha |
-| `zinc-800`, `zinc-900` | #27272a, #18181b | dark bands |
-| `red-400`, `green-300`, `green-400`, `green-500` | #f87171, #86efac, #4ade80, #22c55e | accents on dark bands |
 | `white`, `black`, `transparent`, `current` | | |
 
 Alpha: `bg-white/92`, `bg-night/45`, `bg-ink/5`. Snap one-off greys to the
 nearest token: #fcfcfc → `surface-2`; #f0f0f2, #eeeeeb, #ececee → `line-soft`;
 #c4c4c8 → `line-strong`; #b4b4bb, #8a8a90 → `faint`; #767674, #6b6b69 →
-`muted-foreground`; #262626 → `zinc-800`; #0a0a0a → `ink`; #f5c2c4 →
+`muted-foreground`; #262626 → `ink-line`; #0a0a0a → `ink`; #f5c2c4 →
 `brand-line`; rgba(15,15,16,a) and rgba(0,0,0,a) → `night/a` or `black/a`;
 rgba(18,18,18,a) → `ink/a`.
 
@@ -142,17 +142,21 @@ area:
 | `--safe-bottom` | `env(safe-area-inset-bottom)` | sticky bars |
 | `--adm-bar` | 57px | admin top bar |
 | `--bk-dock` | 150px | booking phone dock |
-| `max-w-page` | 1200px | `.wrap` |
+| `max-w-page` | 1200px | `.wrap` (`WRAP` in `layout.tsx`) |
+| `max-w-copy` | 46ch | hero tagline & footer paragraphs |
 
 ### Radius, shadow, motion, layers
 
-`rounded-sm` and `rounded-md` are 2px (controls, badges), `rounded-lg` 3px
-(cards, dialogs), `rounded-xl` 4px (logos, photos), plus `rounded-full`.
-The home hero's four-stop scrim is `bg-scrim-side` (an `@utility` in
-app.css). Shadows: `shadow-card` and `shadow-card-hover` (product tiles), `shadow-panel` (dropdowns), `shadow-pop` (0 6px 20px black/18) and `ring-1 ring-inset
+`rounded-md` is 2px (controls, badges, chips), `rounded-lg` 3px (cards,
+dialogs), `rounded-xl` 4px (logos, photos), plus `rounded-none` and
+`rounded-full`. Custom `@utility` backgrounds in `app.css`: `bg-scrim-side`
+(hero four-stop scrim) and `bg-hour-grid` (schedule 48px hourly hairlines).
+Shadows: `shadow-card` and `shadow-card-hover` (product tiles), `shadow-panel`
+(dropdowns), `shadow-pop` (0 6px 20px black/18) and `ring-1 ring-inset
 ring-brand` for the selected-tile edge. Transitions default to `ease` and
-150ms. Z-index: `z-10` header pieces, `z-20` site header, `z-40/41` drawers,
-`z-50` dialogs, `z-60` toasts above dialogs.
+150ms. Z-index: `z-10` booking phone dock, `z-15` buybar & search panel,
+`z-20` site header, `z-40/41` back-to-top & admin sidebar/menu, `z-45` cart
+drawer (`Sheet`), `z-50` dialogs (`Dialog`/`AlertDialog`).
 
 ### Breakpoints
 
@@ -166,18 +170,18 @@ only on devices that can hover. `motion-reduce:` replaces the
 
 | Component | Replaces | Notes |
 |---|---|---|
-| `Button` | `.btn`, `.btn--ghost`, `.btn--danger`, `.btn--sm`, `.bk-bar` | variants `default` (ink), `outline` (ghost), `destructive`, `brand` (red), `light`, `link`; sizes `default` (48px, full width), `sm` (36px, auto), `bar` (52px, uppercase), `icon`. `asChild` for links. |
-| `Input`, `Textarea` | `.field input/textarea` | 48px, 16px text, brand focus outline. |
+| `Button` | `.btn`, `.btn--ghost`, `.btn--danger`, `.btn--sm`, `.bk-bar` | variants `default` (ink), `outline` (ghost), `outline-destructive`, `destructive`, `brand` (red), `light`, `link`; sizes `default` (48px, full width), `sm` (36px, auto), `bar` (52px, square, uppercase; 46px inside `data-density="compact"`), `icon`. `asChild` for links. |
+| `Input`, `Textarea` | `.field input/textarea` | variants `default` (rounded, brand focus ring), `sharp` (booking square frame, ink focus border, `aria-invalid` brand border); `inputSize`: `default` (48px), `md` (46px), `sm` (36px), `xs` (32px) — leaving native HTML `size` intact. |
 | `NativeSelect` | `.field select` | native `<select>`: keeps the phone picker. |
-| `Field`, `FieldLabel`, `FieldDescription` | `.field`, `.field > span`, `.field small` | `Field` is the `<label>`: caption, control, hint. |
-| `Badge` | `.badge2[data-tone]` | `tone`: wait, ok, done, blue, dead, warn. |
-| `Card*` | `.adm__card`, `.adm__cardhead` | |
+| `Field`, `FieldLabel`, `FieldDescription`, `FieldError` | `.field`, `.field > span`, `.field small` | `Field` is the `<label>`: caption, control, hint, inline error. |
+| `Badge` | `.badge2[data-tone]` | `tone`: `neutral`, `warn` (amber), `brand` (red), `ok` (green), `info` (blue), `muted` (grey), `danger` (destructive red). |
+| `Card*` | `.adm__card`, `.adm__cardhead` | `Card`, `CardHeader`, `CardTitle`, `CardContent`. |
 | `Table*` | `.adm__table` | phone scroller by default; `fit` keeps a real table; `wide` on a head/cell = `.adm__wide`. |
 | `Dialog*` | `.modal*` | Radix: focus trap, Esc, scroll lock. |
-| `AlertDialog*` | `ConfirmDialog` | |
-| `Sheet*` | `.drawer` (cart) | slides from the right. |
+| `AlertDialog*` | `ConfirmDialog` | uses `AlertDialogCancel`/`AlertDialogAction` so initial focus lands on Cancel. |
+| `Sheet*` | `.drawer` (cart) | slides from the right (`z-45`, `bg-night/45` scrim). |
 | `Breadcrumb*` | `.breadcrumb` | |
-| `Alert` | `.error` | `variant="destructive"`. |
+| `Alert` | `.error` | variants `destructive`, `brand`, `brand-sharp`, `neutral`. |
 | `Spinner` | `.spinner` | |
 
 Native `<input type="checkbox|radio">` stay native (browser default), so uncontrolled forms keep posting them. Domain widgets

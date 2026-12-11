@@ -1,5 +1,7 @@
 import {
   AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
@@ -47,12 +49,34 @@ export function ConfirmDialog({
         <AlertDialogDescription>{message}</AlertDialogDescription>
 
         <AlertDialogFooter>
-          <Button type="button" variant="outline" size="sm" disabled={busy} onClick={onCancel}>
-            {cancelLabel}
-          </Button>
-          <Button type="button" variant="destructive" size="sm" disabled={busy} onClick={onConfirm}>
-            {busy ? '…' : confirmLabel}
-          </Button>
+          <AlertDialogCancel asChild>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={busy}
+              onClick={(event) => {
+                event.preventDefault()
+                if (!busy) onCancel()
+              }}
+            >
+              {cancelLabel}
+            </Button>
+          </AlertDialogCancel>
+          <AlertDialogAction asChild>
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              disabled={busy}
+              onClick={(event) => {
+                event.preventDefault()
+                onConfirm()
+              }}
+            >
+              {busy ? '…' : confirmLabel}
+            </Button>
+          </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

@@ -1,8 +1,59 @@
 import { useState, type ReactNode } from 'react'
 import { RichTextEditor } from '~/components/rich-text-editor'
+import { Alert } from '~/components/ui/alert'
+import { Button } from '~/components/ui/button'
+import { Card } from '~/components/ui/card'
+import { Field, FieldDescription, FieldLabel } from '~/components/ui/field'
+import { Input } from '~/components/ui/input'
+import { NativeSelect } from '~/components/ui/native-select'
 import { assert } from '~/lib/assert'
 import { clearValidity, localizeValidity } from '~/lib/form-messages'
 import { SLUG_RE, slugify } from '~/lib/slugify'
+
+/*
+ * Class strings the admin catalogue pages share, kept beside the form they
+ * were first written for.
+ */
+
+/** Two fields side by side from `xl`, the wider one first. */
+export const colsClass =
+  'grid grid-cols-1 gap-4 pb-0 xl:grid-cols-[3fr_2fr] xl:items-start'
+
+/** A boxed group of fields for one variant, or one new category. */
+export const groupBoxClass =
+  'mb-4 rounded-md border border-border bg-surface-2 p-4'
+
+/* The SKU is generated, so it is shown rather than asked for: a read-only
+   line at the top of the row the admin can quote back to a supplier. */
+export const skuLineClass = 'mb-3 flex items-baseline gap-2 text-sm'
+
+export const skuCodeClass =
+  'rounded-md border border-border bg-surface-2 px-2 py-1 font-sans text-sm text-muted-foreground'
+
+/** Small print under a table cell or beside a count. */
+export const mutedClass = 'text-sm text-muted-foreground'
+
+/** A code or slug in a table cell: small, and allowed to break anywhere. */
+export const monoClass = 'text-xs break-all'
+
+/** The cell that holds a row's buttons, kept to the right. */
+export const actionsCellClass = 'text-right'
+
+/** Save, split and delete together in one cell, close, flush right. */
+export const rowActionsClass = 'flex items-center justify-end gap-2'
+
+/**
+ * The row-level delete: a 36px white square (size `icon`) that goes red on
+ * hover, so it reads as the destructive one. Goes on an outline Button.
+ */
+export const rowDeleteClass =
+  'font-normal tracking-normal text-muted-foreground hover:not-disabled:border-danger-line hover:not-disabled:bg-danger-tint hover:not-disabled:text-danger disabled:bg-background disabled:text-line-strong'
+
+/**
+ * A table whose cells are inputs. Their 36px height matches the save button
+ * and the delete square that share the row.
+ */
+export const inlineInputClass = 'h-9 w-auto px-2 tabular-nums'
 
 const PRODUCT_STATUSES = ['draft', 'active', 'archived'] as const
 
@@ -86,48 +137,49 @@ export function ProductForm({
 
   return (
     <>
-      {error && <p className="error">{error}</p>}
+      {error && <Alert className="mb-3">{error}</Alert>}
 
-      <form
-        className="adm__card adm__pad"
-        onInvalidCapture={localizeValidity}
-        onInput={clearValidity}
-        onSubmit={(event) => {
-          event.preventDefault()
-          if (busy) return
-          void submit(event.currentTarget)
-        }}
-      >
-        <NameFields
-          nameMn={nameMn}
-          nameEn={nameEn}
-          onNameMnChange={(value) => {
-            setNameMn(value)
-            if (!slugTouched) setSlug(slugify(value))
+      <Card className="mb-4 p-(--gutter)">
+        <form
+          onInvalidCapture={localizeValidity}
+          onInput={clearValidity}
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (busy) return
+            void submit(event.currentTarget)
           }}
-          onNameEnChange={(value) => {
-            setNameEn(value)
-            onNameEnChange?.(value)
-          }}
-        />
+        >
+          <NameFields
+            nameMn={nameMn}
+            nameEn={nameEn}
+            onNameMnChange={(value) => {
+              setNameMn(value)
+              if (!slugTouched) setSlug(slugify(value))
+            }}
+            onNameEnChange={(value) => {
+              setNameEn(value)
+              onNameEnChange?.(value)
+            }}
+          />
 
-        <SlugField
-          value={slug}
-          editable={slugEditable}
-          onChange={(value) => {
-            setSlugTouched(true)
-            setSlug(value)
-          }}
-        />
+          <SlugField
+            value={slug}
+            editable={slugEditable}
+            onChange={(value) => {
+              setSlugTouched(true)
+              setSlug(value)
+            }}
+          />
 
-        <UncontrolledFields categories={categories} initial={initial} />
+          <UncontrolledFields categories={categories} initial={initial} />
 
-        {children}
+          {children}
 
-        <button type="submit" className="btn" disabled={busy}>
-          {busy ? busyLabel : submitLabel}
-        </button>
-      </form>
+          <Button type="submit" disabled={busy}>
+            {busy ? busyLabel : submitLabel}
+          </Button>
+        </form>
+      </Card>
     </>
   )
 }
@@ -144,26 +196,26 @@ function NameFields({
   onNameEnChange: (value: string) => void
 }) {
   return (
-    <div className="adm__cols">
-      <label className="field">
-        <span>Нэр (МН)</span>
-        <input
+    <div className={colsClass}>
+      <Field>
+        <FieldLabel>Нэр (МН)</FieldLabel>
+        <Input
           name="nameMn"
           value={nameMn}
           required
           onChange={(e) => onNameMnChange(e.target.value)}
         />
-      </label>
+      </Field>
 
-      <label className="field">
-        <span>Нэр (EN)</span>
-        <input
+      <Field>
+        <FieldLabel>Нэр (EN)</FieldLabel>
+        <Input
           name="nameEn"
           value={nameEn}
           required
           onChange={(e) => onNameEnChange(e.target.value)}
         />
-      </label>
+      </Field>
     </div>
   )
 }
@@ -178,9 +230,9 @@ function SlugField({
   onChange: (value: string) => void
 }) {
   return (
-    <label className="field">
-      <span>Slug</span>
-      <input
+    <Field>
+      <FieldLabel>Slug</FieldLabel>
+      <Input
         name="slug"
         value={value}
         required
@@ -188,11 +240,15 @@ function SlugField({
         onChange={(e) => onChange(e.target.value)}
       />
       {editable ? (
-        <small>Нэрнээс автоматаар үүснэ, шаардлагатай бол засаж болно</small>
+        <FieldDescription>
+          Нэрнээс автоматаар үүснэ, шаардлагатай бол засаж болно
+        </FieldDescription>
       ) : (
-        <small>Slug бол бүтээгдэхүүний хаяг тул засах боломжгүй</small>
+        <FieldDescription>
+          Slug бол бүтээгдэхүүний хаяг тул засах боломжгүй
+        </FieldDescription>
       )}
-    </label>
+    </Field>
   )
 }
 
@@ -206,47 +262,47 @@ function UncontrolledFields({
 }) {
   return (
     <>
-      <div className="adm__cols">
-        <label className="field">
-          <span>Ангилал</span>
-          <select name="categoryId" defaultValue={initial.categoryId}>
+      <div className={colsClass}>
+        <Field>
+          <FieldLabel>Ангилал</FieldLabel>
+          <NativeSelect name="categoryId" defaultValue={initial.categoryId}>
             <option value="">—</option>
             {categories.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.nameMn}
               </option>
             ))}
-          </select>
-        </label>
+          </NativeSelect>
+        </Field>
 
-        <label className="field">
-          <span>Брэнд шугам</span>
-          <input name="brandLine" defaultValue={initial.brandLine} />
-        </label>
+        <Field>
+          <FieldLabel>Брэнд шугам</FieldLabel>
+          <Input name="brandLine" defaultValue={initial.brandLine} />
+        </Field>
       </div>
 
-      <div className="field">
-        <span>Тайлбар (МН)</span>
+      <div className="mb-4">
+        <FieldLabel>Тайлбар (МН)</FieldLabel>
         <RichTextEditor
           name="descriptionMn"
           initialValue={initial.descriptionMn}
           placeholder="Бүтээгдэхүүний тайлбар, найрлага, хэрэглэх заавар…"
         />
-        <small>
+        <FieldDescription>
           Догол мөр, цэгтэй жагсаалт, тод бичиглэл хадгалагдана
-        </small>
+        </FieldDescription>
       </div>
 
-      <label className="field">
-        <span>Төлөв</span>
-        <select name="status" defaultValue={initial.status}>
+      <Field>
+        <FieldLabel>Төлөв</FieldLabel>
+        <NativeSelect name="status" defaultValue={initial.status}>
           {PRODUCT_STATUSES.map((status) => (
             <option key={status} value={status}>
               {status}
             </option>
           ))}
-        </select>
-      </label>
+        </NativeSelect>
+      </Field>
     </>
   )
 }

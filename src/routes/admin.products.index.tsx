@@ -1,4 +1,15 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
+import { Badge } from '~/components/ui/badge'
+import { Button } from '~/components/ui/button'
+import { Card } from '~/components/ui/card'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '~/components/ui/table'
 import { formatMnt } from '~/lib/money'
 import { getProducts } from '~/lib/server/admin/admin'
 
@@ -16,72 +27,82 @@ function stockTone(stockQuantity: number): 'out' | 'low' | undefined {
   return undefined
 }
 
+/** The stock count's pill: plain, red when sold out, amber when running low. */
+const stockPillClass =
+  'rounded-lg border border-border px-2 py-0.5 text-3xs tracking-wider whitespace-nowrap text-ink-soft uppercase data-[tone=low]:border-warn-line data-[tone=low]:text-warn-strong data-[tone=out]:border-danger-line data-[tone=out]:text-danger'
+
+const mutedClass = 'text-sm text-muted-foreground'
+
 function Products() {
   const products = Route.useLoaderData()
 
   return (
     <>
-      <header className="adm__head">
-        <h1>Бүтээгдэхүүн</h1>
-        <div className="adm__headactions">
-          <span className="adm__muted">{products.length} бүтээгдэхүүн</span>
-          <Link to="/admin/products/new" className="btn btn--sm">
-            + Шинэ бүтээгдэхүүн
-          </Link>
+      <header className="mb-5 flex flex-wrap items-start justify-between gap-4">
+        <h1 className="text-3xl">Бүтээгдэхүүн</h1>
+        <div className="flex items-center gap-3.5">
+          <span className={mutedClass}>{products.length} бүтээгдэхүүн</span>
+          <Button asChild size="sm">
+            <Link to="/admin/products/new">+ Шинэ бүтээгдэхүүн</Link>
+          </Button>
         </div>
       </header>
 
-      <section className="adm__card">
-        <table className="adm__table adm__table--fit">
-          <thead>
-            <tr>
-              <th>Нэр</th>
-              <th className="adm__wide">Ангилал</th>
-              <th className="adm__wide">Хувилбар</th>
-              <th>Нөөц</th>
-              <th>Үнэ</th>
-              <th className="adm__wide">Төлөв</th>
-            </tr>
-          </thead>
-          <tbody>
+      <Card className="mb-4">
+        <Table fit>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Нэр</TableHead>
+              <TableHead wide>Ангилал</TableHead>
+              <TableHead wide>Хувилбар</TableHead>
+              <TableHead>Нөөц</TableHead>
+              <TableHead>Үнэ</TableHead>
+              <TableHead wide>Төлөв</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {products.length === 0 && (
-              <tr>
-                <td colSpan={6} className="adm__muted">
+              <TableRow>
+                <TableCell colSpan={6} className={mutedClass}>
                   Бүтээгдэхүүн алга.
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             )}
             {products.map((product) => (
-              <tr key={product.slug}>
-                <td>
+              <TableRow key={product.slug}>
+                <TableCell>
                   <Link
                     to="/admin/products/$slug"
                     params={{ slug: product.slug }}
                   >
                     {product.name}
                   </Link>
-                </td>
-                <td className="adm__muted adm__wide">{product.category ?? '—'}</td>
-                <td className="adm__wide">{product.variants}</td>
-                <td>
-                  <span className="pill" data-tone={stockTone(product.stock)}>
+                </TableCell>
+                <TableCell wide className={mutedClass}>
+                  {product.category ?? '—'}
+                </TableCell>
+                <TableCell wide>{product.variants}</TableCell>
+                <TableCell>
+                  <span
+                    className={stockPillClass}
+                    data-tone={stockTone(product.stock)}
+                  >
                     {product.stock}
                   </span>
-                </td>
-                <td className="adm__num">{formatMnt(product.minPrice)}</td>
-                <td className="adm__wide">
-                  <span
-                    className="badge2"
-                    data-tone={product.status === 'active' ? 'ok' : 'dead'}
-                  >
+                </TableCell>
+                <TableCell className="tabular-nums">
+                  {formatMnt(product.minPrice)}
+                </TableCell>
+                <TableCell wide>
+                  <Badge tone={product.status === 'active' ? 'ok' : 'dead'}>
                     {product.status}
-                  </span>
-                </td>
-              </tr>
+                  </Badge>
+                </TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
-      </section>
+          </TableBody>
+        </Table>
+      </Card>
     </>
   )
 }

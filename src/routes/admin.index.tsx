@@ -4,13 +4,17 @@ import { formatDate } from '~/lib/dates'
 import { formatMnt } from '~/lib/money'
 import { sizeSuffix } from '~/lib/product-name'
 import { getDashboard } from '~/lib/server/admin/admin'
-import { STATUS_LABEL } from '~/components/admin-bits'
+import { COLS, MUTED, NOWRAP, NUM, STATUS_LABEL } from '~/components/admin-bits'
 import {
   BarSpark,
   Donut,
   GoalBar,
   LineSpark,
 } from '~/components/admin-charts'
+import { Button } from '~/components/ui/button'
+import { Card, CardHeader, CardTitle } from '~/components/ui/card'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table'
+import { cn } from '~/lib/utils'
 
 export const Route = createFileRoute('/admin/')({
   loader: () => getDashboard(),
@@ -25,6 +29,23 @@ const BEST_SHOWN_MAX = 3
 /** At or under this many units a variant is flagged as running low. */
 const STOCK_LOW_MAX = 10
 
+/** "Бүгдийг үзэх" in a card's head: a compact black button that is a link. */
+const VIEW_ALL_CLASS = 'min-h-8 px-3 text-xs tracking-normal whitespace-nowrap'
+
+/** The stock count's pill: smaller type than a status badge, in capitals. */
+const STOCK_PILL_CLASS =
+  'rounded-lg border border-border px-2 py-0.5 text-3xs tracking-wider whitespace-nowrap text-ink-soft uppercase'
+
+/** The card's empty line. */
+const EMPTY_CLASS = cn(MUTED, 'p-(--gutter)')
+
+/** A metric card: shorter on a phone, so all three fit on about one screen. */
+const METRIC_CLASS = 'flex flex-col gap-3.5 px-(--gutter) py-4.5 md:gap-4.5 md:p-(--gutter)'
+
+const METRIC_SUB = 'text-2xs tracking-wider text-muted-foreground uppercase'
+
+const METRIC_VALUE = 'text-5xl leading-none font-bold tracking-tight whitespace-nowrap tabular-nums'
+
 function Dashboard() {
   const data = Route.useLoaderData()
 
@@ -32,12 +53,12 @@ function Dashboard() {
     <>
       <MetricCards data={data} />
 
-      <div className="adm__cols adm__cols--even">
+      <div className={cn(COLS, 'xl:grid-cols-[1fr_1fr]')}>
         <UpcomingBookings bookings={data.upcomingBookings} />
         <LatestBookings bookings={data.latestBookings} />
       </div>
 
-      <div className="adm__cols adm__cols--dash">
+      <div className={cn(COLS, 'xl:grid-cols-[1fr_2.4fr]')}>
         <BestSellers best={data.best} bestTotal={data.bestTotal} />
         <RecentOrders recent={data.recent} />
       </div>
@@ -50,44 +71,44 @@ function Dashboard() {
 /** Three metric cards across the top, per the frame. */
 function MetricCards({ data }: { data: DashboardData }) {
   return (
-    <div className="adm__stats">
-      <section className="adm__card metric">
-        <div className="metric__head">
+    <div className="mb-3 grid grid-cols-[1fr] gap-3 md:grid-cols-3">
+      <Card className={METRIC_CLASS}>
+        <div className="flex items-start justify-between gap-4">
           <div>
-            <h2>Нийт борлуулалт</h2>
-            <p className="metric__sub">ЭНЭ САР</p>
+            <CardTitle className="mb-1 text-lg">Нийт борлуулалт</CardTitle>
+            <p className={METRIC_SUB}>ЭНЭ САР</p>
           </div>
-          <p className="metric__value">{formatMnt(data.revenueThisMonth)}</p>
+          <p className={METRIC_VALUE}>{formatMnt(data.revenueThisMonth)}</p>
         </div>
         <BarSpark values={data.salesSeries} />
-      </section>
+      </Card>
 
-      <section className="adm__card metric">
-        <div className="metric__head">
+      <Card className={METRIC_CLASS}>
+        <div className="flex items-start justify-between gap-4">
           <div>
-            <h2>Хэрэглэгч</h2>
-            <p className="metric__sub">ЭНЭ САР</p>
+            <CardTitle className="mb-1 text-lg">Хэрэглэгч</CardTitle>
+            <p className={METRIC_SUB}>ЭНЭ САР</p>
           </div>
-          <p className="metric__value">{data.customersThisMonth}</p>
+          <p className={METRIC_VALUE}>{data.customersThisMonth}</p>
         </div>
         <LineSpark values={data.customerSeries} />
-      </section>
+      </Card>
 
-      <section className="adm__card metric">
-        <div className="metric__head">
+      <Card className={METRIC_CLASS}>
+        <div className="flex items-start justify-between gap-4">
           <div>
-            <h2>Захиалга</h2>
-            <p className="metric__sub">
+            <CardTitle className="mb-1 text-lg">Захиалга</CardTitle>
+            <p className={METRIC_SUB}>
               САРЫН ЗОРИЛТ : {data.orderGoal.toLocaleString('en-US')}
             </p>
           </div>
-          <p className="metric__value">{data.ordersThisMonth}</p>
+          <p className={METRIC_VALUE}>{data.ordersThisMonth}</p>
         </div>
-        <div className="metric__goal">
-          <p className="metric__left">{data.ordersLeft} үлдсэн</p>
+        <div className="mt-auto">
+          <p className="mb-2 text-xs text-muted-foreground">{data.ordersLeft} үлдсэн</p>
           <GoalBar value={data.ordersThisMonth} goal={data.orderGoal} />
         </div>
-      </section>
+      </Card>
     </div>
   )
 }
@@ -103,26 +124,35 @@ function BestSellers({
   const top = best.slice(0, BEST_SHOWN_MAX)
 
   return (
-    <section className="adm__card best">
-      <div className="best__head">
-        <h2>Шилдэг борлуулалт</h2>
-        <p className="metric__sub">ЭНЭ САР</p>
+    <Card className="mb-4 flex flex-col">
+      <div className="border-b border-border p-(--gutter)">
+        <CardTitle className="mb-1 text-lg">Шилдэг борлуулалт</CardTitle>
+        <p className={METRIC_SUB}>ЭНЭ САР</p>
       </div>
 
-      <div className="best__body">
-        <p className="best__total">
+      <div className="p-(--gutter)">
+        <p className="mb-4.5 text-4xl font-bold tracking-tighter tabular-nums">
           {formatMnt(bestTotal)}
-          <span>нийт борлуулалт</span>
+          {/* The label under the figure, in the metric cards' small capitals,
+              so a narrow column does not break "— нийт борлуулалт" across
+              three lines. */}
+          <span className="mt-1.5 block text-2xs font-normal tracking-wider text-muted-foreground uppercase">
+            нийт борлуулалт
+          </span>
         </p>
 
         {top.length === 0 ? (
-          <p className="adm__muted">Энэ сард борлуулалт хараахан алга.</p>
+          <p className={MUTED}>Энэ сард борлуулалт хараахан алга.</p>
         ) : (
           <>
-            <ul className="best__list">
+            {/* Pill rows, as in the frame. */}
+            <ul className="mb-5.5 flex flex-col gap-2">
               {top.map((row) => (
-                <li key={row.name}>
-                  {row.name} · <strong>{formatMnt(row.revenue)}</strong>
+                <li
+                  key={row.name}
+                  className="rounded-full border border-border px-3.5 py-1.5 text-sm text-ink-soft"
+                >
+                  {row.name} · <strong className="text-foreground tabular-nums">{formatMnt(row.revenue)}</strong>
                 </li>
               ))}
             </ul>
@@ -136,7 +166,7 @@ function BestSellers({
           </>
         )}
       </div>
-    </section>
+    </Card>
   )
 }
 
@@ -167,114 +197,114 @@ function BookingLink({ booking, children }: { booking: DashboardBooking; childre
 function UpcomingBookings({ bookings }: { bookings: DashboardBooking[] }) {
   const now = Date.now()
   return (
-    <section className="adm__card">
-      <div className="adm__cardhead">
-        <h2>Дараагийн цаг захиалга</h2>
-        <Link to="/admin/bookings" className="pillbtn">
-          Бүгдийг үзэх
-        </Link>
-      </div>
+    <Card className="mb-4">
+      <CardHeader>
+        <CardTitle>Дараагийн цаг захиалга</CardTitle>
+        <Button asChild size="sm" className={VIEW_ALL_CLASS}>
+          <Link to="/admin/bookings">Бүгдийг үзэх</Link>
+        </Button>
+      </CardHeader>
 
       {bookings.length === 0 ? (
-        <p className="adm__muted adm__pad">Дараагийн захиалга алга.</p>
+        <p className={EMPTY_CLASS}>Дараагийн захиалга алга.</p>
       ) : (
-        <table className="adm__table adm__table--fit">
-          <thead>
-            <tr>
-              <th>Цаг</th>
-              <th>Үйлчлүүлэгч</th>
-              <th className="adm__wide">Үйлчилгээ</th>
-            </tr>
-          </thead>
-          <tbody>
+        <Table fit>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Цаг</TableHead>
+              <TableHead>Үйлчлүүлэгч</TableHead>
+              <TableHead wide>Үйлчилгээ</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {bookings.map((b) => (
-              <tr key={b.id}>
-                <td className="adm__nowrap">
+              <TableRow key={b.id}>
+                <TableCell className={NOWRAP}>
                   {new Date(b.startsAt).getTime() <= now ? <strong>Одоо</strong> : whenLabel(b.startsAt)}
-                </td>
-                <td>
+                </TableCell>
+                <TableCell>
                   <BookingLink booking={b}>{b.customerName}</BookingLink>
-                  <div className="adm__muted">{b.customerPhone}</div>
-                </td>
-                <td className="adm__muted adm__wide">{b.serviceName}</td>
-              </tr>
+                  <div className={MUTED}>{b.customerPhone}</div>
+                </TableCell>
+                <TableCell wide className={MUTED}>{b.serviceName}</TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       )}
-    </section>
+    </Card>
   )
 }
 
 /** The newest bookings made, online or entered in admin, with their state now. */
 function LatestBookings({ bookings }: { bookings: DashboardBooking[] }) {
   return (
-    <section className="adm__card">
-      <div className="adm__cardhead">
-        <h2>Сүүлийн цаг захиалга</h2>
-        <Link to="/admin/bookings" search={{ show: 'all' }} className="pillbtn">
-          Бүгдийг үзэх
-        </Link>
-      </div>
+    <Card className="mb-4">
+      <CardHeader>
+        <CardTitle>Сүүлийн цаг захиалга</CardTitle>
+        <Button asChild size="sm" className={VIEW_ALL_CLASS}>
+          <Link to="/admin/bookings" search={{ show: 'all' }}>Бүгдийг үзэх</Link>
+        </Button>
+      </CardHeader>
 
       {bookings.length === 0 ? (
-        <p className="adm__muted adm__pad">Цаг захиалга алга.</p>
+        <p className={EMPTY_CLASS}>Цаг захиалга алга.</p>
       ) : (
-        <table className="adm__table adm__table--fit">
-          <thead>
-            <tr>
-              <th>Үйлчлүүлэгч</th>
-              <th>Цаг</th>
-              <th className="adm__wide">Эх сурвалж</th>
-              <th className="adm__wide">Төлөв</th>
-            </tr>
-          </thead>
-          <tbody>
+        <Table fit>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Үйлчлүүлэгч</TableHead>
+              <TableHead>Цаг</TableHead>
+              <TableHead wide>Эх сурвалж</TableHead>
+              <TableHead wide>Төлөв</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {bookings.map((b) => (
-              <tr key={b.id}>
-                <td>
+              <TableRow key={b.id}>
+                <TableCell>
                   <BookingLink booking={b}>{b.customerName}</BookingLink>
-                  <div className="adm__muted">{b.serviceName}</div>
-                </td>
-                <td className="adm__nowrap">{whenLabel(b.startsAt)}</td>
-                <td className="adm__muted adm__wide">{b.source === 'online' ? 'Онлайн' : 'Гараар'}</td>
-                <td className="adm__muted adm__wide">{b.status === 'cancelled' ? 'Цуцалсан' : 'Баталгаажсан'}</td>
-              </tr>
+                  <div className={MUTED}>{b.serviceName}</div>
+                </TableCell>
+                <TableCell className={NOWRAP}>{whenLabel(b.startsAt)}</TableCell>
+                <TableCell wide className={MUTED}>{b.source === 'online' ? 'Онлайн' : 'Гараар'}</TableCell>
+                <TableCell wide className={MUTED}>{b.status === 'cancelled' ? 'Цуцалсан' : 'Баталгаажсан'}</TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       )}
-    </section>
+    </Card>
   )
 }
 
 /** Recent orders, the wide right column. */
 function RecentOrders({ recent }: { recent: DashboardData['recent'] }) {
   return (
-    <section className="adm__card">
-      <div className="adm__cardhead">
-        <h2>Сүүлийн захиалга</h2>
-        <Link to="/admin/orders" className="pillbtn">
-          Бүгдийг үзэх
-        </Link>
-      </div>
+    <Card className="mb-4">
+      <CardHeader>
+        <CardTitle>Сүүлийн захиалга</CardTitle>
+        <Button asChild size="sm" className={VIEW_ALL_CLASS}>
+          <Link to="/admin/orders">Бүгдийг үзэх</Link>
+        </Button>
+      </CardHeader>
 
       {recent.length === 0 ? (
-        <p className="adm__muted adm__pad">Захиалга алга.</p>
+        <p className={EMPTY_CLASS}>Захиалга алга.</p>
       ) : (
-        <table className="adm__table adm__table--fit">
-          <thead>
-            <tr>
-              <th>Бараа</th>
-              <th className="adm__wide">Огноо</th>
-              <th>Дүн</th>
-              <th className="adm__wide">Төлөв</th>
-            </tr>
-          </thead>
-          <tbody>
+        <Table fit>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Бараа</TableHead>
+              <TableHead wide>Огноо</TableHead>
+              <TableHead>Дүн</TableHead>
+              <TableHead wide>Төлөв</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {recent.map((order) => (
-              <tr key={order.orderNo}>
-                <td>
+              <TableRow key={order.orderNo}>
+                <TableCell>
                   <Link
                     to="/admin/orders/$orderNo"
                     params={{ orderNo: order.orderNo }}
@@ -282,22 +312,22 @@ function RecentOrders({ recent }: { recent: DashboardData['recent'] }) {
                     {order.item ?? order.orderNo}
                   </Link>
                   {order.lines > 1 && (
-                    <span className="adm__muted"> +{order.lines - 1}</span>
+                    <span className={MUTED}> +{order.lines - 1}</span>
                   )}
-                </td>
-                <td className="adm__muted adm__wide">
+                </TableCell>
+                <TableCell wide className={MUTED}>
                   {formatDate(order.createdAt)}
-                </td>
-                <td className="adm__num">{formatMnt(order.total)}</td>
-                <td className="adm__muted adm__wide">
+                </TableCell>
+                <TableCell className={NUM}>{formatMnt(order.total)}</TableCell>
+                <TableCell wide className={MUTED}>
                   {STATUS_LABEL[order.status]}
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       )}
-    </section>
+    </Card>
   )
 }
 
@@ -307,31 +337,31 @@ function RecentOrders({ recent }: { recent: DashboardData['recent'] }) {
  */
 function LowStock({ lowStock }: { lowStock: DashboardData['lowStock'] }) {
   return (
-    <section className="adm__card">
-      <div className="adm__cardhead">
-        <h2>Дуусаж буй нөөц</h2>
-        <Link to="/admin/products" className="pillbtn">
-          Бүгд
-        </Link>
-      </div>
+    <Card className="mb-4">
+      <CardHeader>
+        <CardTitle>Дуусаж буй нөөц</CardTitle>
+        <Button asChild size="sm" className={VIEW_ALL_CLASS}>
+          <Link to="/admin/products">Бүгд</Link>
+        </Button>
+      </CardHeader>
 
       {/* The list is the lowest-stocked active variants, so it is only
           empty when the shop has nothing on sale at all. */}
       {lowStock.length === 0 ? (
-        <p className="adm__muted adm__pad">Идэвхтэй бараа алга.</p>
+        <p className={EMPTY_CLASS}>Идэвхтэй бараа алга.</p>
       ) : (
-        <table className="adm__table adm__table--fit">
-          <thead>
-            <tr>
-              <th>Бүтээгдэхүүн</th>
-              <th className="adm__wide">SKU</th>
-              <th>Үлдэгдэл</th>
-            </tr>
-          </thead>
-          <tbody>
+        <Table fit>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Бүтээгдэхүүн</TableHead>
+              <TableHead wide>SKU</TableHead>
+              <TableHead>Үлдэгдэл</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {lowStock.map((variant) => (
-              <tr key={variant.sku}>
-                <td>
+              <TableRow key={variant.sku}>
+                <TableCell>
                   <Link
                     to="/admin/products/$slug"
                     params={{ slug: variant.slug }}
@@ -339,24 +369,33 @@ function LowStock({ lowStock }: { lowStock: DashboardData['lowStock'] }) {
                     {variant.name}
                     {sizeSuffix(variant.name, variant.size)}
                   </Link>
-                </td>
-                <td className="adm__muted adm__mono adm__wide">{variant.sku}</td>
-                <td>
-                  <span className="pill" data-tone={stockTone(variant.stockQty)}>
+                </TableCell>
+                <TableCell wide className={cn(MUTED, 'text-xs break-all')}>{variant.sku}</TableCell>
+                <TableCell>
+                  <span className={cn(STOCK_PILL_CLASS, STOCK_PILL_TONE[stockTone(variant.stockQty)])}>
                     {variant.stockQty}
                   </span>
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       )}
-    </section>
+    </Card>
   )
 }
 
-function stockTone(stockQty: number): 'out' | 'low' | undefined {
+type StockTone = 'out' | 'low' | 'ok'
+
+/** Out of stock reads red, running low amber, healthy stays plain. */
+const STOCK_PILL_TONE: Record<StockTone, string> = {
+  out: 'border-danger-line text-danger',
+  low: 'border-warn-line text-warn-strong',
+  ok: '',
+}
+
+function stockTone(stockQty: number): StockTone {
   if (stockQty === 0) return 'out'
   if (stockQty <= STOCK_LOW_MAX) return 'low'
-  return undefined
+  return 'ok'
 }

@@ -103,7 +103,7 @@ export function SearchBox({
   }
 
   return (
-    <div className="search-box" ref={rootRef}>
+    <div className="relative" ref={rootRef}>
       <SearchField
         inputRef={inputRef}
         value={value}
@@ -184,6 +184,10 @@ function nextHighlight(index: number, step: 1 | -1, count: number): number {
 }
 
 /**
+ * The field: a plain one, ink on focus. Red is kept for the booking button
+ * alone, so search does not compete with it. Header and phone bar alike.
+ * Safari draws its own clear button on type=search; the × below is ours.
+ *
  * The input itself, as an ARIA combobox over the panel's listbox, plus the
  * × that clears it. Enter submits the form; SearchBox decides where it goes.
  */
@@ -212,7 +216,7 @@ function SearchField({
 }) {
   return (
     <form
-      className="search-box__field"
+      className="flex items-center gap-2 rounded-sm border border-border bg-white px-3 focus-within:border-ink"
       role="search"
       onSubmit={(event) => {
         event.preventDefault()
@@ -221,6 +225,7 @@ function SearchField({
     >
       <SearchIcon />
       <input
+        className="min-h-11.5 min-w-0 flex-1 bg-transparent text-lg outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none"
         ref={inputRef}
         type="search"
         value={value}
@@ -244,7 +249,7 @@ function SearchField({
       {value && (
         <button
           type="button"
-          className="search__clear"
+          className="px-0.5 py-1 text-3xl leading-none text-muted-foreground hover:text-brand"
           aria-label="Цэвэрлэх"
           onClick={() => {
             onType('')
@@ -257,6 +262,14 @@ function SearchField({
     </form>
   )
 }
+
+/**
+ * Laid over the page under the field, never pushing it down, and scrolling
+ * inside itself when the list is long. Below the sticky header (z-20) so the
+ * page search's list slides under it on scroll.
+ */
+const PANEL =
+  'absolute inset-x-0 top-full z-15 mt-1.5 animate-rise-in overflow-hidden rounded-sm border border-border bg-white shadow-panel motion-reduce:animate-none'
 
 /**
  * The dropdown under the field: a note while loading, on failure or when
@@ -287,8 +300,8 @@ function SearchPanel({
 
   if (found.status === 'error') {
     return (
-      <div className="search-box__panel">
-        <p className="search-box__note">
+      <div className={PANEL}>
+        <p className="px-3.5 py-4 text-sm text-muted-foreground">
           Хайлт амжилтгүй боллоо. Дахин оролдоно уу.
         </p>
       </div>
@@ -298,8 +311,8 @@ function SearchPanel({
   if (shown.length === 0) {
     const waiting = found.status !== 'ready'
     return (
-      <div className="search-box__panel">
-        <p className="search-box__note">
+      <div className={PANEL}>
+        <p className="px-3.5 py-4 text-sm text-muted-foreground">
           {waiting
             ? 'Хайж байна…'
             : `“${query}” хайлтад тохирох бүтээгдэхүүн олдсонгүй.`}
@@ -309,8 +322,8 @@ function SearchPanel({
   }
 
   return (
-    <div className="search-box__panel">
-      <ul className="search-box__list" id={listId} role="listbox">
+    <div className={PANEL}>
+      <ul className="m-0 max-h-[min(60vh,432px)] list-none overflow-y-auto overscroll-contain py-1" id={listId} role="listbox">
         {shown.map((product, index) => (
           <li
             key={product.slug}
@@ -321,29 +334,33 @@ function SearchPanel({
             <Link
               to="/products/$slug"
               params={{ slug: product.slug }}
-              className="search-box__item"
+              className="flex items-center gap-3 px-3 py-2 text-base data-[active=true]:bg-surface"
               data-active={index === highlighted}
               tabIndex={-1}
               onClick={onPick}
               onPointerEnter={() => onHighlight(index)}
             >
-              <span className="search-box__thumb">
+              <span className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-sm border border-border bg-white">
                 {product.imageUrl && (
-                  <img src={product.imageUrl} alt="" loading="lazy" />
+                  <img className="size-full object-contain" src={product.imageUrl} alt="" loading="lazy" />
                 )}
               </span>
-              <span className="search-box__name">
+              <span className="min-w-0 flex-1 truncate">
                 {product.name}
                 {sizeSuffix(product.name, product.size)}
               </span>
-              <span className="search-box__price">
+              <span className="shrink-0 font-semibold tabular-nums">
                 {product.totalStock > 0 ? formatMnt(product.fromPrice) : 'Дууссан'}
               </span>
             </Link>
           </li>
         ))}
       </ul>
-      <button type="button" className="search-box__all" onClick={onShowAll}>
+      <button
+        type="button"
+        className="block w-full border-t border-border px-3.5 py-3 text-left text-sm text-brand hover:bg-brand-tint"
+        onClick={onShowAll}
+      >
         Бүх үр дүн ({found.products.length}) →
       </button>
     </div>
@@ -415,7 +432,7 @@ function useCloseOnOutsidePointer({
 
 function SearchIcon() {
   return (
-    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden>
+    <svg className="shrink-0 text-muted-foreground" width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden>
       <circle cx="11" cy="11" r="7" stroke="currentColor" strokeWidth="1.8" />
       <path
         d="m20 20-3.5-3.5"

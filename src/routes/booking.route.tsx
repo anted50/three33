@@ -1,5 +1,4 @@
 import { createFileRoute, Outlet } from '@tanstack/react-router'
-import bookingCss from '~/styles/booking.css?url'
 
 /**
  * /booking — the customer's side of the booking API.
@@ -10,7 +9,6 @@ import bookingCss from '~/styles/booking.css?url'
 export const Route = createFileRoute('/booking')({
   head: () => ({
     meta: [{ title: 'Цаг захиалах — Three33 Barber' }],
-    links: [{ rel: 'stylesheet', href: bookingCss }],
   }),
   component: Outlet,
 })

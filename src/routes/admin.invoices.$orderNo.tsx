@@ -2,6 +2,21 @@ import { useEffect, useState } from 'react'
 import { formatDateTime } from '~/lib/dates'
 import { createFileRoute, Link, useRouter } from '@tanstack/react-router'
 import { CopyButton, StatusBadge } from '~/components/admin-bits'
+import {
+  colsClass,
+  hintClass,
+  monoClass,
+  mutedClass,
+  pageHeadClass,
+  pageTitleClass,
+  statLabelClass,
+} from '~/components/admin-booking'
+import { Alert } from '~/components/ui/alert'
+import { Button, buttonVariants } from '~/components/ui/button'
+import { Card, CardHeader, CardTitle } from '~/components/ui/card'
+import { Spinner } from '~/components/ui/spinner'
+import { Table, TableBody, TableCell, TableRow } from '~/components/ui/table'
+import { cn } from '~/lib/utils'
 import { assert } from '~/lib/assert'
 import { formatCountdown } from '~/lib/countdown'
 import { formatMnt } from '~/lib/money'
@@ -31,8 +46,8 @@ function InvoiceDetail() {
   if (!invoice) {
     return (
       <>
-        <header className="adm__head">
-          <h1>Нэхэмжлэх олдсонгүй</h1>
+        <header className={pageHeadClass}>
+          <h1 className={pageTitleClass}>Нэхэмжлэх олдсонгүй</h1>
         </header>
         <Link to="/admin/invoices">← Буцах</Link>
       </>
@@ -68,19 +83,19 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
 
   return (
     <>
-      <header className="adm__head">
+      <header className={pageHeadClass}>
         <div>
-          <p className="adm__muted">
+          <p className={mutedClass}>
             <Link to="/admin/invoices">Нэхэмжлэх</Link> ›
           </p>
-          <h1>{invoice.orderNo}</h1>
+          <h1 className={pageTitleClass}>{invoice.orderNo}</h1>
         </div>
         <StatusBadge status={invoice.status} />
       </header>
 
-      {error && <p className="error">{error}</p>}
+      {error && <Alert className="mb-3">{error}</Alert>}
 
-      <div className="adm__cols">
+      <div className={colsClass}>
         <PaymentCard invoice={invoice} now={now} busy={busy} onCancel={cancel} />
         <InvoiceLines invoice={invoice} />
       </div>
@@ -104,51 +119,46 @@ function PaymentCard({
   const provider = toInvoiceMethod(invoice.payment?.provider ?? 'qpay')
 
   return (
-    <section className="adm__card adm__pad invoice-pay">
-      <p className="adm__statlabel invoice-pay__method">
-        <img src={PAYMENT_METHOD_LOGOS[provider]} alt="" width={18} height={18} />
+    <Card className="mb-4 p-(--gutter) text-center">
+      <p className={cn(statLabelClass, 'inline-flex items-center gap-1.5')}>
+        <img src={PAYMENT_METHOD_LOGOS[provider]} alt="" width={18} height={18} className="object-contain" />
         {PAYMENT_METHOD_LABELS[provider]}
       </p>
-      <p className="invoice-pay__amount">{formatMnt(invoice.total)}</p>
+      <p className="mt-1 mb-3 text-5xl font-bold">{formatMnt(invoice.total)}</p>
 
       {pending && !expired && (
         <>
           <PaymentPrompt invoice={invoice} provider={provider} />
 
-          <p className="polling">
-            <span className="spinner" aria-hidden /> Төлбөр хүлээж байна… ·{' '}
+          <p className="flex items-center justify-center gap-2.5 pt-5 pb-1 text-base text-muted-foreground">
+            <Spinner aria-hidden /> Төлбөр хүлээж байна… ·{' '}
             <Countdown msLeft={invoice.expiresAt - now} />
           </p>
 
-          <button
-            type="button"
-            className="btn btn--sm btn--ghost"
-            disabled={busy}
-            onClick={onCancel}
-          >
+          <Button type="button" variant="outline" size="sm" disabled={busy} onClick={onCancel}>
             Нэхэмжлэх цуцлах
-          </button>
+          </Button>
         </>
       )}
 
       {pending && expired && (
-        <p className="adm__muted">
+        <p className={mutedClass}>
           Хугацаа дууссан. Удахгүй автоматаар цуцлагдана. Шинээр үүсгэнэ үү.
         </p>
       )}
 
       {!pending && invoice.payment?.paidAt && (
-        <p className="invoice-pay__paid">
+        <p className="font-semibold text-ok">
           ✓ Төлөгдсөн · {formatDateTime(invoice.payment.paidAt)}
         </p>
       )}
 
-      <p style={{ marginTop: 16 }}>
+      <p className="mt-4">
         <Link to="/admin/orders/$orderNo" params={{ orderNo: invoice.orderNo }}>
           Захиалгын дэлгэрэнгүй →
         </Link>
       </p>
-    </section>
+    </Card>
   )
 }
 
@@ -207,7 +217,7 @@ function PaymentPrompt({ invoice, provider }: { invoice: Invoice; provider: Invo
 
   if (provider === 'storepay') {
     return (
-      <p className="adm__muted">
+      <p className={mutedClass}>
         Нэхэмжлэх <strong>{invoice.address.phone}</strong> дугаар руу
         илгээгдлээ. Хэрэглэгч StorePay апп-аараа нэвтэрч баталгаажуулна.
       </p>
@@ -219,7 +229,7 @@ function PaymentPrompt({ invoice, provider }: { invoice: Invoice; provider: Invo
   return (
     <>
       <img
-        className="invoice-pay__qr"
+        className="mx-auto mb-3 block rounded-md border border-border bg-background p-2"
         src={`data:image/png;base64,${payload.qrImage}`}
         alt={`QPay QR ${invoice.orderNo}`}
         width={240}
@@ -227,7 +237,7 @@ function PaymentPrompt({ invoice, provider }: { invoice: Invoice; provider: Invo
       />
       {payload.shortUrl && (
         <CopyButton
-          className="btn btn--sm btn--ghost"
+          className={buttonVariants({ variant: 'outline', size: 'sm' })}
           label="Төлбөрийн холбоос хуулах"
           text={payload.shortUrl}
         />
@@ -238,42 +248,42 @@ function PaymentPrompt({ invoice, provider }: { invoice: Invoice; provider: Invo
 
 function InvoiceLines({ invoice }: { invoice: Invoice }) {
   return (
-    <section className="adm__card">
-      <div className="adm__cardhead">
-        <h2>Мөрүүд</h2>
-      </div>
-      <table className="adm__table">
-        <tbody>
+    <Card className="mb-4">
+      <CardHeader>
+        <CardTitle>Мөрүүд</CardTitle>
+      </CardHeader>
+      <Table>
+        <TableBody>
           {invoice.items.map((item, index) => (
-            <tr key={`${item.sku}-${index}`}>
-              <td>
+            <TableRow key={`${item.sku}-${index}`}>
+              <TableCell>
                 {item.name}
                 {item.sku !== 'CUSTOM' && (
                   <>
                     <br />
-                    <span className="adm__muted adm__mono">{item.sku}</span>
+                    <span className={cn(mutedClass, monoClass)}>{item.sku}</span>
                   </>
                 )}
-              </td>
-              <td>× {item.qty}</td>
-              <td className="adm__num">{formatMnt(item.unitPrice * item.qty)}</td>
-            </tr>
+              </TableCell>
+              <TableCell>× {item.qty}</TableCell>
+              <TableCell className="tabular-nums">{formatMnt(item.unitPrice * item.qty)}</TableCell>
+            </TableRow>
           ))}
-        </tbody>
-      </table>
-      <div className="adm__pad">
-        <div className="totals__row totals__row--grand">
+        </TableBody>
+      </Table>
+      <div className="p-(--gutter)">
+        <div className="mt-2 flex justify-between gap-3 border-t border-border pt-3 pb-1.5 text-xl">
           <span>Нийт</span>
           <strong>{formatMnt(invoice.total)}</strong>
         </div>
-        <p className="adm__muted adm__hint">
+        <p className={hintClass}>
           {formatDateTime(invoice.createdAt)}
           {invoice.createdBy ? ` · ${invoice.createdBy}` : ''}
           {invoice.address.phone ? ` · ${invoice.address.phone}` : ''}
           {invoice.note ? ` · ${invoice.note}` : ''}
         </p>
       </div>
-    </section>
+    </Card>
   )
 }
 

@@ -12,7 +12,6 @@ import { usePostHog } from '@posthog/react'
 import { assert } from '~/lib/assert'
 import { formatMnt } from '~/lib/money'
 import { sizeSuffix } from '~/lib/product-name'
-import { usePageScrollLock } from '~/lib/scroll-lock'
 import {
   addToCart,
   getCart,
@@ -35,6 +34,14 @@ import {
   PAYMENT_METHOD_MIN_TOTAL,
 } from '~/lib/payment-methods'
 import { clearValidity, localizeValidity } from '~/lib/form-messages'
+import { cn } from '~/lib/utils'
+import { ImagePlaceholder, QtyStepper } from '~/components/product-card'
+import { Alert } from '~/components/ui/alert'
+import { Button } from '~/components/ui/button'
+import { Field, FieldDescription, FieldLabel } from '~/components/ui/field'
+import { Input } from '~/components/ui/input'
+import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle } from '~/components/ui/sheet'
+import { Textarea } from '~/components/ui/textarea'
 
 /**
  * Cart as a slide-in drawer rather than a page.
@@ -99,10 +106,6 @@ function CartDrawer() {
   const [method, setMethod] = useState<ProviderName>('qpay')
   const order = useCreateOrder(closeCart)
 
-  useDrawerChrome(open, closeCart)
-
-  if (!open) return null
-
   const empty = !cart || cart.lines.length === 0
   const shipping = cart && rates ? shippingFor(cart.subtotal, rates) : null
   const total = (cart?.subtotal ?? 0) + (shipping ?? 0)
@@ -110,18 +113,21 @@ function CartDrawer() {
   const chosenMethod = chooseMethod(method, contents.methods, total)
 
   return (
-    <div className="drawer" role="dialog" aria-modal="true" aria-label="Сагс">
-      <button
-        type="button"
-        className="drawer__scrim"
-        aria-label="Хаах"
-        onClick={closeCart}
-      />
+    <Sheet open={open} onOpenChange={(next) => !next && closeCart()}>
+      <SheetContent
+        aria-label="Сагс"
+        // Focus starts on the panel itself, not the first button: nothing
+        // inside lights up with a focus ring the moment the drawer opens.
+        onOpenAutoFocus={(event) => {
+          event.preventDefault()
+          if (event.target instanceof HTMLElement) event.target.focus()
+        }}
+      >
+        <DrawerHead cart={cart} />
 
-      <aside className="drawer__panel">
-        <DrawerHead cart={cart} onClose={closeCart} />
-
-        <div className="drawer__body">
+        {/* Only the list scrolls, so the total and the checkout button stay
+            put. `contain` stops a swipe at the list's end scrolling the page. */}
+        <div className="flex-auto overflow-y-auto overscroll-contain px-(--gutter)">
           {contents.live && (
             <ResumeCheckout live={contents.live} onLeave={closeCart} />
           )}
@@ -160,39 +166,34 @@ function CartDrawer() {
             submitting={order.submitting}
           />
         )}
-      </aside>
-    </div>
+      </SheetContent>
+    </Sheet>
   )
 }
 
-function DrawerHead({
-  cart,
-  onClose,
-}: {
-  cart: CartView | null
-  onClose: () => void
-}) {
+/** The close button: a 44px touch target. A button, so dismissing is reachable by keyboard. */
+const closeButtonClass =
+  'inline-flex size-11 items-center justify-center rounded-md p-0 active:bg-surface'
+
+function DrawerHead({ cart }: { cart: CartView | null }) {
   return (
-    <header className="drawer__head">
-      <h2>Сагс{cart ? ` (${cart.itemCount})` : ''}</h2>
-      <button
-        type="button"
-        className="icon-btn"
-        aria-label="Хаах"
-        onClick={onClose}
-      >
-        <CloseIcon />
-      </button>
-    </header>
+    <SheetHeader>
+      <SheetTitle>Сагс{cart ? ` (${cart.itemCount})` : ''}</SheetTitle>
+      <SheetClose asChild>
+        <button type="button" className={closeButtonClass} aria-label="Хаах">
+          <CloseIcon />
+        </button>
+      </SheetClose>
+    </SheetHeader>
   )
 }
 
 /** Before the cart has arrived: a wait, or why it never will. */
 function CartLoading({ failed }: { failed: boolean }) {
   if (failed) {
-    return <p className="error">Сагсыг ачаалж чадсангүй. Дахин нээж үзнэ үү.</p>
+    return <Alert className="mb-3">Сагсыг ачаалж чадсангүй. Дахин нээж үзнэ үү.</Alert>
   }
-  return <p className="adm__muted drawer__state">Ачааллаж байна…</p>
+  return <p className="py-12 text-center text-sm text-muted-foreground">Ачааллаж байна…</p>
 }
 
 /**
@@ -289,23 +290,6 @@ function useDrawerContents(open: boolean) {
   return { cart, setCart, cartFailed, rates, live, methods, suggestions }
 }
 
-/** Escape closes the drawer, and the page behind it is locked while open. */
-function useDrawerChrome(open: boolean, closeCart: () => void) {
-  useEffect(() => {
-    if (!open) return
-
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') closeCart()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [open, closeCart])
-
-  // Without this, a swipe on the scrim, the drawer's head or foot, or its list
-  // once at an end, scrolls the product grid underneath on a phone.
-  usePageScrollLock(open)
-}
-
 /**
  * The way back to an abandoned QR. Without it a customer who closed the
  * payment page had nothing left pointing at it — no account, no order list,
@@ -319,21 +303,22 @@ function ResumeCheckout({
   onLeave: () => void
 }) {
   return (
-    <div className="drawer__resume">
-      <p>
+    <Alert variant="brand" className="mt-4">
+      <p className="mb-2.5">
         Төлөгдөөгүй захиалга <strong>{live.orderNo}</strong> ·{' '}
         {formatMnt(live.total)}
       </p>
-      <Link
-        to="/checkout/payment/$orderNo"
-        params={{ orderNo: live.orderNo }}
-        search={{ t: undefined }}
-        className="btn btn--ghost"
-        onClick={onLeave}
-      >
-        Төлбөрөө үргэлжлүүлэх
-      </Link>
-    </div>
+      <Button asChild variant="outline">
+        <Link
+          to="/checkout/payment/$orderNo"
+          params={{ orderNo: live.orderNo }}
+          search={{ t: undefined }}
+          onClick={onLeave}
+        >
+          Төлбөрөө үргэлжлүүлэх
+        </Link>
+      </Button>
+    </Alert>
   )
 }
 
@@ -348,16 +333,13 @@ function EmptyCart({
 }) {
   return (
     <>
-      <div className="drawer__state">
+      <div className="py-12 text-center text-muted-foreground">
         <p>Таны сагс хоосон байна.</p>
-        <Link
-          to="/products"
-          className="btn btn--ghost"
-          onClick={onLeave}
-          style={{ marginTop: 16 }}
-        >
-          Бүтээгдэхүүн үзэх
-        </Link>
+        <Button asChild variant="outline" className="mt-4">
+          <Link to="/products" onClick={onLeave}>
+            Бүтээгдэхүүн үзэх
+          </Link>
+        </Button>
       </div>
 
       {suggestions.length > 0 && (
@@ -413,8 +395,8 @@ function CartLines({
 
   return (
     <>
-      {changeError && <p className="error">{changeError}</p>}
-      <ul className="lines">
+      {changeError && <Alert className="mb-3">{changeError}</Alert>}
+      <ul>
         {lines.map((line) => (
           <CartLineItem
             key={line.variantId}
@@ -441,54 +423,43 @@ function CartLineItem({
   onLeave: () => void
 }) {
   return (
-    <li className="line">
-      <div className="line__media">
+    <li className="flex gap-3 border-b border-border py-4">
+      <div className="grid size-22 flex-none place-items-center overflow-hidden rounded-md bg-surface">
         {line.imageUrl ? (
           <img src={line.imageUrl} alt={line.productName} />
         ) : (
-          <span className="card__ph">{line.productName}</span>
+          <ImagePlaceholder name={line.productName} className="text-3xs" />
         )}
       </div>
 
-      <div className="line__body">
+      <div className="min-w-0 flex-1">
         <Link
           to="/products/$slug"
           params={{ slug: line.productSlug }}
-          className="line__name"
+          className="block font-medium"
           onClick={onLeave}
         >
           {line.productName}
           {sizeSuffix(line.productName, line.size)}
         </Link>
-        <p className="line__price">{formatMnt(line.unitPrice)}</p>
+        <p className="mt-0.5 text-sm text-muted-foreground">{formatMnt(line.unitPrice)}</p>
 
-        <div className="line__foot">
-          <div className="qty qty--sm">
-            <button
-              type="button"
-              onClick={() => onChange(line.qty - 1)}
-              disabled={busy}
-              aria-label="Хасах"
-            >
-              −
-            </button>
-            <span>{line.qty}</span>
-            <button
-              type="button"
-              onClick={() => onChange(line.qty + 1)}
-              disabled={busy || line.qty >= line.stockQty}
-              aria-label="Нэмэх"
-            >
-              +
-            </button>
-          </div>
+        <div className="mt-2.5 flex items-center justify-between gap-3">
+          <QtyStepper
+            size="sm"
+            qty={line.qty}
+            decDisabled={busy}
+            incDisabled={busy || line.qty >= line.stockQty}
+            onDec={() => onChange(line.qty - 1)}
+            onInc={() => onChange(line.qty + 1)}
+          />
 
           <strong>{formatMnt(line.lineTotal)}</strong>
         </div>
 
         <button
           type="button"
-          className="linkish"
+          className="bg-transparent p-0 pt-1.5 text-xs text-muted-foreground underline"
           onClick={() => onChange(0)}
           disabled={busy}
         >
@@ -524,13 +495,15 @@ function CheckoutForm({
       onSubmit={onSubmit}
       onInvalidCapture={localizeValidity}
       onInput={clearValidity}
-      className="form drawer__form"
+      // No border above: the last cart line's own bottom border is the
+      // divider, and a border here too drew two rules 4px apart.
+      className="pt-5 pb-1"
     >
-      <h3 className="drawer__form-title">Хүргэлтийн мэдээлэл</h3>
+      <h3 className="mb-3.5 text-base font-semibold">Хүргэлтийн мэдээлэл</h3>
 
-      <label className="field">
-        <span>Утас *</span>
-        <input
+      <Field>
+        <FieldLabel>Утас *</FieldLabel>
+        <Input
           name="phone"
           required
           inputMode="numeric"
@@ -539,17 +512,17 @@ function CheckoutForm({
           placeholder="99112233"
           autoComplete="tel"
         />
-        <small>8 оронтой дугаар</small>
-      </label>
+        <FieldDescription>8 оронтой дугаар</FieldDescription>
+      </Field>
 
-      <label className="field">
-        <span>И-мэйл</span>
-        <input name="email" type="email" autoComplete="email" />
-      </label>
+      <Field>
+        <FieldLabel>И-мэйл</FieldLabel>
+        <Input name="email" type="email" autoComplete="email" />
+      </Field>
 
-      <label className="field">
-        <span>Хаяг *</span>
-        <textarea
+      <Field>
+        <FieldLabel>Хаяг *</FieldLabel>
+        <Textarea
           name="address"
           required
           rows={3}
@@ -558,7 +531,7 @@ function CheckoutForm({
           placeholder="Дүүрэг, хороо, байр, орц, тоот. Хүргэлтийн жолооч олоход хангалттай бичнэ үү"
           autoComplete="street-address"
         />
-      </label>
+      </Field>
 
       {methods.length > 1 && (
         <PaymentMethodChoice
@@ -569,7 +542,7 @@ function CheckoutForm({
         />
       )}
 
-      {orderError && <p className="error">{orderError}</p>}
+      {orderError && <Alert className="mb-3">{orderError}</Alert>}
     </form>
   )
 }
@@ -648,18 +621,26 @@ function PaymentMethodChoice({
   const posthog = usePostHog()
 
   return (
-    <fieldset className="field field--method">
-      <legend>Төлбөрийн хэлбэр</legend>
-      <div className="method-options">
+    <fieldset className="mb-4 min-w-0 border-0 p-0">
+      <legend className="mb-1.5 p-0 text-sm">Төлбөрийн хэлбэр</legend>
+      <div className="grid grid-cols-2 gap-2">
         {methods.map((option) => {
           const allowed = meetsMinimum(option, total)
           const selected = chosenMethod === option
           return (
             <label
               key={option}
-              className={`field__radio${selected ? ' field__radio--selected' : ''}${allowed ? '' : ' field__radio--disabled'}`}
+              className={cn(
+                'relative flex min-h-12 cursor-pointer items-center gap-2 rounded-md border border-border bg-background px-3 py-2.5 text-base font-semibold focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring',
+                selected && 'border-brand ring-1 ring-brand ring-inset',
+                !allowed && 'cursor-not-allowed opacity-50',
+              )}
             >
+              {/* The tile's border is the selection indicator, so the radio
+                  itself is visually hidden: still in the tab order and read
+                  by screen readers. */}
               <input
+                className="pointer-events-none absolute m-0 size-px p-0 opacity-0"
                 type="radio"
                 name="method-choice"
                 checked={selected}
@@ -676,9 +657,10 @@ function PaymentMethodChoice({
                 alt=""
                 width={20}
                 height={20}
-                className="field__radio-logo"
+                // The QPay mark isn't square (189×200): contain keeps it from stretching.
+                className="shrink-0 rounded-xl object-contain"
               />
-              <span>{PAYMENT_METHOD_LABELS[option]}</span>
+              <span className="min-w-0">{PAYMENT_METHOD_LABELS[option]}</span>
             </label>
           )
         })}
@@ -687,10 +669,10 @@ function PaymentMethodChoice({
         const min = PAYMENT_METHOD_MIN_TOTAL[option]
         if (min === undefined || meetsMinimum(option, total)) return null
         return (
-          <small key={option}>
+          <FieldDescription key={option} className="mt-1.5">
             {PAYMENT_METHOD_LABELS[option]} {formatMnt(min)}-с дээш
             захиалгад боломжтой
-          </small>
+          </FieldDescription>
         )
       })}
     </fieldset>
@@ -711,32 +693,29 @@ function CartTotals({
   submitting: boolean
 }) {
   return (
-    <footer className="drawer__foot">
-      <div className="totals__row">
+    <footer className="flex-none border-t border-border bg-white px-(--gutter) pt-4 pb-[calc(--spacing(4)+var(--safe-bottom))]">
+      <div className={cn(totalsRow, 'py-1.5')}>
         <span>Дүн</span>
         <strong>{formatMnt(subtotal)}</strong>
       </div>
-      <div className="totals__row">
+      <div className={cn(totalsRow, 'py-1.5')}>
         <span>Хүргэлт</span>
         <strong>
           {shipping === null ? '…' : shipping === 0 ? 'Үнэгүй' : formatMnt(shipping)}
         </strong>
       </div>
-      <div className="totals__row totals__row--grand">
+      <div className={cn(totalsRow, 'mt-2 border-t border-border pt-3 pb-1.5 text-xl')}>
         <span>Нийт</span>
         <strong>{formatMnt(subtotal + (shipping ?? 0))}</strong>
       </div>
-      <button
-        type="submit"
-        form="drawer-checkout-form"
-        className="btn"
-        disabled={submitting}
-      >
+      <Button type="submit" form="drawer-checkout-form" className="mt-3" disabled={submitting}>
         {submitting ? 'Түр хүлээнэ үү…' : 'Төлбөр төлөх'}
-      </button>
+      </Button>
     </footer>
   )
 }
+
+const totalsRow = 'flex justify-between gap-3'
 
 /**
  * "Эрэлттэй бүтээгдэхүүн" under an empty cart: a few bestsellers, each with a
@@ -785,12 +764,16 @@ function CartSuggestions({
   }
 
   return (
-    <section className="suggest" aria-labelledby="suggest-title">
-      <h3 id="suggest-title" className="suggest__title">
+    <section className="border-t border-border pt-5 pb-2" aria-labelledby="suggest-title">
+      {/* Spaced capitals, like the category rail on /products. */}
+      <h3
+        id="suggest-title"
+        className="mb-1 text-xs font-semibold tracking-widest text-muted-foreground uppercase"
+      >
         Эрэлттэй бүтээгдэхүүн
       </h3>
-      {addError && <p className="error">{addError}</p>}
-      <ul className="suggest__list">
+      {addError && <Alert className="mb-3">{addError}</Alert>}
+      <ul>
         {suggestions.map((item) => (
           <SuggestionItem
             key={item.variantId}
@@ -819,11 +802,11 @@ function SuggestionItem({
 }) {
   const name = `${item.name}${sizeSuffix(item.name, item.size)}`
   return (
-    <li className="suggest__item">
+    <li className="flex items-center gap-3 border-b border-border py-3">
       <Link
         to="/products/$slug"
         params={{ slug: item.slug }}
-        className="suggest__media"
+        className="grid size-16 flex-none place-items-center overflow-hidden rounded-md bg-surface"
         onClick={onLeave}
         tabIndex={-1}
         aria-hidden
@@ -831,30 +814,38 @@ function SuggestionItem({
         {item.imageUrl ? (
           <img src={item.imageUrl} alt="" />
         ) : (
-          <span className="card__ph">{item.name}</span>
+          <ImagePlaceholder name={item.name} className="text-3xs" />
         )}
       </Link>
-      <div className="suggest__body">
+      <div className="min-w-0 flex-1">
         <Link
           to="/products/$slug"
           params={{ slug: item.slug }}
-          className="suggest__name"
+          className="block leading-snug font-medium hover:text-brand"
           onClick={onLeave}
         >
           {name}
         </Link>
-        <p className="suggest__price">{formatMnt(item.price)}</p>
+        <p className="mt-1 text-sm font-semibold tabular-nums">{formatMnt(item.price)}</p>
       </div>
-      <button
+      {/* The + wears the header's "Цаг захиалах" red, the one colour on the
+          page that means "do this". While one + is adding, the others wait,
+          visibly; the busy one stays full red with its spinner. */}
+      <Button
         type="button"
-        className="suggest__add"
+        variant="brand"
+        size="icon"
+        className={cn(
+          'size-10 flex-none transition disabled:cursor-default disabled:bg-brand active:not-disabled:scale-92',
+          adding !== null && adding !== item.variantId && 'disabled:opacity-40',
+        )}
         aria-label={`${name} сагсанд нэмэх`}
         aria-busy={adding === item.variantId}
         disabled={adding !== null}
         onClick={onAdd}
       >
-        {adding === item.variantId ? <Spinner /> : <PlusIcon />}
-      </button>
+        {adding === item.variantId ? <BusyArc /> : <PlusIcon />}
+      </Button>
     </li>
   )
 }
@@ -873,9 +864,9 @@ function PlusIcon() {
 }
 
 /** A quarter-arc that spins while a + tap is in flight. */
-function Spinner() {
+function BusyArc() {
   return (
-    <svg className="suggest__spin" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden>
+    <svg className="animate-spin-fast motion-reduce:[animation-duration:2s]" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden>
       <path
         d="M12 3a9 9 0 0 1 9 9"
         stroke="currentColor"

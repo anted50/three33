@@ -12,7 +12,33 @@ import {
   sendOrderReceiptNow,
   setOrderStatus,
 } from '~/lib/server/admin/admin'
-import { CopyButton, STATUS_LABEL, StatusBadge } from '~/components/admin-bits'
+import {
+  COLS,
+  CopyButton,
+  MUTED,
+  NUM,
+  PAGE_HEAD,
+  PAGE_TITLE,
+  STATUS_LABEL,
+  STAT_LABEL,
+  StatusBadge,
+} from '~/components/admin-bits'
+import { Alert } from '~/components/ui/alert'
+import { Button } from '~/components/ui/button'
+import { Card, CardHeader, CardTitle } from '~/components/ui/card'
+import { Table, TableBody, TableCell, TableRow } from '~/components/ui/table'
+import { cn } from '~/lib/utils'
+
+/** A panel of the page: bordered, with the gutter inside it. */
+const PANEL_CLASS = 'mb-4 p-(--gutter)'
+
+/** A row of the order's totals, label left, figure right. */
+const TOTALS_ROW_CLASS = 'flex justify-between gap-3 py-1.5'
+
+/** A row of the shipping list: a small label, then its value. */
+const SHIP_LABEL_CLASS = 'pt-0.5 text-xs text-muted-foreground'
+
+const SHIP_ROW_CLASS = 'grid grid-cols-[96px_1fr] gap-3 border-b border-line-soft py-2.5 text-base last:border-b-0'
 
 export const Route = createFileRoute('/admin/orders/$orderNo')({
   loader: ({ params }) => getOrderDetail({ data: { orderNo: params.orderNo } }),
@@ -75,8 +101,8 @@ function OrderDetail() {
   if (!order) {
     return (
       <>
-        <header className="adm__head">
-          <h1>Захиалга олдсонгүй</h1>
+        <header className={PAGE_HEAD}>
+          <h1 className={PAGE_TITLE}>Захиалга олдсонгүй</h1>
         </header>
         <Link to="/admin/orders">← Буцах</Link>
       </>
@@ -115,35 +141,35 @@ function OrderView({ order }: { order: Order }) {
 
   return (
     <>
-      <header className="adm__head">
+      <header className={PAGE_HEAD}>
         <div>
-          <p className="adm__muted">
+          <p className={MUTED}>
             <Link to="/admin/orders">Захиалга</Link> ›
           </p>
-          <h1>{order.orderNo}</h1>
+          <h1 className={PAGE_TITLE}>{order.orderNo}</h1>
         </div>
         <StatusBadge status={order.status} />
       </header>
 
-      {error && <p className="error">{error}</p>}
+      {error && <Alert className="mb-3">{error}</Alert>}
 
-      <section className="adm__card adm__pad">
-        <p className="adm__statlabel">Явц</p>
+      <Card className={PANEL_CLASS}>
+        <p className={STAT_LABEL}>Явц</p>
         <Track status={order.status} />
-      </section>
+      </Card>
 
       {moves.length > 0 && (
         <StatusMoves moves={moves} busy={busy} onMove={move} />
       )}
 
-      <div className="adm__cols">
+      <div className={COLS}>
         <OrderItems order={order} />
 
-        <section className="adm__card adm__pad">
+        <Card className={PANEL_CLASS}>
           <ShippingDetails order={order} />
           <PaymentDetails payment={order.payment} />
           <ReceiptSender order={order} />
-        </section>
+        </Card>
       </div>
     </>
   )
@@ -159,22 +185,23 @@ function StatusMoves({
   onMove: (status: SettableStatus) => void
 }) {
   return (
-    <section className="adm__card adm__pad">
-      <p className="adm__statlabel">Төлөв өөрчлөх</p>
-      <div className="adm__actions">
+    <Card className={PANEL_CLASS}>
+      <p className={STAT_LABEL}>Төлөв өөрчлөх</p>
+      <div className="mt-2.5 flex flex-wrap gap-2">
         {moves.map((next) => (
-          <button
+          <Button
             key={next}
             type="button"
-            className="btn btn--ghost btn--sm"
+            variant="outline"
+            size="sm"
             disabled={busy}
             onClick={() => onMove(next)}
           >
             {STATUS_LABEL[next]}
-          </button>
+          </Button>
         ))}
       </div>
-    </section>
+    </Card>
   )
 }
 
@@ -184,61 +211,71 @@ function Track({ status }: { status: OrderStatus }) {
   const reached = TRACK.findIndex((step) => step.status === status)
 
   return (
-    <div className="track">
-      {TRACK.map((step, index) => (
-        <div
-          key={step.status}
-          className="track__step"
-          data-done={!dead && index <= reached}
-          data-dead={dead}
-        >
-          <div className="track__bar" />
-          {step.label}
-        </div>
-      ))}
+    <div className="flex gap-1.5 pt-1 pb-3.5">
+      {TRACK.map((step, index) => {
+        const done = !dead && index <= reached
+        return (
+          <div
+            key={step.status}
+            className={cn(
+              'flex-1 text-center text-2xs text-muted-foreground',
+              done && 'font-semibold text-ink',
+            )}
+          >
+            <div
+              className={cn(
+                'mb-1.5 h-0.75 rounded-full bg-border',
+                dead && 'bg-line-strong',
+                done && 'bg-brand',
+              )}
+            />
+            {step.label}
+          </div>
+        )
+      })}
     </div>
   )
 }
 
 function OrderItems({ order }: { order: Order }) {
   return (
-    <section className="adm__card">
-      <div className="adm__cardhead">
-        <h2>Бараа</h2>
-      </div>
-      <table className="adm__table">
-        <tbody>
+    <Card className="mb-4">
+      <CardHeader>
+        <CardTitle>Бараа</CardTitle>
+      </CardHeader>
+      <Table>
+        <TableBody>
           {/* Keyed by position too: every custom invoice line has the SKU
               CUSTOM, so the SKU alone repeats within one order. */}
           {order.items.map((item, index) => (
-            <tr key={`${item.sku}-${index}`}>
-              <td>
+            <TableRow key={`${item.sku}-${index}`}>
+              <TableCell>
                 {item.name}
                 <br />
-                <span className="adm__muted">{item.sku}</span>
-              </td>
-              <td>× {item.qty}</td>
-              <td>{formatMnt(item.unitPrice * item.qty)}</td>
-            </tr>
+                <span className={MUTED}>{item.sku}</span>
+              </TableCell>
+              <TableCell>× {item.qty}</TableCell>
+              <TableCell>{formatMnt(item.unitPrice * item.qty)}</TableCell>
+            </TableRow>
           ))}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
 
-      <div className="adm__pad">
-        <div className="totals__row">
+      <div className="p-(--gutter)">
+        <div className={TOTALS_ROW_CLASS}>
           <span>Дүн</span>
           <strong>{formatMnt(order.subtotal)}</strong>
         </div>
-        <div className="totals__row">
+        <div className={TOTALS_ROW_CLASS}>
           <span>Хүргэлт</span>
           <strong>{formatShippingFee(order.shippingFee)}</strong>
         </div>
-        <div className="totals__row totals__row--grand">
+        <div className={cn(TOTALS_ROW_CLASS, 'mt-2 border-t border-border pt-3 text-xl')}>
           <span>Нийт</span>
           <strong>{formatMnt(order.total)}</strong>
         </div>
       </div>
-    </section>
+    </Card>
   )
 }
 
@@ -251,40 +288,46 @@ function ShippingDetails({ order }: { order: Order }) {
 
   return (
     <>
-      <p className="adm__statlabel">Хүргэлт</p>
+      <p className={STAT_LABEL}>Хүргэлт</p>
 
-      <dl className="ship">
+      {/*
+        The address is what actually gets a parcel to a door in Ulaanbaatar,
+        where there are no street numbers in the western sense: district,
+        khoroo and the building/entrance line all matter, so each is labelled
+        rather than run together into one blob.
+      */}
+      <dl>
         {address.name && (
-          <div className="ship__row">
-            <dt>Хүлээн авагч</dt>
+          <div className={SHIP_ROW_CLASS}>
+            <dt className={SHIP_LABEL_CLASS}>Хүлээн авагч</dt>
             <dd>{address.name}</dd>
           </div>
         )}
-        <div className="ship__row">
-          <dt>Утас</dt>
+        <div className={SHIP_ROW_CLASS}>
+          <dt className={SHIP_LABEL_CLASS}>Утас</dt>
           <dd>
-            <a href={`tel:+976${address.phone}`} className="ship__tel">
+            <a href={`tel:+976${address.phone}`} className="font-semibold tabular-nums">
               {address.phone}
             </a>
           </dd>
         </div>
-        <div className="ship__row">
-          <dt>Хаяг</dt>
-          <dd className="ship__addr">{formatAddress(address)}</dd>
+        <div className={SHIP_ROW_CLASS}>
+          <dt className={SHIP_LABEL_CLASS}>Хаяг</dt>
+          <dd className="whitespace-pre-wrap">{formatAddress(address)}</dd>
         </div>
-        <div className="ship__row">
-          <dt>Хүргэлт</dt>
-          <dd className="adm__num">{formatShippingFee(order.shippingFee)}</dd>
+        <div className={SHIP_ROW_CLASS}>
+          <dt className={SHIP_LABEL_CLASS}>Хүргэлт</dt>
+          <dd className={NUM}>{formatShippingFee(order.shippingFee)}</dd>
         </div>
         {address.email && (
-          <div className="ship__row">
-            <dt>И-мэйл</dt>
+          <div className={SHIP_ROW_CLASS}>
+            <dt className={SHIP_LABEL_CLASS}>И-мэйл</dt>
             <dd>{address.email}</dd>
           </div>
         )}
         {order.note && (
-          <div className="ship__row">
-            <dt>Тэмдэглэл</dt>
+          <div className={SHIP_ROW_CLASS}>
+            <dt className={SHIP_LABEL_CLASS}>Тэмдэглэл</dt>
             <dd>{order.note}</dd>
           </div>
         )}
@@ -295,8 +338,7 @@ function ShippingDetails({ order }: { order: Order }) {
         Retyping a Mongolian address by hand is where parcels go wrong.
       */}
       <CopyButton
-        className="ship__copy"
-        style={{ marginTop: 12 }}
+        className="mt-3 rounded-md border border-border bg-white px-2.5 py-1.5 text-xs text-ink-soft hover:border-brand hover:text-brand"
         label="Хаяг хуулах"
         text={[address.name, address.phone, formatAddress(address), order.orderNo]
           .filter(Boolean)
@@ -309,11 +351,9 @@ function ShippingDetails({ order }: { order: Order }) {
 function PaymentDetails({ payment }: { payment: Order['payment'] }) {
   return (
     <>
-      <p className="adm__statlabel" style={{ marginTop: 24 }}>
-        Төлбөр
-      </p>
+      <p className={cn(STAT_LABEL, 'mt-6')}>Төлбөр</p>
       {payment ? (
-        <p className="adm__muted adm__mono">
+        <p className={cn(MUTED, 'text-xs break-all')}>
           {payment.status} · {payment.provider}
           <br />
           invoice: {payment.invoiceId ?? '—'}
@@ -323,7 +363,7 @@ function PaymentDetails({ payment }: { payment: Order['payment'] }) {
           {payment.paidAt ? formatDateTime(payment.paidAt) : 'төлөгдөөгүй'}
         </p>
       ) : (
-        <p className="adm__muted">Төлбөрийн бичлэг алга.</p>
+        <p className={MUTED}>Төлбөрийн бичлэг алга.</p>
       )}
     </>
   )
@@ -358,20 +398,19 @@ function ReceiptSender({ order }: { order: Order }) {
 
   return (
     <>
-      <p className="adm__statlabel" style={{ marginTop: 24 }}>
-        Баримт
-      </p>
+      <p className={cn(STAT_LABEL, 'mt-6')}>Баримт</p>
       {receiptEmail ? (
         <>
-          <button
+          <Button
             type="button"
-            className="btn btn--ghost btn--sm"
+            variant="outline"
+            size="sm"
             disabled={mailBusy || !receiptReady}
             onClick={sendReceipt}
           >
             {mailBusy ? 'Илгээж байна…' : 'Баримт и-мэйлээр илгээх'}
-          </button>
-          <p className="adm__muted" style={{ marginTop: 8 }}>
+          </Button>
+          <p className={cn(MUTED, 'mt-2')}>
             {mailNote ??
               (receiptReady
                 ? `${receiptEmail} рүү илгээнэ.`
@@ -379,7 +418,7 @@ function ReceiptSender({ order }: { order: Order }) {
           </p>
         </>
       ) : (
-        <p className="adm__muted">
+        <p className={MUTED}>
           И-мэйл хаяг бүртгэгдээгүй тул баримт илгээх боломжгүй.
         </p>
       )}

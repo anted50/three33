@@ -168,7 +168,7 @@ function CategoriesTable({
   onRequestDelete: (categoryId: string) => void
 }) {
   return (
-    <Table>
+    <Table stackBelow="md">
       <TableHeader>
         <TableRow>
           <TableHead>Нэр (МН)</TableHead>
@@ -291,7 +291,7 @@ function CategoryRow({
 
   return (
     <TableRow>
-      <TableCell>
+      <TableCell label="Нэр (МН)" full>
         <Input
           inputSize="sm"
           className={inlineInputClass}
@@ -299,7 +299,7 @@ function CategoryRow({
           onChange={(e) => setNameMn(e.target.value)}
         />
       </TableCell>
-      <TableCell>
+      <TableCell label="Нэр (EN)" full>
         <Input
           inputSize="sm"
           className={inlineInputClass}
@@ -307,8 +307,8 @@ function CategoryRow({
           onChange={(e) => setNameEn(e.target.value)}
         />
       </TableCell>
-      <TableCell className={MONO}>{category.slug}</TableCell>
-      <TableCell>
+      <TableCell label="Slug" className={MONO}>{category.slug}</TableCell>
+      <TableCell label="Эрэмбэ">
         <Input
           inputSize="sm"
           className={inlineInputClass}
@@ -318,8 +318,8 @@ function CategoryRow({
           size={4}
         />
       </TableCell>
-      <TableCell className="tabular-nums">{category.productCount}</TableCell>
-      <TableCell className={actionsCellClass}>
+      <TableCell label="Бараа" className="tabular-nums">{category.productCount}</TableCell>
+      <TableCell full className={actionsCellClass}>
         <CategoryRowActions
           busy={busy}
           canSave={dirty}

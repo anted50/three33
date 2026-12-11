@@ -96,7 +96,7 @@ export function Numpad({
         ))}
       </div>
 
-      <div className="mt-3 grid grid-cols-[1fr_2fr] gap-2">
+      <div className="mt-3 grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-2">
         <Button type="button" variant="outline" disabled={digits === ''} onClick={() => setDigits('')}>
           Цэвэрлэх
         </Button>

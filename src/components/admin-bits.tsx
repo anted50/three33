@@ -46,7 +46,7 @@ export const STAT_LABEL = 'mb-2.5 text-2xs tracking-wider text-muted-foreground 
  * Columns of cards: one on a phone, 3fr 2fr from 1000px. Page-specific
  * ratios override the xl template.
  */
-export const COLS = 'grid grid-cols-1 gap-4 xl:grid-cols-[3fr_2fr] xl:items-start'
+export const COLS = 'grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] xl:items-start'
 
 /**
  * Small square icon button: row-level actions and page-forward chevrons. The

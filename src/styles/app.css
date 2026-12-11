@@ -344,6 +344,22 @@
     background-color: var(--color-background);
   }
 
+  /* iOS Safari draws date and time inputs at a built-in minimum width that
+     ignores width: 100%, so two side by side ran past a phone's edge and the
+     whole form scrolled sideways. Without the native appearance they take
+     their box's width like any input; the picker still opens on tap.
+     -webkit-touch-callout is iOS-only, so desktop keeps its picker icons. */
+  @supports (-webkit-touch-callout: none) {
+    input:is([type='date'], [type='time'], [type='datetime-local'], [type='month']) {
+      appearance: none;
+      min-width: 0;
+    }
+
+    input::-webkit-date-and-time-value {
+      text-align: start;
+    }
+  }
+
   h1,
   h2,
   h3 {

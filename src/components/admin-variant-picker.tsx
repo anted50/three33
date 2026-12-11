@@ -85,12 +85,15 @@ export function VariantPicker({
             onChange={(e) => setQuery(e.target.value)}
           />
 
-          <Table>
+          {/* `fit`, not a sideways scroller inside a dialog that already
+              scrolls down. A phone drops the SKU (the search still finds by
+              it) and keeps what a pick depends on: name, stock, price. */}
+          <Table fit>
             <TableHeader>
               <TableRow>
                 <TableHead />
                 <TableHead>Бараа</TableHead>
-                <TableHead>SKU</TableHead>
+                <TableHead wide>SKU</TableHead>
                 <TableHead>Нөөц</TableHead>
                 <TableHead>Үнэ</TableHead>
               </TableRow>
@@ -152,9 +155,9 @@ function PickerRow({
         {variant.productName}
         {variant.size ? ` · ${variant.size}` : ''}
       </TableCell>
-      <TableCell className="text-xs break-all">{variant.sku}</TableCell>
+      <TableCell wide className="text-xs break-all">{variant.sku}</TableCell>
       <TableCell className="tabular-nums">{variant.stockQty}</TableCell>
-      <TableCell className="tabular-nums">{formatMnt(variant.price)}</TableCell>
+      <TableCell className="whitespace-nowrap tabular-nums">{formatMnt(variant.price)}</TableCell>
     </TableRow>
   )
 }

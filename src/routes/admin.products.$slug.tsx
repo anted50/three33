@@ -336,7 +336,7 @@ function VariantTable({
   onRequestDelete: (variantId: string) => void
 }) {
   return (
-    <Table>
+    <Table stackBelow="md">
       <TableHeader>
         <TableRow>
           <TableHead>SKU</TableHead>
@@ -659,9 +659,9 @@ function VariantRow({
 
   return (
     <TableRow>
-      <TableCell className={MONO}>{variant.sku}</TableCell>
-      <TableCell>{variant.size ?? '—'}</TableCell>
-      <TableCell>
+      <TableCell label="SKU" className={MONO}>{variant.sku}</TableCell>
+      <TableCell label="Хэмжээ">{variant.size ?? '—'}</TableCell>
+      <TableCell label="Үнэ (₮)">
         <Input
           inputSize="sm"
           className={inlineInputClass}
@@ -671,7 +671,7 @@ function VariantRow({
           size={8}
         />
       </TableCell>
-      <TableCell>
+      <TableCell label="Нөөц">
         <Input
           inputSize="sm"
           className={inlineInputClass}
@@ -681,14 +681,14 @@ function VariantRow({
           size={5}
         />
       </TableCell>
-      <TableCell>
+      <TableCell label="Идэвхтэй">
         <input
           type="checkbox"
           checked={active}
           onChange={(e) => setActive(e.target.checked)}
         />
       </TableCell>
-      <TableCell className={actionsCellClass}>
+      <TableCell full className={actionsCellClass}>
         <VariantRowActions
           busy={busy}
           canSave={dirty}

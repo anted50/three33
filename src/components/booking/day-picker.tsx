@@ -137,7 +137,7 @@ export function MonthCalendar({ dates, open, selected, onSelect }: PickerProps) 
           </button>
         </div>
       </div>
-      <div className="grid grid-cols-[repeat(7,1fr)] gap-0.5 text-center" role="grid">
+      <div className="grid grid-cols-7 gap-0.5 text-center" role="grid">
         {['Да', 'Мя', 'Лх', 'Пү', 'Ба', 'Бя', 'Ня'].map((w) => (
           <span key={w} className="pt-1 pb-2.5 text-3xs tracking-wider text-muted-foreground uppercase">
             {w}

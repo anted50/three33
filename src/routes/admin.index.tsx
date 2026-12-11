@@ -53,12 +53,12 @@ function Dashboard() {
     <>
       <MetricCards data={data} />
 
-      <div className={cn(COLS, 'xl:grid-cols-[1fr_1fr]')}>
+      <div className={cn(COLS, 'xl:grid-cols-2')}>
         <UpcomingBookings bookings={data.upcomingBookings} />
         <LatestBookings bookings={data.latestBookings} />
       </div>
 
-      <div className={cn(COLS, 'xl:grid-cols-[1fr_2.4fr]')}>
+      <div className={cn(COLS, 'xl:grid-cols-[minmax(0,1fr)_minmax(0,2.4fr)]')}>
         <BestSellers best={data.best} bestTotal={data.bestTotal} />
         <RecentOrders recent={data.recent} />
       </div>
@@ -71,7 +71,7 @@ function Dashboard() {
 /** Three metric cards across the top, per the frame. */
 function MetricCards({ data }: { data: DashboardData }) {
   return (
-    <div className="mb-3 grid grid-cols-[1fr] gap-3 md:grid-cols-3">
+    <div className="mb-3 grid grid-cols-1 gap-3 md:grid-cols-3">
       <Card className={METRIC_CLASS}>
         <div className="flex items-start justify-between gap-4">
           <div>

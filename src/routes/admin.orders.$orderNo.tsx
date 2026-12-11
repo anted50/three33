@@ -38,7 +38,7 @@ const TOTALS_ROW_CLASS = 'flex justify-between gap-3 py-1.5'
 /** A row of the shipping list: a small label, then its value. */
 const SHIP_LABEL_CLASS = 'pt-0.5 text-xs text-muted-foreground'
 
-const SHIP_ROW_CLASS = 'grid grid-cols-[96px_1fr] gap-3 border-b border-line-soft py-2.5 text-base last:border-b-0'
+const SHIP_ROW_CLASS = 'grid grid-cols-[96px_minmax(0,1fr)] gap-3 border-b border-line-soft py-2.5 text-base last:border-b-0'
 
 export const Route = createFileRoute('/admin/orders/$orderNo')({
   loader: ({ params }) => getOrderDetail({ data: { orderNo: params.orderNo } }),

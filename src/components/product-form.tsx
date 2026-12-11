@@ -35,9 +35,11 @@ export const rowActionsClass = 'flex items-center justify-end gap-2'
 
 /**
  * A table whose cells are inputs. Their 36px height matches the save button
- * and the delete square that share the row.
+ * and the delete square that share the row. They fill their cell (the Input's
+ * own w-full) rather than sizing from `size`: twenty characters per name
+ * field made the table wider than its card on a tablet, cut off at the edge.
  */
-export const inlineInputClass = 'w-auto tabular-nums'
+export const inlineInputClass = 'tabular-nums'
 
 const PRODUCT_STATUSES = ['draft', 'active', 'archived'] as const
 

@@ -321,15 +321,17 @@ function AppointmentTable({
   onSelect: (id: string) => void
 }) {
   const today = todayUb()
+  // A phone keeps time, client and service. Source is in the row's panel,
+  // and status is both the filter above and the row's grey strike-through.
   return (
-    <Table>
+    <Table fit>
       <TableHeader>
         <TableRow>
           <TableHead>Цаг</TableHead>
           <TableHead>Үйлчлүүлэгч</TableHead>
           <TableHead>Үйлчилгээ</TableHead>
-          <TableHead>Эх сурвалж</TableHead>
-          <TableHead>Төлөв</TableHead>
+          <TableHead wide>Эх сурвалж</TableHead>
+          <TableHead wide>Төлөв</TableHead>
         </TableRow>
       </TableHeader>
       {[...groupByDay(appointments)].map(([day, rows]) => (
@@ -376,10 +378,10 @@ function AppointmentRow({ appointment: a, selected, onSelect }: { appointment: A
         {a.serviceName}
         <div className={MUTED}>{formatDuration(a.durationMinutes)}</div>
       </TableCell>
-      <TableCell>
+      <TableCell wide>
         <SourceBadge source={a.source} />
       </TableCell>
-      <TableCell>
+      <TableCell wide>
         <AppointmentBadge status={a.status} />
       </TableCell>
     </TableRow>
@@ -522,7 +524,7 @@ const kvDescClass = 'm-0 border-b border-border px-(--gutter) py-2.5 text-right 
 
 function BookingFacts({ appointment: a }: { appointment: Appointment }) {
   return (
-    <dl className="m-0 grid grid-cols-[auto_1fr] text-sm">
+    <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] text-sm">
       <dt className={kvTermClass}>Утас</dt>
       <dd className={kvDescClass}>
         <a href={`tel:+976${a.customerPhone}`} className="tabular-nums">

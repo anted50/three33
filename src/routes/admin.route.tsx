@@ -75,7 +75,7 @@ export const Route = createFileRoute('/admin')({
  * (the `adm-collapsed:` variant, keyed off <html data-adm-side>).
  */
 const SHELL_CLASS =
-  'grid min-h-screen grid-cols-[1fr] grid-rows-[auto_1fr] bg-white text-ink [--adm-bar:57px] max-lg:[--gutter:12px] lg:grid-cols-[236px_1fr] lg:grid-rows-[auto] lg:transition-[grid-template-columns] lg:duration-200 motion-reduce:transition-none adm-collapsed:lg:grid-cols-[64px_1fr]'
+  'grid min-h-screen grid-cols-1 grid-rows-[auto_1fr] bg-white text-ink [--adm-bar:57px] max-lg:[--gutter:12px] lg:grid-cols-[236px_minmax(0,1fr)] lg:grid-rows-[auto] lg:transition-[grid-template-columns] lg:duration-200 motion-reduce:transition-none adm-collapsed:lg:grid-cols-[64px_minmax(0,1fr)]'
 
 /**
  * Phones: one bar, pinned to the top, with the logo and a burger that names

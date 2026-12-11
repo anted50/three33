@@ -378,7 +378,7 @@ function CatalogItem({
   return (
     <button
       type="button"
-      className="group grid min-h-14.5 w-full grid-cols-[1fr_auto_40px] items-center gap-x-3.5 gap-y-0.5 border-b border-line-soft px-(--gutter) py-2.5 text-left transition-colors hover:not-disabled:bg-surface-2 active:not-disabled:bg-surface disabled:cursor-not-allowed disabled:opacity-45 data-[picked=true]:bg-brand-tint data-[picked=true]:disabled:opacity-70"
+      className="group grid min-h-14.5 w-full grid-cols-[minmax(0,1fr)_auto_40px] items-center gap-x-3.5 gap-y-0.5 border-b border-line-soft px-(--gutter) py-2.5 text-left transition-colors hover:not-disabled:bg-surface-2 active:not-disabled:bg-surface disabled:cursor-not-allowed disabled:opacity-45 data-[picked=true]:bg-brand-tint data-[picked=true]:disabled:opacity-70"
       data-picked={count > 0}
       disabled={soldOut || count >= variant.stockQty}
       onClick={onAdd}

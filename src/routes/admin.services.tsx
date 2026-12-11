@@ -56,18 +56,21 @@ function Services() {
       {/* Full width: seven editable columns don't fit beside a side panel. */}
       <div className="grid grid-cols-1 gap-4">
         <Card>
-          {/* From 900px fixed columns, so the inputs fill their cell instead of
-              pushing the save button out of the card. */}
-          <Table className="lg:table-fixed">
+          {/* Seven inputs are too many to edit beside the sidebar until
+              1100px, so below that each service is a stacked form. From
+              there fixed columns, so the inputs fill their cell instead of
+              pushing the save button out of the card; the button's column a
+              fixed 120px (its label's width), the description what is left. */}
+          <Table stackBelow="2xl" className="2xl:table-fixed">
             <TableHeader>
               <TableRow>
-                <TableHead className="lg:w-1/5">Нэр</TableHead>
-                <TableHead className="lg:w-3/10">Тайлбар</TableHead>
-                <TableHead className="lg:w-11/100">Хугацаа (мин)</TableHead>
-                <TableHead className="lg:w-12/100">Үнэ (₮)</TableHead>
-                <TableHead className="lg:w-8/100">Эрэмбэ</TableHead>
-                <TableHead className="lg:w-9/100">Идэвхтэй</TableHead>
-                <TableHead className="lg:w-1/10" />
+                <TableHead className="2xl:w-1/5">Нэр</TableHead>
+                <TableHead>Тайлбар</TableHead>
+                <TableHead className="2xl:w-11/100">Хугацаа (мин)</TableHead>
+                <TableHead className="2xl:w-12/100">Үнэ (₮)</TableHead>
+                <TableHead className="2xl:w-8/100">Эрэмбэ</TableHead>
+                <TableHead className="2xl:w-9/100">Идэвхтэй</TableHead>
+                <TableHead className="2xl:w-30" />
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -173,29 +176,29 @@ function ServiceRow({ service }: { service: AdminService }) {
   return (
     <>
       <TableRow data-inactive={!service.isActive}>
-        <TableCell>
+        <TableCell label="Нэр" full>
           <Input inputSize="sm" className={cellInput} value={name} onChange={(e) => setName(e.target.value)} aria-label="Нэр" />
         </TableCell>
-        <TableCell>
+        <TableCell label="Тайлбар" full>
           <Input inputSize="sm" className={cellInput} value={description} onChange={(e) => setDescription(e.target.value)} aria-label="Тайлбар" placeholder="—" />
         </TableCell>
-        <TableCell>
+        <TableCell label="Хугацаа (мин)">
           <Input inputSize="sm" className={cellInput} value={minutes} inputMode="numeric" size={4} onChange={(e) => setMinutes(e.target.value)} aria-label="Хугацаа" />
           <div className={HINT}>{Number(minutes) > 0 ? formatDuration(Number(minutes)) : ''}</div>
         </TableCell>
-        <TableCell>
+        <TableCell label="Үнэ (₮)">
           <Input inputSize="sm" className={cellInput} value={price} inputMode="numeric" size={8} onChange={(e) => setPrice(e.target.value)} aria-label="Үнэ" placeholder="—" />
         </TableCell>
-        <TableCell>
+        <TableCell label="Эрэмбэ">
           <Input inputSize="sm" className={cellInput} value={sortOrder} inputMode="numeric" size={3} onChange={(e) => setSortOrder(e.target.value)} aria-label="Эрэмбэ" />
         </TableCell>
-        <TableCell>
+        <TableCell label="Идэвхтэй">
           <label className="inline-flex cursor-pointer items-center gap-1.5 text-sm">
             <input type="checkbox" checked={service.isActive} disabled={busy} onChange={(e) => save({ isActive: e.target.checked })} />
             <span>{service.isActive ? 'Тийм' : 'Үгүй'}</span>
           </label>
         </TableCell>
-        <TableCell className="text-right">
+        <TableCell full className="text-right">
           <Button type="button" size="sm" disabled={!edited || busy} onClick={() => save(patch)}>
             {busy ? '…' : 'Хадгалах'}
           </Button>

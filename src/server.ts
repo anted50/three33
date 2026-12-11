@@ -1,5 +1,6 @@
 import handler from '@tanstack/react-start/server-entry'
 import { ApiError } from '~/lib/server/api/errors'
+import { healthResponse } from '~/lib/server/health'
 import { type JobName, runJob } from '~/lib/server/jobs'
 
 /**
@@ -77,7 +78,9 @@ export default {
   // Not `fetch: handler.fetch` — its second parameter is TanStack's request
   // options, and Workers would pass `env` there. Bindings are read through
   // process.env (nodejs_compat) instead.
-  fetch: (request) => wwwToApex(request) ?? handler.fetch(request),
+  // Status checks first, ahead of even the www redirect: a probe must get
+  // its 200 from any hostname, never a Location header (health.ts).
+  fetch: (request) => healthResponse(request) ?? wwwToApex(request) ?? handler.fetch(request),
 
   async scheduled(controller, _env, ctx) {
     ctx.waitUntil(runScheduled(controller.cron))

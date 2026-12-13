@@ -21,7 +21,7 @@ export const Route = createFileRoute('/')({
 
 function LinkHome() {
   return (
-    <main className="flex min-h-dvh flex-col bg-ink text-white selection:bg-white selection:text-ink split:grid split:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+    <main data-link-home className="flex min-h-dvh flex-col bg-ink text-white selection:bg-white selection:text-ink split:grid split:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       <div className="relative split:flex split:flex-col split:justify-end split:overflow-hidden">
         <BoardPhoto />
         {/* Stacked, the name is pulled up over the photo's faded foot. In two

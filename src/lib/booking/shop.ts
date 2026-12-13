@@ -9,6 +9,6 @@ export const SHOP = {
   /** What a tap copies: unspaced, because not every dialler parses the spaced form. */
   phoneCopy: '+97699141630',
   /** The only social account the site links: the link page and the footer. */
-  instagramHandle: '@uppercutdeluxe_mongolia',
-  instagramUrl: 'https://www.instagram.com/uppercutdeluxe_mongolia',
+  instagramHandle: '@three33barber',
+  instagramUrl: 'https://www.instagram.com/three33barber',
 } as const

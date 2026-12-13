@@ -355,7 +355,7 @@ function AdminSidebar({
         </button>
 
         <Link
-          to="/"
+          to="/shop"
           className="flex gap-2 px-(--gutter) py-4 text-sm whitespace-nowrap text-muted-foreground hover:text-brand lg:p-0 adm-collapsed:lg:justify-center"
           title={sideCollapsed ? 'Дэлгүүр рүү' : undefined}
         >

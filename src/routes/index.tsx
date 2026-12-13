@@ -1,127 +1,152 @@
+import type { ReactNode } from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { HeroPhoto } from '~/components/hero-photo'
-import { Page, ProductsIcon, WRAP } from '~/components/layout'
-import { ProductCard } from '~/components/product-card'
+import { ArrowRight, PhoneIcon, ScissorsIcon } from '~/components/booking/icons'
+import { ProductsIcon } from '~/components/layout'
+import { Logo } from '~/components/logo'
+import { CopiedIcon, CopyIcon, usePhoneCopy } from '~/components/phone-copy'
 import { Button } from '~/components/ui/button'
-import { listProducts } from '~/lib/server/products/queries'
+import { SHOP } from '~/lib/booking/shop'
 
 /**
- * Products only, no categories: the home page has no category nav of its own
- * any more (the chip row under the hero was a second copy of the catalogue's),
- * so there is nothing here to feed with them.
+ * The site's root: the page the Instagram profile links to. It asks one
+ * question, what did you come for, and sends the visitor straight there. The
+ * shop's own home page is /shop.
+ *
+ * No site header or footer: search, the cart and the address are a second set
+ * of choices beside the four this page exists to offer.
  */
 export const Route = createFileRoute('/')({
-  loader: async () => ({
-    products: await listProducts({ data: {} }),
-  }),
-  component: Home,
+  component: LinkHome,
 })
 
-/** Products featured on the home page; the rest are one tap away on /products. */
-const FEATURED_COUNT_MAX = 8
-
-function Home() {
-  const { products } = Route.useLoaderData()
-  const featured = products.slice(0, FEATURED_COUNT_MAX)
-
+function LinkHome() {
   return (
-    <Page>
-      {/*
-        The band directly under the white header, carrying the shop's own
-        photograph: it gives the shop a front door instead of dropping straight
-        into a product grid. Dark, because the photograph is a black board shot
-        in a dim room, and the copy flips with it (hence the inverted
-        selection). Taller than the copy alone needs (about 390px) from 700px,
-        so the band reads as a picture with words on it rather than a heading
-        with a backdrop.
-      */}
-      <section className="relative isolate overflow-hidden bg-ink pt-11 pb-10 text-white selection:bg-white selection:text-ink md:min-h-130 md:pt-19 md:pb-17 2xl:min-h-140 2xl:pt-24 2xl:pb-22">
-        <HeroPhoto />
-
-        <div className={WRAP}>
-          {/*
-            Caps the text column inside the ordinary centred wrap, rather than
-            by narrowing the wrap itself: overriding its max-width and padding
-            to push the copy left subtracts the padding from the max-width, and
-            on a wide monitor that left about 200px of usable column, every line
-            breaking to one word.
-          */}
-          <div className="max-w-155">
-            {/*
-              The shop is the brand here, not the labels it stocks. The eyebrow
-              and lede stay to what the shop can actually stand behind — where
-              it is and where it delivers — rather than a supplier's founding
-              year or a claim about distribution rights.
-            */}
-            {/* The red is lightened for this ground: the token carries on white, but
-                here it lands at about 4.1:1, under the 4.5:1 that 12px
-                uppercase needs. */}
-            <p className="mb-3.5 text-xs tracking-caps text-brand-light uppercase">Улаанбаатар</p>
-            <h1 className="mb-3.5 text-6xl leading-tighter tracking-tighter md:text-8xl 2xl:text-9xl">
-              Three33
-              {/* Second line, set back: the Mongolian word is the local half
-                  of the name. Muted greys are chosen against paper and drop
-                  under 3:1 on black, so this is white at reduced alpha. */}
-              <span className="block text-white/62">Barber</span>
-            </h1>
-            {/*
-              Set as three lines rather than one wrapping paragraph: they are
-              three separate claims, and at this measure the browser broke them
-              mid-claim, which read as a sentence that had run long rather than
-              as a tagline. The longest is 24 characters, so the explicit breaks
-              still fit a 375px phone without wrapping again.
-            */}
-            {/* A tagline, not a sentence of explanation: three short hard-broken
-                lines at body size read as a caption someone had left under the
-                name. From 1100px the h1 nearly doubles, and the tagline holding
-                at 16px beside it stops reading as the second line of the
-                statement. */}
-            <p className="max-w-copy text-lg leading-normal text-white/78 2xl:text-xl">
-              Authentic products.
-              <br />
-              Modern grooming.
-              <br />
-              Timeless barber culture.
-            </p>
-            {/*
-              Stacked and full-width on a phone: laid out in a row the buttons
-              came to 332px against a 327px column, a five-pixel overflow that
-              wrapped the second onto its own line. From 700px each shrinks to
-              its label.
-
-              Black is the primary action everywhere on the site so red can
-              stay reserved for state; on a black band the way to keep that
-              arrangement is to invert the button, not reach for the red.
-            */}
-            <div className="mt-6.5 flex flex-col gap-2.5 md:flex-row">
-              <Button asChild variant="light" className="md:w-auto">
-                <Link to="/products">
-                  <ProductsIcon />
-                  Бүтээгдэхүүн үзэх
-                </Link>
-              </Button>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <div className={WRAP}>
-        <div className="flex items-baseline justify-between gap-3 pt-10 pb-4.5 lg:pt-16 lg:pb-7">
-          {/* A section title, not a label: clearly bigger than the 14px card
-              names under it, and well clear of the hero above. The short red
-              rule reads it as the head of what follows rather than one more
-              line above the grid. */}
-          <h2 className="text-4xl tracking-tight after:mt-3 after:block after:h-0.75 after:w-10 after:bg-brand lg:text-6xl lg:after:mt-4 lg:after:w-12">
-            Онцлох бүтээгдэхүүн
-          </h2>
-        </div>
-
-        <div className="grid grid-cols-2 gap-x-2.5 gap-y-3 pb-10 sm:grid-cols-3 sm:gap-x-4 sm:gap-y-6 xl:grid-cols-4">
-          {featured.map((product) => (
-            <ProductCard key={product.slug} product={product} />
-          ))}
-        </div>
+    <main className="flex min-h-dvh flex-col bg-ink text-white selection:bg-white selection:text-ink split:grid split:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <div className="relative split:flex split:flex-col split:justify-end split:overflow-hidden">
+        <BoardPhoto />
+        {/* Stacked, the name is pulled up over the photo's faded foot. In two
+            columns it sits at the bottom of the photo's column, on a fade of
+            its own: on a short screen the photo is still bright down there. */}
+        <header className="relative mx-auto -mt-16 w-full max-w-130 px-(--gutter) split:mx-0 split:mt-0 split:max-w-none split:bg-linear-to-t split:from-ink split:from-40% split:to-transparent split:px-8 split:pt-24 split:pb-8 split:lg:px-12 split:lg:pb-12">
+          <Logo className="mb-4 h-4.5 w-auto split:h-6" />
+          <h1 className="text-5xl leading-tighter tracking-tighter split:text-7xl split:lg:text-8xl split:2xl:text-9xl">
+            Three33 <span className="text-white/62">Barber</span>
+          </h1>
+          <p className="mt-2 text-xs tracking-caps text-brand-light uppercase split:mt-4">Улаанбаатар</p>
+        </header>
       </div>
-    </Page>
+      <Links />
+    </main>
+  )
+}
+
+/**
+ * The shop's "ROAD TO BARBER" board, kept at its own 4:3 at every width so the
+ * lettering is never cropped: here it is the headline, where the shop's hero
+ * (hero-photo.tsx) has to darken it to set its copy on top.
+ *
+ * The edges fade into the page's ink, the foot always and the right side once
+ * the links sit beside it, so the photo has no visible frame.
+ */
+const BOARD_FADE =
+  'after:absolute after:inset-0 after:bg-linear-to-b after:from-night/10 after:via-transparent after:via-45% after:to-ink ' +
+  'split:before:absolute split:before:inset-0 split:before:z-10 split:before:bg-linear-to-r split:before:from-transparent split:before:from-80% split:before:to-ink'
+
+/** Decorative: the name under it says what the picture does. The page's LCP, so fetched first. */
+function BoardPhoto() {
+  return (
+    <div className={`relative aspect-4/3 w-full overflow-hidden split:absolute split:inset-x-0 split:top-0 ${BOARD_FADE}`} aria-hidden="true">
+      <img
+        src="/hero-road-to-barber-1200.webp"
+        srcSet="/hero-road-to-barber-760.webp 760w, /hero-road-to-barber-1200.webp 1200w, /hero-road-to-barber-1920.webp 1920w"
+        sizes="(min-width: 900px) 60vw, (min-width: 640px) and (orientation: landscape) 60vw, 100vw"
+        width={1200}
+        height={900}
+        alt=""
+        className="block size-full object-cover brightness-125 contrast-106"
+        decoding="async"
+        fetchPriority="high"
+      />
+    </div>
+  )
+}
+
+/**
+ * Booking first and the only white row: it is what most visitors come for.
+ * The rest stand back in the band's own dark.
+ */
+function Links() {
+  return (
+    <nav
+      aria-label="Холбоосууд"
+      className="mx-auto flex w-full max-w-130 flex-col gap-2.5 px-(--gutter) pt-6 pb-[calc(--spacing(6)+var(--safe-bottom))] split:max-w-150 split:justify-center split:pr-8 split:pl-0 split:lg:px-12"
+    >
+      <Button asChild variant="light" size="tile">
+        <Link to="/booking">
+          <TileContent icon={<ScissorsIcon size={20} strokeWidth={1.8} />} label="Цаг захиалах" end={<ArrowRight />} />
+        </Link>
+      </Button>
+      <Button asChild variant="dark" size="tile">
+        <Link to="/products">
+          <TileContent icon={<ProductsIcon />} label="Үсний бүтээгдэхүүн" end={<ArrowRight />} />
+        </Link>
+      </Button>
+      <Button asChild variant="dark" size="tile">
+        {/* noreferrer, as in the footer: no reason to hand Instagram the page. */}
+        <a href={SHOP.instagramUrl} target="_blank" rel="noreferrer">
+          <TileContent icon={<InstagramIcon />} label="Instagram" detail={SHOP.instagramHandle} end={<ArrowOutIcon />} />
+        </a>
+      </Button>
+      <PhoneTile />
+    </nav>
+  )
+}
+
+/** Copies the number rather than dialling it, as everywhere on the site (phone-copy.tsx says why). */
+function PhoneTile() {
+  const { copied, copy, numberRef } = usePhoneCopy()
+  return (
+    <Button type="button" variant="dark" size="tile" onClick={copy}>
+      <TileContent
+        icon={<PhoneIcon />}
+        label={<span ref={numberRef}>{SHOP.phone}</span>}
+        detail={<span role="status">{copied ? 'Хуулсан' : 'Дугаар хуулах'}</span>}
+        end={copied ? <CopiedIcon size={18} className="text-ok-on-dark" /> : <CopyIcon size={18} className="text-current" />}
+      />
+    </Button>
+  )
+}
+
+/** A row's inside: the icon in a fixed column so the labels line up, then the label, then the end glyph. */
+function TileContent({ icon, label, detail, end }: { icon: ReactNode; label: ReactNode; detail?: ReactNode; end: ReactNode }) {
+  return (
+    <>
+      <span className="flex w-5 flex-none justify-center">{icon}</span>
+      <span className="min-w-0 flex-1 leading-snug">
+        <span className="block">{label}</span>
+        {detail && <span className="block truncate text-xs font-normal tracking-normal text-faint">{detail}</span>}
+      </span>
+      <span className="flex-none opacity-70">{end}</span>
+    </>
+  )
+}
+
+/** Drawn here because lucide no longer ships brand marks. */
+function InstagramIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+      <rect x="3.5" y="3.5" width="17" height="17" rx="4.5" />
+      <circle cx="12" cy="12" r="4" />
+      <circle cx="16.8" cy="7.2" r="0.6" fill="currentColor" />
+    </svg>
+  )
+}
+
+/** Up and out, against the other rows' straight arrow: this one leaves the site. */
+function ArrowOutIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="square" aria-hidden="true">
+      <path d="M7 17L17 7M8 7h9v9" />
+    </svg>
   )
 }

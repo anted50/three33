@@ -1,8 +1,8 @@
 /** Booking-page icons: inline, stroked with currentColor, square line caps. */
 
-type IconProps = { size?: number }
+type IconProps = { size?: number; strokeWidth?: number }
 
-function Svg({ size = 20, children, strokeWidth = 1.7 }: IconProps & { children: React.ReactNode; strokeWidth?: number }) {
+function Svg({ size = 20, children, strokeWidth = 1.7 }: IconProps & { children: React.ReactNode }) {
   return (
     <svg
       width={size}

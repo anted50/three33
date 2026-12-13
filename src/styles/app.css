@@ -20,6 +20,15 @@
    before first paint (admin.route.tsx). */
 @custom-variant adm-collapsed (:root[data-adm-side='collapsed'] &);
 
+/* The link page's two columns: from `lg`, and on a phone held sideways, where
+   a photo stacked above the links would push them off the screen. It sorts
+   after the breakpoints, so a larger size within it is `split:lg:`, not `lg:`. */
+@custom-variant split {
+  @media (min-width: 900px), (min-width: 640px) and (orientation: landscape) {
+    @slot;
+  }
+}
+
 @theme {
   /*
    * Noto Sans Mono throughout: brand, UI, tables. It covers Cyrillic and

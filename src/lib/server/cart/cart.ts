@@ -1,9 +1,9 @@
 import { createServerFn } from '@tanstack/react-start'
-import { and, eq, gt } from 'drizzle-orm'
+import { and, count, eq, gt } from 'drizzle-orm'
 import { z } from 'zod'
 import { db } from '~/db'
 import { cartItems, orders, productVariants } from '~/db/schema'
-import { clampQty } from './pricing'
+import { clampQty, MAX_CART_LINES } from './pricing'
 import { currentCart, readCart, type CartView } from './internal'
 
 /**
@@ -127,6 +127,10 @@ export const addToCart = createServerFn({ method: 'POST' })
         .set({ qty, unitPriceSnapshot: variant.price })
         .where(eq(cartItems.id, existing.id))
     } else {
+      const [lines] = await db.select({ count: count() }).from(cartItems).where(eq(cartItems.cartId, cartId))
+      if ((lines?.count ?? 0) >= MAX_CART_LINES) {
+        throw new Error(`Сагсанд ${MAX_CART_LINES}-аас олон төрлийн бараа нэмэх боломжгүй`)
+      }
       await db.insert(cartItems).values({
         cartId,
         variantId: variant.id,

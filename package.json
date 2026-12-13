@@ -3,66 +3,84 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": ">=26"
   },
   "scripts": {
     "dev": "vite dev",
     "dev:lan": "vite dev --host",
     "build": "node scripts/build.mjs",
-    "start": "node server/index.mjs",
+    "preview": "npm run build && vite preview",
+    "deploy": "npm run build && wrangler deploy",
+    "deploy:staging": "node scripts/build.mjs --env staging && wrangler deploy",
+    "verify": "node scripts/build.mjs --env staging && wrangler deploy --dry-run && npm run build && wrangler deploy --dry-run && npm run typecheck && npm test",
+    "cf-typegen": "wrangler types --env-file .env.example",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:unit": "vitest run --project unit",
+    "test:d1": "vitest run --project d1",
     "test:watch": "vitest",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "tsx scripts/migrate.ts",
+    "db:migrate": "wrangler d1 migrations apply DB --local",
+    "db:migrate:remote": "wrangler d1 migrations apply DB --remote",
+    "db:migrate:staging": "wrangler d1 migrations apply DB --remote --env staging",
     "db:studio": "drizzle-kit studio",
-    "db:seed": "tsx scripts/seed.ts",
+    "db:seed": "tsx --import ./scripts/lib/register.mjs scripts/seed.ts",
+    "vapid-keys": "tsx --import ./scripts/lib/register.mjs scripts/vapid-keys.ts",
     "admin:add": "tsx scripts/add-admin.ts",
-    "reconcile": "tsx scripts/reconcile.ts",
-    "cleanup": "tsx scripts/cleanup.ts",
-    "booking:sweep": "tsx scripts/booking-sweep.ts",
-    "qpay:ping": "tsx scripts/qpay-ping.ts",
-    "qpay:smoke": "tsx scripts/qpay-smoke.ts",
-    "storepay:ping": "tsx scripts/storepay-ping.ts",
-    "mail:preview": "tsx scripts/preview-email.ts"
+    "import:railway": "tsx scripts/import-railway.ts",
+    "order:inspect": "tsx --import ./scripts/lib/register.mjs scripts/order-inspect.ts",
+    "job": "tsx scripts/run-job.ts",
+    "qpay:ping": "tsx --import ./scripts/lib/register.mjs scripts/qpay-ping.ts",
+    "qpay:smoke": "tsx --import ./scripts/lib/register.mjs scripts/qpay-smoke.ts",
+    "storepay:ping": "tsx --import ./scripts/lib/register.mjs scripts/storepay-ping.ts",
+    "mail:preview": "tsx --import ./scripts/lib/register.mjs scripts/preview-email.ts"
   },
   "dependencies": {
-    "@electric-sql/pglite": "^0.5.4",
-    "@hono/node-server": "^2.1.0",
-    "@opentelemetry/api-logs": "^0.223.0",
-    "@opentelemetry/exporter-logs-otlp-http": "^0.223.0",
-    "@opentelemetry/resources": "^2.12.0",
-    "@opentelemetry/sdk-logs": "^0.223.0",
-    "@opentelemetry/sdk-node": "^0.223.0",
     "@posthog/react": "^1.11.3",
-    "@tanstack/react-router": "^1.170.18",
-    "@tanstack/react-start": "^1.168.34",
-    "@vitejs/plugin-react": "^5.0.0",
-    "drizzle-orm": "^0.45.2",
+    "@tailwindcss/vite": "^4.3.5",
+    "@tanstack/react-router": "^1.170.46",
+    "@tanstack/react-start": "^1.170.0",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "drizzle-orm": "^0.45.4",
     "exceljs": "^4.4.0",
-    "hono": "^4.13.0",
-    "postgres": "^3.4.5",
-    "posthog-node": "^5.56.1",
+    "lucide-react": "^1.90.0",
     "qrcode": "^1.5.4",
-    "react": "^19.2.0",
-    "react-dom": "^19.2.0",
-    "tsx": "^4.19.2",
-    "vite": "^7.1.0",
-    "zod": "^4.4.3"
+    "radix-ui": "^1.8.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwind-merge": "^3.7.3",
+    "tailwindcss": "^4.3.5",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/node": "^22.10.0",
+    "@cloudflare/vite-plugin": "^1.72.1",
+    "@types/node": "^26.6.10",
     "@types/qrcode": "^1.5.6",
-    "@types/react": "^19.2.0",
-    "@types/react-dom": "^19.2.0",
-    "drizzle-kit": "^0.31.10",
-    "sharp": "^0.35.3",
-    "typescript": "^5.7.0",
-    "vitest": "^3.0.0"
+    "@types/react": "^19.3.2",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "drizzle-kit": "^0.31.11",
+    "sharp": "^0.35.6",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.169.0"
   },
   "allowScripts": {
     "esbuild@0.18.20": true,
     "esbuild@0.25.12": true,
-    "esbuild@0.28.1": true
+    "esbuild@0.28.1": true,
+    "esbuild@0.28.2": true,
+    "workerd@1.20261019.1": true
+  },
+  "overrides": {
+    "exceljs": {
+      "uuid": "^11.1.1"
+    },
+    "@esbuild-kit/core-utils": {
+      "esbuild": "^0.25.0"
+    }
   }
 }

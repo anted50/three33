@@ -16,7 +16,7 @@ conventions only work if they are written down.
 
 2. **Every server function validates its input with zod.** No exceptions, not
    even for "internal" calls or a single `id` parameter. This folder is the only
-   line of defence between the browser and Postgres.
+   line of defence between the browser and the database.
 
    ```ts
    export const addToCart = createServerFn({ method: 'POST' })
@@ -34,7 +34,7 @@ conventions only work if they are written down.
 
 5. **Business logic stays out of route files.** A route's `loader` or an action
    calls a server function from here; it doesn't query the database inline. The
-   one deliberate exception is `src/routes/index.tsx` during Phase 0, which will
+   one deliberate exception is `src/routes/shop.tsx` during Phase 0, which will
    be replaced in Phase 1.
 
 6. **Anything that must not run twice gets a uniqueness guard in the database,**

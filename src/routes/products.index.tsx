@@ -1,7 +1,8 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { z } from 'zod'
-import { Page } from '~/components/layout'
-import { ProductCard } from '~/components/product-card'
+import { Breadcrumbs } from '~/components/breadcrumbs'
+import { Page, WRAP } from '~/components/layout'
+import { ProductCard, ProductGrid } from '~/components/product-card'
 import { ProductGroups } from '~/components/product-groups'
 import {
   listCategories,
@@ -9,6 +10,10 @@ import {
   listProducts,
   type ProductCard as ProductCardData,
 } from '~/lib/server/products/queries'
+import { cn } from '~/lib/utils'
+
+/** A plain note in a row of its own: big enough to read, and set well apart from the header above and the content below. */
+const crumbsNote = 'pt-5 pb-6 text-base text-muted-foreground lg:pt-7 lg:pb-9'
 
 /** Filter state lives in the URL, so a filtered or searched list is shareable. */
 const searchSchema = z.object({
@@ -31,13 +36,14 @@ export const Route = createFileRoute('/products/')({
       return { mode: 'grouped' as const, groups: await listGroupedProducts() }
     }
 
-    return {
-      mode: 'flat' as const,
-      categories: await listCategories(),
-      products: await listProducts({
+    // Independent reads, so side by side rather than one after the other.
+    const [categories, products] = await Promise.all([
+      listCategories(),
+      listProducts({
         data: { category: deps.category, q: deps.q, sort: deps.sort },
       }),
-    }
+    ])
+    return { mode: 'flat' as const, categories, products }
   },
   component: Listing,
 })
@@ -48,10 +54,11 @@ function Listing() {
   if (data.mode === 'grouped') {
     return (
       <Page>
-        <div className="wrap">
-          <p className="crumbs">
-            <Link to="/">Нүүр</Link> › Бүтээгдэхүүн
-          </p>
+        <div className={WRAP}>
+          <Breadcrumbs
+            trail={[<Link to="/shop">Нүүр</Link>]}
+            current="Бүтээгдэхүүн"
+          />
           <ProductGroups groups={data.groups} />
         </div>
       </Page>
@@ -70,29 +77,41 @@ function FlatListing({
 }) {
   const { category, q } = Route.useSearch()
   const active = categories.find((c) => c.slug === category)
+  // A search or a known category is a step under the catalogue. A category
+  // slug that matches nothing (an old or mistyped link) has no name of its
+  // own, so the page is the catalogue itself, not "Бүтээгдэхүүн › Бүтээгдэхүүн".
+  const narrowed = q ? `"${q}" хайлт` : active ? active.nameMn : null
 
   return (
     <Page>
-      <div className="wrap">
-        <p className="crumbs">
-          <Link to="/">Нүүр</Link> ›{' '}
-          {q ? `"${q}" хайлт` : active ? active.nameMn : 'Бүтээгдэхүүн'}
-        </p>
+      <div className={WRAP}>
+        {narrowed === null ? (
+          <Breadcrumbs trail={[<Link to="/shop">Нүүр</Link>]} current="Бүтээгдэхүүн" />
+        ) : (
+          <Breadcrumbs
+            trail={[
+              <Link to="/shop">Нүүр</Link>,
+              <Link to="/products" search={{}}>
+                Бүтээгдэхүүн
+              </Link>,
+            ]}
+            current={narrowed}
+          />
+        )}
 
         {/*
-          No search field here — the header owns search at both breakpoints
-          (inline on desktop, toggled panel on mobile). Rendering one here too
-          put two search bars on the same desktop page.
+          No search field of its own: Breadcrumbs above renders the phones'
+          bar, and the header has the field from 900px. One per breakpoint.
         */}
 
         {products.length === 0 ? (
-          <div className="empty">
+          <div className="py-14 text-center text-muted-foreground">
             {q ? (
               <>
                 <p>
                   <strong>"{q}"</strong> хайлтад тохирох бүтээгдэхүүн олдсонгүй.
                 </p>
-                <p className="crumbs" style={{ marginTop: 12 }}>
+                <p className={cn(crumbsNote, 'mt-3')}>
                   Өөр үг оруулах, эсвэл{' '}
                   <Link to="/products" search={{}}>
                     бүх бүтээгдэхүүнийг үзэх
@@ -106,15 +125,15 @@ function FlatListing({
           </div>
         ) : (
           <>
-            <p className="crumbs">
+            <p className={crumbsNote}>
               {products.length} бүтээгдэхүүн
-              {q ? ` — "${q}"` : ''}
+              {q ? `, "${q}" хайлтаар` : ''}
             </p>
-            <div className="grid">
+            <ProductGrid>
               {products.map((product) => (
                 <ProductCard key={product.slug} product={product} />
               ))}
-            </div>
+            </ProductGrid>
           </>
         )}
       </div>

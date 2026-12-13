@@ -1,4 +1,8 @@
 import { useState } from 'react'
+import { Alert } from '~/components/ui/alert'
+import { Button } from '~/components/ui/button'
+import { Field, FieldDescription, FieldLabel } from '~/components/ui/field'
+import { Input } from '~/components/ui/input'
 
 export interface ImageEntry {
   url: string
@@ -8,6 +12,12 @@ export interface ImageEntry {
 /** Mirrors the server's rule: an absolute http(s) URL, or a site-relative
  * path for the packshots served from public/. */
 const IMAGE_URL = /^(https?:\/\/|\/)\S*$/i
+
+/** Mirrors the server's cap on images per product. */
+const MAX_IMAGES = 10
+
+/** Mirrors the server's cap on an image's alt text. */
+const MAX_ALT_LENGTH = 200
 
 interface ImageUrlEditorProps {
   images: ImageEntry[]
@@ -32,8 +42,12 @@ export function ImageUrlEditor({ images, onChange }: ImageUrlEditorProps) {
       setError('Зургийн хаяг http://, https:// эсвэл / -ээр эхлэх ёстой')
       return
     }
-    if (images.some((i) => i.url === url)) {
+    if (images.some((image) => image.url === url)) {
       setError('Энэ зураг аль хэдийн нэмэгдсэн байна')
+      return
+    }
+    if (images.length >= MAX_IMAGES) {
+      setError(`Хамгийн ихдээ ${MAX_IMAGES} зураг нэмж болно`)
       return
     }
 
@@ -43,11 +57,12 @@ export function ImageUrlEditor({ images, onChange }: ImageUrlEditorProps) {
   }
 
   return (
-    <div className="imgs">
-      <label className="field">
-        <span>Зургийн холбоос</span>
-        <div className="imgs__add">
-          <input
+    <div>
+      <Field>
+        <FieldLabel>Зургийн холбоос</FieldLabel>
+        <div className="flex gap-2">
+          <Input
+            className="flex-1"
             value={draft}
             placeholder="https://cdn.shopify.com/…/pomade.jpg"
             onChange={(e) => {
@@ -63,45 +78,70 @@ export function ImageUrlEditor({ images, onChange }: ImageUrlEditorProps) {
               }
             }}
           />
-          <button type="button" className="btn btn--sm" onClick={add}>
+          <Button type="button" size="sm" onClick={add}>
             Нэмэх
-          </button>
+          </Button>
         </div>
-        <small>Эхний зураг нь үндсэн зураг болно</small>
-      </label>
+        <FieldDescription>Эхний зураг нь үндсэн зураг болно</FieldDescription>
+      </Field>
 
-      {error && <p className="error">{error}</p>}
+      {error && <Alert className="mb-3">{error}</Alert>}
 
-      {images.length > 0 && (
-        <ul className="imgs__list">
-          {images.map((image, i) => (
-            <li key={image.url} className="imgs__item">
-              <img src={image.url} alt="" className="imgs__thumb" />
-              <div className="imgs__meta">
-                <p className="adm__mono adm__muted">{image.url}</p>
-                <input
-                  value={image.alt}
-                  placeholder="Alt текст (заавал биш)"
-                  onChange={(e) =>
-                    onChange(
-                      images.map((other, j) =>
-                        j === i ? { ...other, alt: e.target.value } : other,
-                      ),
-                    )
-                  }
-                />
-              </div>
-              <button
-                type="button"
-                className="btn btn--sm btn--ghost"
-                onClick={() => onChange(images.filter((_, j) => j !== i))}
-              >
-                Хасах
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+      {images.length > 0 && <ImageList images={images} onChange={onChange} />}
     </div>
+  )
+}
+
+/** The added images in order, each with its preview and alt text. */
+function ImageList({ images, onChange }: ImageUrlEditorProps) {
+  function changeAlt(index: number, alt: string) {
+    onChange(
+      images.map((image, imageIndex) =>
+        imageIndex === index ? { ...image, alt } : image,
+      ),
+    )
+  }
+
+  function remove(index: number) {
+    onChange(images.filter((_, imageIndex) => imageIndex !== index))
+  }
+
+  return (
+    // The bottom margin keeps the list off whatever follows it (the "Зураг
+    // хадгалах" button, or the next section heading).
+    <ul className="mt-3 mb-5 grid grid-cols-1 gap-2.5 pb-0">
+      {images.map((image, index) => (
+        <li
+          key={image.url}
+          className="flex items-center gap-3 rounded-md border border-border p-2.5"
+        >
+          <img
+            src={image.url}
+            alt=""
+            className="size-16 flex-none rounded-md bg-surface object-cover"
+          />
+          <div className="min-w-0 flex-1">
+            <p className="mb-1.5 overflow-hidden text-xs break-all text-ellipsis text-muted-foreground">
+              {image.url}
+            </p>
+            <input
+              className="w-full"
+              value={image.alt}
+              placeholder="Alt текст (заавал биш)"
+              maxLength={MAX_ALT_LENGTH}
+              onChange={(e) => changeAlt(index, e.target.value)}
+            />
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => remove(index)}
+          >
+            Хасах
+          </Button>
+        </li>
+      ))}
+    </ul>
   )
 }

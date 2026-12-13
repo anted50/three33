@@ -1,4 +1,14 @@
-import { useEffect } from 'react'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '~/components/ui/alert-dialog'
+import { Button } from '~/components/ui/button'
 
 interface ConfirmDialogProps {
   title: string
@@ -11,10 +21,9 @@ interface ConfirmDialogProps {
 }
 
 /**
- * Replaces window.confirm() for destructive admin actions — the browser
- * dialog can't be styled, blocks the whole tab (including the busy state
- * that would otherwise show), and on some browsers is easy to blow through
- * with a reflex double-click.
+ * Replaces window.confirm() for destructive admin actions (see AlertDialog).
+ * Rendered only while shown, so it is always open. Esc and the dialog's own
+ * close do nothing while `busy`, as before.
  */
 export function ConfirmDialog({
   title,
@@ -25,44 +34,51 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
-  useEffect(() => {
-    function onKey(event: KeyboardEvent) {
-      if (event.key === 'Escape' && !busy) onCancel()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [busy, onCancel])
-
   return (
-    <div className="modal" role="alertdialog" aria-modal="true" aria-label={title}>
-      <div className="modal__card modal__card--sm">
-        <div className="modal__head">
-          <h2>{title}</h2>
-        </div>
+    <AlertDialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !busy) onCancel()
+      }}
+    >
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+        </AlertDialogHeader>
 
-        <div className="modal__body">
-          <p>{message}</p>
-        </div>
+        <AlertDialogDescription>{message}</AlertDialogDescription>
 
-        <div className="modal__foot">
-          <button
-            type="button"
-            className="btn btn--sm btn--ghost"
-            disabled={busy}
-            onClick={onCancel}
-          >
-            {cancelLabel}
-          </button>
-          <button
-            type="button"
-            className="btn btn--sm btn--danger"
-            disabled={busy}
-            onClick={onConfirm}
-          >
-            {busy ? '…' : confirmLabel}
-          </button>
-        </div>
-      </div>
-    </div>
+        <AlertDialogFooter>
+          <AlertDialogCancel asChild>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={busy}
+              onClick={(event) => {
+                event.preventDefault()
+                if (!busy) onCancel()
+              }}
+            >
+              {cancelLabel}
+            </Button>
+          </AlertDialogCancel>
+          <AlertDialogAction asChild>
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              disabled={busy}
+              onClick={(event) => {
+                event.preventDefault()
+                onConfirm()
+              }}
+            >
+              {busy ? '…' : confirmLabel}
+            </Button>
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   )
 }

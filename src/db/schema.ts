@@ -1,39 +1,73 @@
-import { sql } from 'drizzle-orm'
+import { sql, type SQL } from 'drizzle-orm'
 import {
-  bigint,
-  boolean,
+  type AnySQLiteColumn,
   check,
-  date,
   index,
   integer,
-  jsonb,
-  pgEnum,
-  pgTable,
   primaryKey,
+  sqliteTable,
   text,
-  timestamp,
   uniqueIndex,
-  uuid,
-} from 'drizzle-orm/pg-core'
+} from 'drizzle-orm/sqlite-core'
 
 /**
  * MONEY RULE: every amount column is BIGINT holding *mungu* (tugrik x 100).
  * Never a float, never a numeric. Conversion to/from display and to/from the
  * QPay API happens in exactly one place: src/lib/money.ts.
  */
-const money = (name: string) => bigint(name, { mode: 'number' })
+const money = (name: string) => integer(name, { mode: 'number' })
 
-const id = () => uuid('id').primaryKey().defaultRandom()
-const createdAt = () =>
-  timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+/**
+ * D1 is SQLite, so the Postgres types this schema was written against are
+ * spelled differently but mean the same thing:
+ *
+ *   uuid         -> text, generated in JS (crypto.randomUUID) at insert
+ *   timestamptz  -> integer milliseconds since the epoch, read back as Date
+ *   jsonb        -> text holding JSON, parsed on read
+ *   boolean      -> integer 0/1, read back as boolean
+ *   date         -> text 'YYYY-MM-DD' (it already was, in string mode)
+ *   enum         -> text plus a CHECK constraint listing the values
+ *
+ * Generating ids in JS rather than in the database is not just a quirk:
+ * batched writes (src/db/atomic.ts) need a row's id before the batch runs,
+ * so a later statement in the same batch can reference it.
+ */
+const id = () =>
+  text('id')
+    .primaryKey()
+    .$defaultFn(() => crypto.randomUUID())
+
+const timestamp = (name: string) => integer(name, { mode: 'timestamp_ms' })
+
+/** SQL default for a timestamp column: now, in milliseconds. */
+const NOW_MS = sql`(cast(unixepoch('subsec') * 1000 as integer))`
+
+const createdAt = () => timestamp('created_at').notNull().default(NOW_MS)
+
+/**
+ * A text column restricted to a fixed set of values — SQLite has no enum type.
+ * Called like the pgEnum it replaces (`orderStatus('status')`), and keeps
+ * `.enumValues` for the inferred types at the bottom of this file. The values
+ * are enforced by a CHECK constraint per column (`oneOf`), not just by
+ * TypeScript, so imported or hand-written rows cannot smuggle in a typo.
+ */
+function sqliteEnum<const T extends readonly [string, ...string[]]>(values: T) {
+  return Object.assign((name: string) => text(name, { enum: values }), {
+    enumValues: values,
+  })
+}
+
+function oneOf(column: AnySQLiteColumn, values: readonly string[]): SQL {
+  return sql`${column} in (${sql.raw(values.map((v) => `'${v}'`).join(', '))})`
+}
 
 // ---------------------------------------------------------------------------
 // Enums
 // ---------------------------------------------------------------------------
 
-export const userRole = pgEnum('user_role', ['customer', 'admin'])
+export const userRole = sqliteEnum(['customer', 'admin'])
 
-export const productStatus = pgEnum('product_status', [
+export const productStatus = sqliteEnum([
   'draft',
   'active',
   'archived',
@@ -48,7 +82,7 @@ export const productStatus = pgEnum('product_status', [
  *                    └─> cancelled          (customer or admin)
  *   paid|processing|shipped|delivered ──> refunded
  */
-export const orderStatus = pgEnum('order_status', [
+export const orderStatus = sqliteEnum([
   'pending_payment',
   'paid',
   'processing',
@@ -59,7 +93,7 @@ export const orderStatus = pgEnum('order_status', [
   'refunded',
 ])
 
-export const paymentStatus = pgEnum('payment_status', [
+export const paymentStatus = sqliteEnum([
   'pending',
   'paid',
   'failed',
@@ -67,20 +101,13 @@ export const paymentStatus = pgEnum('payment_status', [
   'refunded',
 ])
 
-export const reviewStatus = pgEnum('review_status', [
-  'pending',
-  'approved',
-  'rejected',
-])
-
 /** Why stock moved. Every change to product_variants.stock_qty writes one row. */
-export const inventoryReason = pgEnum('inventory_reason', [
+export const inventoryReason = sqliteEnum([
   'order_paid',
   'order_cancelled',
   'order_refunded',
   'restock',
   'manual_adjustment',
-  'pos_sale', // a barber sold it through the POS (0008); see barber_sale_lines
 ])
 
 // ---------------------------------------------------------------------------
@@ -89,7 +116,7 @@ export const inventoryReason = pgEnum('inventory_reason', [
 
 /**
  * Shape of orders.shipping_address_snapshot. Typed here rather than cast at
- * each read: a jsonb column is `unknown` by default, and TanStack Start refuses
+ * each read: a JSON column is `unknown` by default, and TanStack Start refuses
  * to serialise `unknown` across the server-function boundary.
  */
 export interface ShippingAddress {
@@ -131,7 +158,7 @@ export interface InvoicePayload {
   }>
 }
 
-export const users = pgTable(
+export const users = sqliteTable(
   'users',
   {
     id: id(),
@@ -139,10 +166,13 @@ export const users = pgTable(
     phone: text('phone'),
     name: text('name').notNull(),
     role: userRole('role').notNull().default('customer'),
-    emailVerifiedAt: timestamp('email_verified_at', { withTimezone: true }),
+    emailVerifiedAt: timestamp('email_verified_at'),
     createdAt: createdAt(),
   },
-  (t) => [uniqueIndex('users_email_key').on(t.email)],
+  (t) => [
+    uniqueIndex('users_email_key').on(t.email),
+    check('users_role_check', oneOf(t.role, userRole.enumValues)),
+  ],
 )
 
 /**
@@ -150,14 +180,14 @@ export const users = pgTable(
  * immediately. `id` is the SHA-256 hash of the token held in the httpOnly
  * cookie, never the token itself, so a DB dump yields no usable logins.
  */
-export const sessions = pgTable(
+export const sessions = sqliteTable(
   'sessions',
   {
     id: text('id').primaryKey(),
-    userId: uuid('user_id')
+    userId: text('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
-    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    expiresAt: timestamp('expires_at').notNull(),
     userAgent: text('user_agent'),
     ip: text('ip'),
     createdAt: createdAt(),
@@ -166,12 +196,35 @@ export const sessions = pgTable(
 )
 
 /**
+ * A device an admin turned notifications on for: the Web Push subscription
+ * its browser handed out (lib/server/push). One row per device; the push
+ * service's endpoint is unique to it. Deleted when the push service says
+ * the subscription is gone, or when the admin turns notifications off.
+ */
+export const pushSubscriptions = sqliteTable(
+  'push_subscriptions',
+  {
+    id: id(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    endpoint: text('endpoint').notNull(),
+    /** The browser's P-256 public key and auth secret, base64url. */
+    p256dh: text('p256dh').notNull(),
+    auth: text('auth').notNull(),
+    userAgent: text('user_agent'),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex('push_subscriptions_endpoint_key').on(t.endpoint), index('push_subscriptions_user_id_idx').on(t.userId)],
+)
+
+/**
  * One-time login codes for the admin OTP flow. Not tied to a user_id — a code
  * is requested by email before we know (or want to reveal) whether an admin
  * account exists for it, so the lookup at verification time goes through
  * email the same way the request did.
  */
-export const otpCodes = pgTable(
+export const otpCodes = sqliteTable(
   'otp_codes',
   {
     id: id(),
@@ -179,19 +232,19 @@ export const otpCodes = pgTable(
     /** SHA-256 of the 6-digit code, never the code itself — same reasoning as
      * sessions.id. */
     codeHash: text('code_hash').notNull(),
-    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    expiresAt: timestamp('expires_at').notNull(),
     attempts: integer('attempts').notNull().default(0),
-    consumedAt: timestamp('consumed_at', { withTimezone: true }),
+    consumedAt: timestamp('consumed_at'),
     createdAt: createdAt(),
   },
   (t) => [index('otp_codes_email_idx').on(t.email)],
 )
 
-export const addresses = pgTable(
+export const addresses = sqliteTable(
   'addresses',
   {
     id: id(),
-    userId: uuid('user_id')
+    userId: text('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     district: text('district').notNull(), // düüreg
@@ -199,7 +252,7 @@ export const addresses = pgTable(
     line1: text('line1').notNull(),
     line2: text('line2'),
     phone: text('phone').notNull(),
-    isDefault: boolean('is_default').notNull().default(false),
+    isDefault: integer('is_default', { mode: 'boolean' }).notNull().default(false),
   },
   (t) => [index('addresses_user_id_idx').on(t.userId)],
 )
@@ -208,7 +261,7 @@ export const addresses = pgTable(
 // Catalog
 // ---------------------------------------------------------------------------
 
-export const categories = pgTable(
+export const categories = sqliteTable(
   'categories',
   {
     id: id(),
@@ -220,7 +273,7 @@ export const categories = pgTable(
   (t) => [uniqueIndex('categories_slug_key').on(t.slug)],
 )
 
-export const products = pgTable(
+export const products = sqliteTable(
   'products',
   {
     id: id(),
@@ -229,7 +282,7 @@ export const products = pgTable(
     nameEn: text('name_en').notNull(),
     descriptionMn: text('description_mn'),
     descriptionEn: text('description_en'),
-    categoryId: uuid('category_id').references(() => categories.id, {
+    categoryId: text('category_id').references(() => categories.id, {
       onDelete: 'set null',
     }),
     brandLine: text('brand_line'), // e.g. "Deluxe Pomade", "Featherweight"
@@ -240,14 +293,15 @@ export const products = pgTable(
     uniqueIndex('products_slug_key').on(t.slug),
     index('products_category_id_idx').on(t.categoryId),
     index('products_status_idx').on(t.status),
+    check('products_status_check', oneOf(t.status, productStatus.enumValues)),
   ],
 )
 
-export const productVariants = pgTable(
+export const productVariants = sqliteTable(
   'product_variants',
   {
     id: id(),
-    productId: uuid('product_id')
+    productId: text('product_id')
       .notNull()
       .references(() => products.id, { onDelete: 'cascade' }),
     sku: text('sku').notNull(),
@@ -260,7 +314,7 @@ export const productVariants = pgTable(
     price: money('price').notNull(),
     compareAtPrice: money('compare_at_price'), // strike-through "was" price
     stockQty: integer('stock_qty').notNull().default(0),
-    isActive: boolean('is_active').notNull().default(true),
+    isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),
   },
   (t) => [
     uniqueIndex('product_variants_sku_key').on(t.sku),
@@ -268,11 +322,11 @@ export const productVariants = pgTable(
   ],
 )
 
-export const productImages = pgTable(
+export const productImages = sqliteTable(
   'product_images',
   {
     id: id(),
-    productId: uuid('product_id')
+    productId: text('product_id')
       .notNull()
       .references(() => products.id, { onDelete: 'cascade' }),
     url: text('url').notNull(),
@@ -286,13 +340,13 @@ export const productImages = pgTable(
 // Cart
 // ---------------------------------------------------------------------------
 
-export const carts = pgTable(
+export const carts = sqliteTable(
   'carts',
   {
     id: id(),
-    userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }),
+    userId: text('user_id').references(() => users.id, { onDelete: 'cascade' }),
     sessionToken: text('session_token').notNull(), // guest cart cookie
-    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    expiresAt: timestamp('expires_at').notNull(),
     createdAt: createdAt(),
   },
   (t) => [
@@ -301,14 +355,14 @@ export const carts = pgTable(
   ],
 )
 
-export const cartItems = pgTable(
+export const cartItems = sqliteTable(
   'cart_items',
   {
     id: id(),
-    cartId: uuid('cart_id')
+    cartId: text('cart_id')
       .notNull()
       .references(() => carts.id, { onDelete: 'cascade' }),
-    variantId: uuid('variant_id')
+    variantId: text('variant_id')
       .notNull()
       .references(() => productVariants.id, { onDelete: 'cascade' }),
     qty: integer('qty').notNull(),
@@ -325,12 +379,12 @@ export const cartItems = pgTable(
 // Orders
 // ---------------------------------------------------------------------------
 
-export const orders = pgTable(
+export const orders = sqliteTable(
   'orders',
   {
     id: id(),
     orderNo: text('order_no').notNull(), // human-facing, also QPay sender_invoice_no
-    userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+    userId: text('user_id').references(() => users.id, { onDelete: 'set null' }),
     /**
      * The cart this order was checked out from. Not decoration: it is how a
      * browser with only a cart cookie finds its way back to an unpaid invoice,
@@ -338,13 +392,13 @@ export const orders = pgTable(
      * where no cookie exists. Nulled rather than cascaded — losing the cart
      * must never take the order with it.
      */
-    cartId: uuid('cart_id').references(() => carts.id, { onDelete: 'set null' }),
+    cartId: text('cart_id').references(() => carts.id, { onDelete: 'set null' }),
     status: orderStatus('status').notNull().default('pending_payment'),
     subtotal: money('subtotal').notNull(),
     shippingFee: money('shipping_fee').notNull(),
     total: money('total').notNull(),
     /** Frozen copy — editing the address book must not rewrite past orders. */
-    shippingAddressSnapshot: jsonb('shipping_address_snapshot')
+    shippingAddressSnapshot: text('shipping_address_snapshot', { mode: 'json' })
       .$type<ShippingAddress>()
       .notNull(),
     contactPhone: text('contact_phone').notNull(),
@@ -356,7 +410,7 @@ export const orders = pgTable(
      * cancels the invoice at QPay. A number living in only one of them is how
      * an "expired" order stays payable for three more days.
      */
-    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    expiresAt: timestamp('expires_at').notNull(),
     /**
      * SHA-256 of the token that lets a browser see this order — same reasoning
      * as sessions.id. Order numbers are short and guessable by design (people
@@ -377,17 +431,18 @@ export const orders = pgTable(
     index('orders_pending_expires_idx')
       .on(t.expiresAt)
       .where(sql`status = 'pending_payment'`),
+    check('orders_status_check', oneOf(t.status, orderStatus.enumValues)),
   ],
 )
 
-export const orderItems = pgTable(
+export const orderItems = sqliteTable(
   'order_items',
   {
     id: id(),
-    orderId: uuid('order_id')
+    orderId: text('order_id')
       .notNull()
       .references(() => orders.id, { onDelete: 'cascade' }),
-    variantId: uuid('variant_id').references(() => productVariants.id, {
+    variantId: text('variant_id').references(() => productVariants.id, {
       onDelete: 'set null',
     }),
     skuSnapshot: text('sku_snapshot').notNull(),
@@ -403,11 +458,11 @@ export const orderItems = pgTable(
   ],
 )
 
-export const payments = pgTable(
+export const payments = sqliteTable(
   'payments',
   {
     id: id(),
-    orderId: uuid('order_id')
+    orderId: text('order_id')
       .notNull()
       .references(() => orders.id, { onDelete: 'cascade' }),
     provider: text('provider').notNull().default('qpay'),
@@ -421,9 +476,9 @@ export const payments = pgTable(
      * Stored so reloading the payment page re-renders instantly instead of
      * calling the provider again on every refresh.
      */
-    invoicePayload: jsonb('invoice_payload').$type<InvoicePayload>(),
-    rawCallback: jsonb('raw_callback'),
-    paidAt: timestamp('paid_at', { withTimezone: true }),
+    invoicePayload: text('invoice_payload', { mode: 'json' }).$type<InvoicePayload>(),
+    rawCallback: text('raw_callback', { mode: 'json' }),
+    paidAt: timestamp('paid_at'),
     /**
      * Last time we spent a provider settlement check on this invoice. The
      * payment page polls, and every poll used to be one call to the provider —
@@ -431,7 +486,7 @@ export const payments = pgTable(
      * hitting the endpoint deliberately. settleOrder reads this to refuse to
      * ask again within a couple of seconds.
      */
-    lastCheckedAt: timestamp('last_checked_at', { withTimezone: true }),
+    lastCheckedAt: timestamp('last_checked_at'),
     createdAt: createdAt(),
   },
   (t) => [
@@ -447,23 +502,24 @@ export const payments = pgTable(
       .where(sql`payment_id is not null`),
     index('payments_order_id_idx').on(t.orderId),
     index('payments_invoice_id_idx').on(t.invoiceId),
+    check('payments_status_check', oneOf(t.status, paymentStatus.enumValues)),
   ],
 )
 
 /**
  * Marks an order as issued by an admin from /admin/invoices rather than
- * checked out by a customer. A side table, like in_store_sales, so orders
+ * checked out by a customer. A side table, so orders
  * itself stays as it is: an order is an admin invoice iff it has a row here.
  * Everything else — payment, settlement, stock, expiry — is the ordinary
  * order pipeline.
  */
-export const adminInvoices = pgTable(
+export const adminInvoices = sqliteTable(
   'admin_invoices',
   {
-    orderId: uuid('order_id')
+    orderId: text('order_id')
       .primaryKey()
       .references(() => orders.id, { onDelete: 'cascade' }),
-    createdBy: uuid('created_by').references(() => users.id, {
+    createdBy: text('created_by').references(() => users.id, {
       onDelete: 'set null',
     }),
     createdAt: createdAt(),
@@ -482,15 +538,15 @@ export const adminInvoices = pgTable(
  *
  * Append-only. Never updated, never read on the happy path except to count.
  */
-export const checkoutAttempts = pgTable(
+export const checkoutAttempts = sqliteTable(
   'checkout_attempts',
   {
     id: id(),
     /** Null behind a proxy that strips it; the phone limit still applies. */
     ip: text('ip'),
     phone: text('phone').notNull(),
-    cartId: uuid('cart_id').references(() => carts.id, { onDelete: 'set null' }),
-    orderId: uuid('order_id').references(() => orders.id, {
+    cartId: text('cart_id').references(() => carts.id, { onDelete: 'set null' }),
+    orderId: text('order_id').references(() => orders.id, {
       onDelete: 'set null',
     }),
     /** created | reused | rate_limited | invoice_failed */
@@ -504,41 +560,12 @@ export const checkoutAttempts = pgTable(
 )
 
 // ---------------------------------------------------------------------------
-// Reviews & inventory
+// Inventory
 // ---------------------------------------------------------------------------
-
-export const reviews = pgTable(
-  'reviews',
-  {
-    id: id(),
-    productId: uuid('product_id')
-      .notNull()
-      .references(() => products.id, { onDelete: 'cascade' }),
-    userId: uuid('user_id')
-      .notNull()
-      .references(() => users.id, { onDelete: 'cascade' }),
-    /** Gate: only orders that reached `delivered` may leave a review. */
-    orderId: uuid('order_id')
-      .notNull()
-      .references(() => orders.id, { onDelete: 'cascade' }),
-    rating: integer('rating').notNull(), // 1..5, checked in the server function
-    body: text('body'),
-    status: reviewStatus('status').notNull().default('pending'), // moderated
-    createdAt: createdAt(),
-  },
-  (t) => [
-    uniqueIndex('reviews_product_user_order_key').on(
-      t.productId,
-      t.userId,
-      t.orderId,
-    ),
-    index('reviews_product_id_status_idx').on(t.productId, t.status),
-  ],
-)
 
 /**
  * Append-only audit of every stock movement. `product_variants.stock_qty` is the
- * fast read; this is the explanation. Written in the same transaction as the
+ * fast read; this is the explanation. Written in the same atomic batch as the
  * stock change, always.
  */
 /**
@@ -546,866 +573,231 @@ export const reviews = pgTable(
  * fee. Values are stored as text and parsed by the module that owns each key
  * (see lib/server/settings.ts), so adding a knob needs no migration.
  */
-export const settings = pgTable('settings', {
+export const settings = sqliteTable('settings', {
   key: text('key').primaryKey(),
   value: text('value').notNull(),
 })
 
-export const inventoryLedger = pgTable(
+export const inventoryLedger = sqliteTable(
   'inventory_ledger',
   {
     id: id(),
-    variantId: uuid('variant_id')
+    variantId: text('variant_id')
       .notNull()
       .references(() => productVariants.id, { onDelete: 'cascade' }),
     delta: integer('delta').notNull(), // negative = sold, positive = restocked
     reason: inventoryReason('reason').notNull(),
-    orderId: uuid('order_id').references(() => orders.id, {
+    orderId: text('order_id').references(() => orders.id, {
       onDelete: 'set null',
     }),
-    actorId: uuid('actor_id').references(() => users.id, {
+    actorId: text('actor_id').references(() => users.id, {
       onDelete: 'set null',
     }),
-    createdAt: createdAt(),
-  },
-  (t) => [index('inventory_ledger_variant_id_idx').on(t.variantId)],
-)
-
-// ---------------------------------------------------------------------------
-// Booking — locations, barbers, their services, shifts and appointments.
-//
-// Purely additive: nothing above this line is altered. The only references
-// into shop tables are foreign keys FROM these tables TO users, orders and
-// payments, so dropping every table below restores the shop exactly as it was
-// — see drizzle/rollback/0006_booking.down.sql. Full flows and the reasoning
-// behind each rule: docs/booking-flows.xlsx.
-//
-// Two rules shape almost everything here:
-//
-//  1. Nothing a customer submits is kept unless money arrives. An online
-//     booking exists only as a short-lived `pending` hold until its fee is
-//     paid; an unpaid hold is deleted, not archived.
-//  2. A booking is confirmed only by a paid fee (online) or by the barber
-//     entering it themselves. The database refuses a confirmed status without
-//     confirmed_at.
-//
-// Accounts. Customers never have one: their name, phone and email live only
-// on the appointment or order that carries their payment, and everything
-// reaches them by email. Barbers do: the owner creates the users row and the
-// barbers row together from a form (no signup, no passwords), and the barber
-// signs in to their own /barber area with the same emailed code as /admin —
-// otp_codes and sessions serve both unchanged.
-//
-// Who is a barber is decided by barbers.user_id + is_active, not by
-// users.role: one source of truth, so user_role is left untouched, and access
-// ends the moment the owner deactivates the barber.
-// ---------------------------------------------------------------------------
-
-export const appointmentSource = pgEnum('appointment_source', [
-  'online', // customer booked on the site and paid the fee
-  'barber', // barber entered it: phone call, walk-in, extra job after hours
-])
-
-/**
- *   pending ──> booked ──┬─> completed
- *      │                 ├─> no_show
- *      │                 └─> cancelled      (barber only; fee kept)
- *      └─> (deleted)     unpaid hold, removed by the sweep
- *
- * Barber-entered bookings start at `booked`.
- */
-export const appointmentStatus = pgEnum('appointment_status', [
-  'pending',
-  'booked',
-  'completed',
-  'cancelled',
-  'no_show',
-])
-
-export const appointmentEventKind = pgEnum('appointment_event_kind', [
-  'created',
-  'rescheduled',
-  'updated',
-  'flagged', // emergency: needs rescheduling, on the barber's call list
-  'cancelled',
-  'no_show',
-  'completed',
-])
-
-export const appointmentPaymentKind = pgEnum('appointment_payment_kind', [
-  'booking_fee', // online, up front
-  'balance', // at the shop: total - booking_fee, possibly split
-])
-
-/**
- * Where the money lands decides the barber's ledger: qpay, pos and
- * bank_transfer arrive in the shop's main account; cash stays in the barber's
- * hand and is owed back (barber_ledger 'cash_collected').
- */
-export const paymentMethod = pgEnum('payment_method', [
-  'qpay',
-  'cash',
-  'pos',
-  'bank_transfer',
-])
-
-export const rentPeriod = pgEnum('rent_period', ['weekly', 'biweekly', 'monthly'])
-export const rentStatus = pgEnum('rent_status', ['due', 'paid', 'waived'])
-export const rentPaidVia = pgEnum('rent_paid_via', ['direct', 'payout'])
-
-export const barberLedgerKind = pgEnum('barber_ledger_kind', [
-  'service_share', // + barber's share of an appointment payment
-  'product_commission', // + commission on an in-store sale they rang up
-  'cash_collected', // − cash the barber holds and must hand back
-  'rent_deduction', // − rent taken out of a payout
-  'payout', // − shop pays the barber
-  'settlement', // + barber hands money back; owner confirms
-  'adjustment', // ± owner correction, note required
-])
-
-export const locations = pgTable(
-  'locations',
-  {
-    id: id(),
-    slug: text('slug').notNull(),
-    nameMn: text('name_mn').notNull(),
-    nameEn: text('name_en').notNull(),
-    address: text('address').notNull(),
-    phone: text('phone'),
-    mapLink: text('map_link'),
-    isActive: boolean('is_active').notNull().default(true),
-    sortOrder: integer('sort_order').notNull().default(0),
-    createdAt: createdAt(),
-  },
-  (t) => [uniqueIndex('locations_slug_key').on(t.slug)],
-)
-
-export const barbers = pgTable(
-  'barbers',
-  {
-    id: id(),
-    slug: text('slug').notNull(),
-    name: text('name').notNull(),
-    /** On every confirmation. Calling the barber is the customer's only way to
-     * reschedule or cancel, so it can't be empty. */
-    phone: text('phone').notNull(),
-    bioMn: text('bio_mn'),
-    bioEn: text('bio_en'),
-    photoUrl: text('photo_url'),
-    /** Cleanup time blocked after each appointment. The barber sets it. */
-    bufferMinutes: integer('buffer_minutes').notNull().default(0),
-    /** Paid online to book, kept on cancel or no-show. 0 = phone booking only:
-     * online booking always needs money in front of it. */
-    bookingFee: money('booking_fee').notNull().default(0),
-    /** The barber's login, created by the owner with this row. Signing in to
-     * /barber (email code only) requires this link and is_active; users.role
-     * plays no part. Null = the owner manages this barber, no login. */
-    userId: uuid('user_id').references(() => users.id, {
-      onDelete: 'set null',
-    }),
-    isActive: boolean('is_active').notNull().default(true),
-    sortOrder: integer('sort_order').notNull().default(0),
     createdAt: createdAt(),
   },
   (t) => [
-    uniqueIndex('barbers_slug_key').on(t.slug),
-    uniqueIndex('barbers_user_id_key').on(t.userId),
-    check('barbers_buffer_minutes_check', sql`${t.bufferMinutes} >= 0`),
-    check('barbers_booking_fee_check', sql`${t.bookingFee} >= 0`),
+    index('inventory_ledger_variant_id_idx').on(t.variantId),
+    check('inventory_ledger_reason_check', oneOf(t.reason, inventoryReason.enumValues)),
   ],
 )
 
+// ---------------------------------------------------------------------------
+// Booking — one barber, one shop.
+//
+// Three tables and nothing else:
+//
+//   services      what can be booked, each with its own length ("Haircut",
+//                 45 minutes). The barber adds and edits them in admin.
+//   availability  the windows the barber has opened for booking — any day,
+//                 any hours, as many as he likes.
+//   appointments  one booking: one service, one time, the customer's contact
+//                 details, and the online booking fee that confirmed it.
+//
+// The shop's address is not data — there is one place and it never changes,
+// so the website states it. There are no staff accounts: bookings are
+// managed from /admin, by any admin.
+//
+// Rule: nothing a customer submits is kept unless money arrives. A new
+// online booking is a `pending` hold for a few minutes while the fee is paid
+// through QPay; paid, it becomes `booked` and the confirmation email goes
+// out; unpaid, the sweep deletes it (src/lib/server/booking/sweep.ts).
+// The one exception is a booking an admin enters himself — a phone call, a
+// walk-in — which is `booked` at once, with no fee.
+// ---------------------------------------------------------------------------
+
 /**
- * A barber's own service at one location — they name it, price it and time
- * it. The same haircut at another branch is another row with its own price;
- * there is no override logic and no owner-defined catalog.
+ *   online:  pending ──(fee paid)──> booked ──(admin)──> cancelled
+ *              └──(fee not paid in time)──> deleted by the sweep
+ *   admin:   booked ──(admin)──> cancelled
+ *
+ * A reschedule keeps the booking `booked` and moves its time.
  */
-export const services = pgTable(
+export const appointmentStatus = sqliteEnum(['pending', 'booked', 'cancelled'])
+
+/** Who made the booking: a customer on the website (and paid the fee), or
+ * an admin entering it by hand (no fee). */
+export const appointmentSource = sqliteEnum(['online', 'admin'])
+
+export const services = sqliteTable(
   'services',
   {
     id: id(),
-    barberId: uuid('barber_id')
-      .notNull()
-      .references(() => barbers.id, { onDelete: 'cascade' }),
-    locationId: uuid('location_id')
-      .notNull()
-      .references(() => locations.id, { onDelete: 'cascade' }),
-    nameEn: text('name_en').notNull(),
-    nameMn: text('name_mn'),
-    descriptionEn: text('description_en'),
-    descriptionMn: text('description_mn'),
-    price: money('price').notNull(),
+    name: text('name').notNull(),
+    description: text('description'),
     durationMinutes: integer('duration_minutes').notNull(),
-    isActive: boolean('is_active').notNull().default(true),
+    /** What the service costs at the shop, shown on the site. Null = not shown.
+     * Only the booking fee is paid online. */
+    price: money('price'),
+    /** Inactive services can't be booked; there is no delete, so past
+     * bookings keep pointing at a real row. */
+    isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),
     sortOrder: integer('sort_order').notNull().default(0),
     createdAt: createdAt(),
   },
   (t) => [
-    index('services_barber_location_idx').on(t.barberId, t.locationId),
-    index('services_location_idx').on(t.locationId),
-    check('services_price_check', sql`${t.price} >= 0`),
     check('services_duration_check', sql`${t.durationMinutes} > 0`),
+    check('services_price_check', sql`${t.price} is null or ${t.price} >= 0`),
   ],
 )
 
 /**
- * Planned availability: the windows customers can book online. Dated, not a
- * weekly pattern — barbers work whatever days and places they choose.
- * Appointments never reference shifts; free slots are computed live as shifts
- * minus appointments, so a booking outside every shift (overtime) takes
- * nothing from the plan, and editing a shift never touches a booking.
+ * A window the barber is open for bookings. Free times are computed live as
+ * availability minus appointments; appointments never point at a window, so
+ * editing the schedule never touches a booking.
  *
- * + EXCLUDE (no overlapping shifts per barber) in the migration's SQL.
+ * + no overlapping windows: a trigger in the D1 migrations.
  */
-export const barberShifts = pgTable(
-  'barber_shifts',
+export const availability = sqliteTable(
+  'availability',
   {
     id: id(),
-    barberId: uuid('barber_id')
-      .notNull()
-      .references(() => barbers.id, { onDelete: 'cascade' }),
-    locationId: uuid('location_id')
-      .notNull()
-      .references(() => locations.id, { onDelete: 'cascade' }),
-    startsAt: timestamp('starts_at', { withTimezone: true }).notNull(),
-    endsAt: timestamp('ends_at', { withTimezone: true }).notNull(),
+    startsAt: timestamp('starts_at').notNull(),
+    endsAt: timestamp('ends_at').notNull(),
     createdAt: createdAt(),
   },
   (t) => [
-    index('barber_shifts_location_starts_idx').on(t.locationId, t.startsAt),
-    index('barber_shifts_barber_starts_idx').on(t.barberId, t.startsAt),
-    check('barber_shifts_range_check', sql`${t.endsAt} > ${t.startsAt}`),
+    index('availability_starts_idx').on(t.startsAt),
+    check('availability_range_check', sql`${t.endsAt} > ${t.startsAt}`),
   ],
 )
 
 /**
- * The owner–barber deal. Owner-only, and a table of its own rather than
- * columns on barbers so a barber editing their profile can never reach it.
- * A new row per change, never an edit: the terms in force are the latest
- * effective_from <= now, and past ledger rows keep the rate they were earned
- * under.
- */
-export const barberTerms = pgTable(
-  'barber_terms',
-  {
-    id: id(),
-    barberId: uuid('barber_id')
-      .notNull()
-      .references(() => barbers.id, { onDelete: 'restrict' }),
-    /** Shop's cut of service payments, in basis points: 3000 = 30%. Integer
-     * for the same reason as the MONEY RULE. */
-    serviceCutBps: integer('service_cut_bps').notNull().default(0),
-    /** Barber's commission on in-store product sales they ring up. */
-    productCommissionBps: integer('product_commission_bps')
-      .notNull()
-      .default(0),
-    rentAmount: money('rent_amount').notNull().default(0),
-    rentPeriod: rentPeriod('rent_period'),
-    /** First due date; later ones are this + n × period. */
-    rentStartsOn: date('rent_starts_on'),
-    effectiveFrom: timestamp('effective_from', {
-      withTimezone: true,
-    }).notNull(),
-    createdBy: uuid('created_by').references(() => users.id, {
-      onDelete: 'set null',
-    }),
-    createdAt: createdAt(),
-  },
-  (t) => [
-    uniqueIndex('barber_terms_barber_effective_key').on(
-      t.barberId,
-      t.effectiveFrom,
-    ),
-    check(
-      'barber_terms_bps_check',
-      sql`${t.serviceCutBps} between 0 and 10000 and ${t.productCommissionBps} between 0 and 10000`,
-    ),
-    check(
-      'barber_terms_rent_check',
-      sql`${t.rentAmount} = 0 or (${t.rentAmount} > 0 and ${t.rentPeriod} is not null and ${t.rentStartsOn} is not null)`,
-    ),
-  ],
-)
-
-/**
- * One row per rent due date, created by the sweep from the terms in force.
- * Paid either directly (owner confirms) or out of a payout (a
- * 'rent_deduction' ledger row points here).
- */
-export const rentCharges = pgTable(
-  'rent_charges',
-  {
-    id: id(),
-    barberId: uuid('barber_id')
-      .notNull()
-      .references(() => barbers.id, { onDelete: 'restrict' }),
-    /** Frozen from the terms: changing the rent never rewrites a bill. */
-    amount: money('amount').notNull(),
-    dueOn: date('due_on').notNull(),
-    status: rentStatus('status').notNull().default('due'),
-    paidVia: rentPaidVia('paid_via'),
-    confirmedBy: uuid('confirmed_by').references(() => users.id, {
-      onDelete: 'set null',
-    }),
-    confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
-    note: text('note'),
-    createdAt: createdAt(),
-  },
-  (t) => [
-    // The sweep can run twice; a barber is still only billed once per date.
-    uniqueIndex('rent_charges_barber_due_key').on(t.barberId, t.dueOn),
-    index('rent_charges_status_due_idx').on(t.status, t.dueOn),
-    check('rent_charges_amount_check', sql`${t.amount} > 0`),
-    check(
-      'rent_charges_paid_check',
-      sql`${t.status} <> 'paid' or ${t.paidVia} is not null`,
-    ),
-  ],
-)
-
-/**
- * One visit: one barber, one location, one or more services.
+ * One booking. The service's name and length are copied in when it is made,
+ * so editing a service never rewrites a booking.
  *
- * `blocked_until` = ends_at + the barber's buffer, frozen at booking, and it is
- * what the no-overlap constraint uses — so a barber changing their buffer
- * later can't create a clash with bookings that already exist.
+ * An online booking's fee is paid once, through QPay, so its payment lives
+ * on this row rather than in a payments table of its own. An admin-entered
+ * booking has no fee and may have no email.
  *
- * + EXCLUDE (no overlapping appointments per barber, except cancelled) in the
- *   migration's SQL. Pending holds count, so nobody can take a slot someone
- *   else is paying for.
+ * + no two non-cancelled appointments overlap: a trigger in the D1
+ *   migrations. Pending holds count, so nobody can take a time someone else
+ *   is paying for.
  */
-export const appointments = pgTable(
+export const appointments = sqliteTable(
   'appointments',
   {
     id: id(),
-    bookingNo: text('booking_no').notNull(), // short, read aloud, like order_no
-    locationId: uuid('location_id')
-      .notNull()
-      .references(() => locations.id, { onDelete: 'restrict' }),
-    barberId: uuid('barber_id')
-      .notNull()
-      .references(() => barbers.id, { onDelete: 'restrict' }),
-    source: appointmentSource('source').notNull(),
-    status: appointmentStatus('status').notNull(),
-    startsAt: timestamp('starts_at', { withTimezone: true }).notNull(),
-    /** starts_at + the sum of the line durations. */
-    endsAt: timestamp('ends_at', { withTimezone: true }).notNull(),
-    blockedUntil: timestamp('blocked_until', { withTimezone: true }).notNull(),
-    /** The barber's buffer when booked; a reschedule keeps it. */
-    bufferMinutes: integer('buffer_minutes').notNull(),
-    /** Sum of line prices, frozen. */
-    total: money('total').notNull(),
-    /** Paid online, frozen. Due at the shop = total − booking_fee. */
-    bookingFee: money('booking_fee').notNull(),
-    /** How long an unpaid hold lives. Null once confirmed-by-barber. */
-    expiresAt: timestamp('expires_at', { withTimezone: true }),
-    confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
-    /** The barber who entered it. Null for online bookings, which the fee
-     * confirmed. */
-    confirmedBy: uuid('confirmed_by').references(() => users.id, {
-      onDelete: 'set null',
-    }),
-    /** Set once the confirmation email has gone out, so a QPay callback and
-     * the sweep confirming the same booking can't send it twice. */
-    confirmationSentAt: timestamp('confirmation_sent_at', {
-      withTimezone: true,
-    }),
-    /** Emergency flag: on the barber's call list until rescheduled or
-     * cancelled. */
-    needsRescheduleAt: timestamp('needs_reschedule_at', { withTimezone: true }),
+    /** Short and read aloud, like order_no; also QPay's sender_invoice_no. */
+    bookingNo: text('booking_no').notNull(),
+    serviceId: text('service_id').references(() => services.id, { onDelete: 'set null' }),
+    source: appointmentSource('source').notNull().default('online'),
+    serviceName: text('service_name').notNull(),
+    durationMinutes: integer('duration_minutes').notNull(),
+    status: appointmentStatus('status').notNull().default('pending'),
+    startsAt: timestamp('starts_at').notNull(),
+    endsAt: timestamp('ends_at').notNull(),
     customerName: text('customer_name').notNull(),
     customerPhone: text('customer_phone').notNull(),
+    /** Required online — the confirmation goes here; optional for a booking
+     * an admin enters from a phone call. */
     customerEmail: text('customer_email'),
     note: text('note'),
-    /** SHA-256 of the status-page token — same reasoning as orders. */
+
+    /** The booking fee as charged, frozen when the hold was made. 0 for an
+     * admin-entered booking. */
+    bookingFee: money('booking_fee').notNull(),
+    qpayInvoiceId: text('qpay_invoice_id'),
+    qpayPaymentId: text('qpay_payment_id'),
+    invoicePayload: text('invoice_payload', { mode: 'json' }).$type<InvoicePayload>(),
+    /** Last time we spent a QPay check on this fee — polling is throttled. */
+    lastCheckedAt: timestamp('last_checked_at'),
+    paidAt: timestamp('paid_at'),
+
+    /** How long an unpaid hold lives. Null once booked. */
+    expiresAt: timestamp('expires_at'),
+    /** Set once the confirmation email has gone out, so a QPay callback and
+     * a poll confirming the same booking can't send it twice. */
+    confirmationSentAt: timestamp('confirmation_sent_at'),
+    /** Set when the barber's "next client" reminder is claimed, so each
+     * booking is announced once. Cleared when the booking is moved. */
+    remindedAt: timestamp('reminded_at'),
+    cancelledAt: timestamp('cancelled_at'),
+    /** SHA-256 of the token that opens the customer's booking page. */
     accessTokenHash: text('access_token_hash').notNull(),
     createdAt: createdAt(),
   },
   (t) => [
     uniqueIndex('appointments_booking_no_key').on(t.bookingNo),
-    // The barber's day view, and "everyone I have from today to Friday".
-    index('appointments_barber_starts_idx').on(t.barberId, t.startsAt),
-    index('appointments_location_starts_idx').on(t.locationId, t.startsAt),
+    index('appointments_starts_idx').on(t.startsAt),
     // Drives the sweep that deletes unpaid holds.
     index('appointments_pending_expires_idx')
       .on(t.expiresAt)
       .where(sql`status = 'pending'`),
-    // The emergency call list.
-    index('appointments_needs_reschedule_idx')
-      .on(t.barberId)
-      .where(sql`needs_reschedule_at is not null`),
-    check(
-      'appointments_times_check',
-      sql`${t.endsAt} > ${t.startsAt} and ${t.blockedUntil} >= ${t.endsAt} and ${t.bufferMinutes} >= 0`,
-    ),
-    check(
-      'appointments_money_check',
-      sql`${t.bookingFee} >= 0 and ${t.bookingFee} <= ${t.total}`,
-    ),
-    // Rule 2: never confirmed without a confirmation.
-    check(
-      'appointments_confirmed_check',
-      sql`${t.status} not in ('booked', 'completed', 'no_show') or ${t.confirmedAt} is not null`,
-    ),
-    check(
-      'appointments_pending_check',
-      sql`${t.status} <> 'pending' or ${t.expiresAt} is not null`,
-    ),
-    // Rule 1: online bookings always have money in front of them, and an
-    // email to send the confirmation to.
+    // One QPay payment confirms one booking, even if the callback, a poll and
+    // the sweep all race to confirm it.
+    uniqueIndex('appointments_qpay_payment_id_key')
+      .on(t.qpayPaymentId)
+      .where(sql`qpay_payment_id is not null`),
+    check('appointments_status_check', oneOf(t.status, appointmentStatus.enumValues)),
+    check('appointments_source_check', oneOf(t.source, appointmentSource.enumValues)),
+    check('appointments_times_check', sql`${t.endsAt} > ${t.startsAt} and ${t.durationMinutes} > 0`),
+    check('appointments_pending_check', sql`${t.status} <> 'pending' or ${t.expiresAt} is not null`),
+    // Online: always money in front of it, an email to confirm to, and only
+    // ever booked by a paid fee.
     check(
       'appointments_online_check',
-      sql`${t.source} <> 'online' or (${t.bookingFee} > 0 and ${t.customerEmail} is not null)`,
+      sql`${t.source} <> 'online' or (${t.bookingFee} > 0 and ${t.customerEmail} is not null and (${t.status} = 'pending' or ${t.paidAt} is not null))`,
     ),
+    // Admin: booked straight away, nothing to pay online, never a hold.
     check(
-      'appointments_barber_check',
-      sql`${t.source} <> 'barber' or (${t.bookingFee} = 0 and ${t.expiresAt} is null)`,
-    ),
-  ],
-)
-
-/** Lines of an appointment, frozen — editing a service never changes them. */
-export const appointmentServices = pgTable(
-  'appointment_services',
-  {
-    id: id(),
-    appointmentId: uuid('appointment_id')
-      .notNull()
-      .references(() => appointments.id, { onDelete: 'cascade' }),
-    serviceId: uuid('service_id').references(() => services.id, {
-      onDelete: 'set null',
-    }),
-    nameSnapshot: text('name_snapshot').notNull(),
-    priceSnapshot: money('price_snapshot').notNull(),
-    durationMinutesSnapshot: integer('duration_minutes_snapshot').notNull(),
-    sortOrder: integer('sort_order').notNull().default(0),
-  },
-  (t) => [
-    index('appointment_services_appointment_id_idx').on(t.appointmentId),
-    check(
-      'appointment_services_values_check',
-      sql`${t.priceSnapshot} >= 0 and ${t.durationMinutesSnapshot} > 0`,
-    ),
-  ],
-)
-
-/** Append-only history. The appointment row holds the current state; this
- * holds how it got there — every move, by whom, from when to when. Holds
- * write nothing here; 'created' is written when the booking is confirmed. */
-export const appointmentEvents = pgTable(
-  'appointment_events',
-  {
-    id: id(),
-    appointmentId: uuid('appointment_id')
-      .notNull()
-      .references(() => appointments.id, { onDelete: 'cascade' }),
-    kind: appointmentEventKind('kind').notNull(),
-    fromStartsAt: timestamp('from_starts_at', { withTimezone: true }),
-    toStartsAt: timestamp('to_starts_at', { withTimezone: true }),
-    actorId: uuid('actor_id').references(() => users.id, {
-      onDelete: 'set null',
-    }),
-    note: text('note'),
-    createdAt: createdAt(),
-  },
-  (t) => [index('appointment_events_appointment_id_idx').on(t.appointmentId)],
-)
-
-/**
- * The booking fee (online, QPay) and the balance at the shop (any method,
- * possibly split). Mirrors `payments`, but for appointments, so the shop's
- * tables stay untouched.
- */
-export const appointmentPayments = pgTable(
-  'appointment_payments',
-  {
-    id: id(),
-    appointmentId: uuid('appointment_id')
-      .notNull()
-      .references(() => appointments.id, { onDelete: 'restrict' }),
-    kind: appointmentPaymentKind('kind').notNull(),
-    method: paymentMethod('method').notNull(),
-    amount: money('amount').notNull(),
-    status: paymentStatus('status').notNull().default('pending'),
-    qpayInvoiceId: text('qpay_invoice_id'),
-    qpayPaymentId: text('qpay_payment_id'),
-    invoicePayload: jsonb('invoice_payload').$type<InvoicePayload>(),
-    rawCallback: jsonb('raw_callback'),
-    /** Who took it at the shop. Null for the online fee. */
-    receivedByUserId: uuid('received_by_user_id').references(() => users.id, {
-      onDelete: 'set null',
-    }),
-    paidAt: timestamp('paid_at', { withTimezone: true }),
-    lastCheckedAt: timestamp('last_checked_at', { withTimezone: true }),
-    createdAt: createdAt(),
-  },
-  (t) => [
-    // Same idempotency guard as payments: one QPay payment, one row.
-    uniqueIndex('appointment_payments_qpay_payment_id_key')
-      .on(t.qpayPaymentId)
-      .where(sql`qpay_payment_id is not null`),
-    // The fee is paid once; the balance may be split over several rows.
-    uniqueIndex('appointment_payments_fee_once_key')
-      .on(t.appointmentId)
-      .where(sql`kind = 'booking_fee' and status = 'paid'`),
-    index('appointment_payments_appointment_id_idx').on(t.appointmentId),
-    index('appointment_payments_qpay_invoice_id_idx').on(t.qpayInvoiceId),
-    check('appointment_payments_amount_check', sql`${t.amount} > 0`),
-    check(
-      'appointment_payments_qpay_check',
-      sql`${t.method} = 'qpay' or ${t.qpayInvoiceId} is null`,
-    ),
-    check(
-      'appointment_payments_fee_method_check',
-      sql`${t.kind} <> 'booking_fee' or ${t.method} = 'qpay'`,
-    ),
-    check(
-      'appointment_payments_paid_check',
-      sql`${t.status} <> 'paid' or ${t.paidAt} is not null`,
-    ),
-  ],
-)
-
-/**
- * Marks an order as sold in the shop by a barber. A side table instead of new
- * columns on orders, so the shop's own tables stay exactly as they are: an
- * order is an in-store sale iff it has a row here. Written together with the
- * order's first payment — see the in-store flows.
- */
-export const inStoreSales = pgTable(
-  'in_store_sales',
-  {
-    orderId: uuid('order_id')
-      .primaryKey()
-      .references(() => orders.id, { onDelete: 'cascade' }),
-    barberId: uuid('barber_id')
-      .notNull()
-      .references(() => barbers.id, { onDelete: 'restrict' }),
-    locationId: uuid('location_id')
-      .notNull()
-      .references(() => locations.id, { onDelete: 'restrict' }),
-    createdAt: createdAt(),
-  },
-  (t) => [
-    index('in_store_sales_barber_created_idx').on(t.barberId, t.createdAt),
-  ],
-)
-
-/**
- * Append-only. A barber's balance = sum(amount): positive means the shop owes
- * the barber, negative means the barber owes the shop (usually cash they
- * hold). Written in the same transaction as the money it records, like
- * inventory_ledger.
- */
-export const barberLedger = pgTable(
-  'barber_ledger',
-  {
-    id: id(),
-    barberId: uuid('barber_id')
-      .notNull()
-      .references(() => barbers.id, { onDelete: 'restrict' }),
-    kind: barberLedgerKind('kind').notNull(),
-    /** What the customer paid. 0 for payouts and adjustments. */
-    grossAmount: money('gross_amount').notNull().default(0),
-    /** The percentage used, frozen, so the row explains itself after terms
-     * change. */
-    rateBps: integer('rate_bps'),
-    amount: money('amount').notNull(),
-    appointmentPaymentId: uuid('appointment_payment_id').references(
-      () => appointmentPayments.id,
-      { onDelete: 'restrict' },
-    ),
-    /** A shop payment on an in-store sale (product commission, cash). */
-    paymentId: uuid('payment_id').references(() => payments.id, {
-      onDelete: 'restrict',
-    }),
-    rentChargeId: uuid('rent_charge_id').references(() => rentCharges.id, {
-      onDelete: 'restrict',
-    }),
-    /** A payment taken through the barber's POS (0007). */
-    salePaymentId: uuid('sale_payment_id').references(
-      () => barberSalePayments.id,
-      { onDelete: 'restrict' },
-    ),
-    actorId: uuid('actor_id').references(() => users.id, {
-      onDelete: 'set null',
-    }),
-    note: text('note'),
-    createdAt: createdAt(),
-  },
-  (t) => [
-    index('barber_ledger_barber_created_idx').on(t.barberId, t.createdAt),
-    // Each payment credits each kind once, even when a QPay callback and the
-    // sweep race each other; each rent charge is deducted once.
-    uniqueIndex('barber_ledger_appointment_payment_kind_key')
-      .on(t.appointmentPaymentId, t.kind)
-      .where(sql`appointment_payment_id is not null`),
-    uniqueIndex('barber_ledger_payment_kind_key')
-      .on(t.paymentId, t.kind)
-      .where(sql`payment_id is not null`),
-    uniqueIndex('barber_ledger_rent_charge_key')
-      .on(t.rentChargeId)
-      .where(sql`rent_charge_id is not null`),
-    uniqueIndex('barber_ledger_sale_payment_kind_key')
-      .on(t.salePaymentId, t.kind)
-      .where(sql`sale_payment_id is not null`),
-    check(
-      'barber_ledger_rate_check',
-      sql`${t.rateBps} is null or ${t.rateBps} between 0 and 10000`,
-    ),
-    check(
-      'barber_ledger_adjustment_check',
-      sql`${t.kind} <> 'adjustment' or ${t.note} is not null`,
-    ),
-    check(
-      'barber_ledger_rent_check',
-      sql`${t.kind} <> 'rent_deduction' or ${t.rentChargeId} is not null`,
+      'appointments_admin_check',
+      sql`${t.source} <> 'admin' or (${t.bookingFee} = 0 and ${t.status} <> 'pending' and ${t.qpayInvoiceId} is null)`,
     ),
   ],
 )
 
 // ---------------------------------------------------------------------------
-// Booking, part 2 (migration 0007) — also purely additive.
-//
-// Which locations a barber works at (owner-managed), explicit days off, and
-// the barber's POS: a sale of free-form lines paid by any mix of methods.
-// Checking out an appointment is a sale linked to it, so every payment taken
-// at the shop — walk-in or booked — goes through one path. appointment_payments
-// then only ever holds the online booking fee.
+// Batch guards — not data.
 // ---------------------------------------------------------------------------
 
-/** Where a barber may work: owner-managed. Services and shifts can only be
- * placed at a location in this set. */
-export const barberLocations = pgTable(
-  'barber_locations',
-  {
-    barberId: uuid('barber_id')
-      .notNull()
-      .references(() => barbers.id, { onDelete: 'cascade' }),
-    locationId: uuid('location_id')
-      .notNull()
-      .references(() => locations.id, { onDelete: 'cascade' }),
-    createdAt: createdAt(),
-  },
-  (t) => [
-    primaryKey({ columns: [t.barberId, t.locationId] }),
-    index('barber_locations_location_idx').on(t.locationId),
-  ],
-)
-
 /**
- * A day the barber has said they won't work. Together with barber_shifts this
- * gives every day one of three answers for customers: working (has shifts),
- * off (a row here), or unknown (neither — the barber hasn't decided).
- * A day is never both: the schedule API replaces a day as a whole.
- */
-export const barberDaysOff = pgTable(
-  'barber_days_off',
-  {
-    barberId: uuid('barber_id')
-      .notNull()
-      .references(() => barbers.id, { onDelete: 'cascade' }),
-    /** Local date in Ulaanbaatar time. */
-    day: date('day').notNull(),
-    note: text('note'),
-    createdAt: createdAt(),
-  },
-  (t) => [primaryKey({ columns: [t.barberId, t.day] })],
-)
-
-export const barberSaleStatus = pgEnum('barber_sale_status', [
-  'open', // lines set, waiting for payments to add up
-  'paid', // payments cover total − credit
-  'void', // abandoned by the barber before it was paid
-])
-
-/**
- * One POS sale. Lines are free-form — a barber can charge a friend less, or
- * sell a one-off service with its own name — because the barber is logged in
- * and accountable, and every payment lands in their ledger.
+ * Inserting into this table always fails: a trigger (see the D1 migration
+ * that creates it) aborts with the inserted `code` as the error message.
  *
- * An appointment checkout is a sale with appointment_id set and `credit` = the
- * booking fee already paid online, so the customer is only asked for the rest.
+ * It is how a D1 batch says "stop". D1 has no interactive transactions, so
+ * the row locks this app used to take (SELECT ... FOR UPDATE, then decide,
+ * then write) cannot exist. Instead the condition the lock protected is
+ * re-checked as the batch's first statement — insert a code here unless the
+ * condition still holds — and if it no longer does, the whole batch rolls
+ * back with that code. See guard() in src/db/atomic.ts.
  */
-export const barberSales = pgTable(
-  'barber_sales',
-  {
-    id: id(),
-    saleNo: text('sale_no').notNull(),
-    barberId: uuid('barber_id')
-      .notNull()
-      .references(() => barbers.id, { onDelete: 'restrict' }),
-    locationId: uuid('location_id')
-      .notNull()
-      .references(() => locations.id, { onDelete: 'restrict' }),
-    appointmentId: uuid('appointment_id').references(() => appointments.id, {
-      onDelete: 'restrict',
-    }),
-    status: barberSaleStatus('status').notNull().default('open'),
-    /** Sum of lines, frozen when the lines are set. */
-    total: money('total').notNull(),
-    /** Already paid elsewhere (the booking fee). Due = total − credit. */
-    credit: money('credit').notNull().default(0),
-    note: text('note'),
-    customerName: text('customer_name'),
-    customerPhone: text('customer_phone'),
-    customerEmail: text('customer_email'),
-    createdBy: uuid('created_by').references(() => users.id, {
-      onDelete: 'set null',
-    }),
-    paidAt: timestamp('paid_at', { withTimezone: true }),
-    voidedAt: timestamp('voided_at', { withTimezone: true }),
-    createdAt: createdAt(),
-  },
-  (t) => [
-    uniqueIndex('barber_sales_sale_no_key').on(t.saleNo),
-    index('barber_sales_barber_created_idx').on(t.barberId, t.createdAt),
-    // One live checkout per appointment.
-    uniqueIndex('barber_sales_appointment_key')
-      .on(t.appointmentId)
-      .where(sql`appointment_id is not null and status <> 'void'`),
-    check(
-      'barber_sales_money_check',
-      sql`${t.total} >= 0 and ${t.credit} >= 0 and ${t.credit} <= ${t.total}`,
-    ),
-    check(
-      'barber_sales_credit_check',
-      sql`${t.appointmentId} is not null or ${t.credit} = 0`,
-    ),
-    check(
-      'barber_sales_paid_check',
-      sql`${t.status} <> 'paid' or ${t.paidAt} is not null`,
-    ),
-  ],
-)
-
-export const barberSaleLines = pgTable(
-  'barber_sale_lines',
-  {
-    id: id(),
-    saleId: uuid('sale_id')
-      .notNull()
-      .references(() => barberSales.id, { onDelete: 'cascade' }),
-    /** The barber's service it came from, if any. Name and amount are free. */
-    serviceId: uuid('service_id').references(() => services.id, {
-      onDelete: 'set null',
-    }),
-    /**
-     * A product line (0008). Unlike service lines, the name and unit amount
-     * are the owner's listed variant — never the barber's — and stock is
-     * deducted when the sale is paid. Set null if the owner later removes
-     * the variant; the sku snapshot keeps the line readable.
-     */
-    variantId: uuid('variant_id').references(() => productVariants.id, {
-      onDelete: 'set null',
-    }),
-    skuSnapshot: text('sku_snapshot'),
-    /** The stock movement this line caused, once the sale is paid. */
-    inventoryLedgerId: uuid('inventory_ledger_id').references(
-      () => inventoryLedger.id,
-      { onDelete: 'set null' },
-    ),
-    name: text('name').notNull(),
-    description: text('description'),
-    unitAmount: money('unit_amount').notNull(),
-    qty: integer('qty').notNull().default(1),
-    sortOrder: integer('sort_order').notNull().default(0),
-  },
-  (t) => [
-    index('barber_sale_lines_sale_id_idx').on(t.saleId),
-    check(
-      'barber_sale_lines_values_check',
-      sql`${t.unitAmount} >= 0 and ${t.qty} > 0`,
-    ),
-    check(
-      'barber_sale_lines_kind_check',
-      sql`${t.variantId} is null or ${t.serviceId} is null`,
-    ),
-  ],
-)
-
-/**
- * Money taken for a sale. QPay rows are confirmed by asking QPay; cash, pos
- * and bank_transfer are recorded as paid on entry, on the barber's word —
- * that money lands where no API can see it.
- */
-export const barberSalePayments = pgTable(
-  'barber_sale_payments',
-  {
-    id: id(),
-    saleId: uuid('sale_id')
-      .notNull()
-      .references(() => barberSales.id, { onDelete: 'restrict' }),
-    method: paymentMethod('method').notNull(),
-    amount: money('amount').notNull(),
-    status: paymentStatus('status').notNull().default('pending'),
-    qpayInvoiceId: text('qpay_invoice_id'),
-    qpayPaymentId: text('qpay_payment_id'),
-    invoicePayload: jsonb('invoice_payload').$type<InvoicePayload>(),
-    rawCallback: jsonb('raw_callback'),
-    receivedByUserId: uuid('received_by_user_id').references(() => users.id, {
-      onDelete: 'set null',
-    }),
-    paidAt: timestamp('paid_at', { withTimezone: true }),
-    lastCheckedAt: timestamp('last_checked_at', { withTimezone: true }),
-    createdAt: createdAt(),
-  },
-  (t) => [
-    uniqueIndex('barber_sale_payments_qpay_payment_id_key')
-      .on(t.qpayPaymentId)
-      .where(sql`qpay_payment_id is not null`),
-    index('barber_sale_payments_sale_id_idx').on(t.saleId),
-    index('barber_sale_payments_qpay_invoice_id_idx').on(t.qpayInvoiceId),
-    check('barber_sale_payments_amount_check', sql`${t.amount} > 0`),
-    check(
-      'barber_sale_payments_qpay_check',
-      sql`${t.method} = 'qpay' or ${t.qpayInvoiceId} is null`,
-    ),
-    check(
-      'barber_sale_payments_paid_check',
-      sql`${t.status} <> 'paid' or ${t.paidAt} is not null`,
-    ),
-  ],
-)
+export const batchGuards = sqliteTable('batch_guards', {
+  code: text('code').notNull(),
+})
 
 // ---------------------------------------------------------------------------
 // Inferred types — import these instead of redeclaring shapes.
 // ---------------------------------------------------------------------------
 
 export type User = typeof users.$inferSelect
-export type Session = typeof sessions.$inferSelect
-export type Address = typeof addresses.$inferSelect
 export type Category = typeof categories.$inferSelect
 export type Product = typeof products.$inferSelect
-export type ProductVariant = typeof productVariants.$inferSelect
-export type ProductImage = typeof productImages.$inferSelect
 export type Cart = typeof carts.$inferSelect
-export type CartItem = typeof cartItems.$inferSelect
 export type Order = typeof orders.$inferSelect
-export type OrderItem = typeof orderItems.$inferSelect
 export type Payment = typeof payments.$inferSelect
-export type CheckoutAttempt = typeof checkoutAttempts.$inferSelect
-export type Review = typeof reviews.$inferSelect
 
-export type Location = typeof locations.$inferSelect
-export type Barber = typeof barbers.$inferSelect
 export type Service = typeof services.$inferSelect
-export type BarberShift = typeof barberShifts.$inferSelect
-export type BarberTerms = typeof barberTerms.$inferSelect
-export type RentCharge = typeof rentCharges.$inferSelect
 export type Appointment = typeof appointments.$inferSelect
-export type AppointmentService = typeof appointmentServices.$inferSelect
-export type AppointmentEvent = typeof appointmentEvents.$inferSelect
-export type AppointmentPayment = typeof appointmentPayments.$inferSelect
-export type InStoreSale = typeof inStoreSales.$inferSelect
-export type BarberLedgerEntry = typeof barberLedger.$inferSelect
-export type BarberLocation = typeof barberLocations.$inferSelect
-export type BarberDayOff = typeof barberDaysOff.$inferSelect
-export type BarberSale = typeof barberSales.$inferSelect
-export type BarberSaleLine = typeof barberSaleLines.$inferSelect
-export type BarberSalePayment = typeof barberSalePayments.$inferSelect
 
 export type OrderStatus = (typeof orderStatus.enumValues)[number]
-export type PaymentStatus = (typeof paymentStatus.enumValues)[number]
 export type AppointmentStatus = (typeof appointmentStatus.enumValues)[number]
-export type PaymentMethod = (typeof paymentMethod.enumValues)[number]

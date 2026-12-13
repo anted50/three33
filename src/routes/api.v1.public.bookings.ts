@@ -1,12 +1,13 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { readBody } from '~/lib/server/api/input'
+import { bookingCreateLimit } from '~/lib/server/api/rate-limit'
 import { handle } from '~/lib/server/api/respond'
-import { createOnlineBooking, onlineBookingInput } from '~/lib/server/booking/online/create'
+import { bookingInput, createBooking } from '~/lib/server/booking/book'
 
 /**
- * POST /api/v1/public/bookings — step 5 of booking: hold the time and pay
+ * POST /api/v1/public/bookings — step 3: hold the time and pay the fee
  *
- * Holds the slot for 15 minutes and returns the booking-fee QPay invoice.
+ * Holds the time for 15 minutes and returns the booking-fee QPay invoice.
  * The booking is NOT confirmed yet: only a paid fee confirms it (then the
  * confirmation email goes out). An unpaid hold is deleted, not kept.
  *
@@ -14,26 +15,27 @@ import { createOnlineBooking, onlineBookingInput } from '~/lib/server/booking/on
  *   GET  /api/v1/public/bookings/{bookingNo}?t={token}         status
  *   POST /api/v1/public/bookings/{bookingNo}/check?t={token}   poll the fee
  *
- * Auth   none
- * Body   { barberId, locationId, serviceIds: [uuid, …],
- *          startsAt,                         ISO, a slot from /availability
- *          customerName, customerPhone,      8 digits
- *          customerEmail,                    required: the confirmation goes here
+ * Auth   none; rate-limited per IP (bookingCreateLimit)
+ * Body   { serviceId, startsAt,               ISO, a slot from /slots
+ *          customerName, customerPhone,       8 digits
+ *          customerEmail,                     required: the confirmation goes here
  *          note? }
- * 201    { bookingNo, token, expiresAt, total, bookingFee, dueAtShop,
+ * 201    { bookingNo, token, expiresAt, startsAt, endsAt, service, bookingFee,
  *          invoice: { qrText, qrImage, shortUrl, links } }
- * 400    unknown service, time in the past, free services
- * 404    barber not at this location
- * 409    ONLINE_BOOKING_OFF   barber takes phone bookings only (fee 0)
- *        NOT_AVAILABLE        outside the barber's shifts
- *        TIME_TAKEN           someone else holds or booked it
- *        HOLD_EXISTS          this phone/email already has an unpaid hold
- * 502    QPAY_UNAVAILABLE     nothing was kept; try again
+ * 400    time in the past
+ * 404    unknown or inactive service
+ * 429    RATE_LIMITED       too many requests from this IP; wait a minute
+ * 409    BOOKING_OFF        no booking fee set yet
+ *        NOT_AVAILABLE      outside the barber's open windows
+ *        TIME_TAKEN         someone else holds or booked it
+ *        HOLD_EXISTS        this phone/email already has an unpaid hold
+ * 502    QPAY_UNAVAILABLE   nothing was kept; try again
  */
 export const Route = createFileRoute('/api/v1/public/bookings')({
   server: {
+    middleware: [bookingCreateLimit],
     handlers: {
-      POST: ({ request }) => handle(async () => createOnlineBooking(await readBody(request, onlineBookingInput)), 201),
+      POST: ({ request }) => handle(async () => createBooking(await readBody(request, bookingInput)), 201),
     },
   },
 })

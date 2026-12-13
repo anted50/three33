@@ -1,0 +1,147 @@
+/**
+ * Cloudflare Workers deployment.
+ *
+ *   npm run deploy        build + wrangler deploy
+ *   npm run cf-typegen    regenerate worker-configuration.d.ts after editing this
+ *
+ * Secrets (QPAY_PASSWORD, JOBS_API_TOKEN, …) are NOT in this file — set them
+ * with `npx wrangler secret put <NAME>`. Locally they come from .dev.vars (or
+ * .env when there is no .dev.vars). The full list is .env.example.
+ * See docs/deploy-cloudflare.md.
+ */
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "three33",
+  // Must not be newer than the installed workerd (npx workerd --version).
+  "compatibility_date": "2026-10-01",
+  // node:crypto, Buffer, process.env from bindings — the server code uses all three.
+  "compatibility_flags": ["nodejs_compat"],
+
+  // TanStack Start's fetch handler plus the cron handler — see src/server.ts.
+  "main": "src/server.ts",
+
+  "observability": { "enabled": true },
+
+  /**
+   * The real domain. Custom domains: Cloudflare creates the DNS records and
+   * certificates itself (the zone is on this account), but refuses a
+   * hostname that already has a DNS record — delete any old record first.
+   * www redirects to the apex (src/server.ts). The workers.dev address still
+   * answers too; set "workers_dev": false to retire it.
+   */
+  "routes": [
+    { "pattern": "three33barber.com", "custom_domain": true },
+    { "pattern": "www.three33barber.com", "custom_domain": true }
+  ],
+  "workers_dev": true,
+
+  /**
+   * Scheduled jobs. Each expression maps to one job in CRON_JOBS in
+   * src/server.ts — the two must be edited together. All times are UTC.
+   * Every job is also callable at POST /api/v1/jobs/<name>.
+   */
+  "triggers": {
+    "crons": [
+      "*/5 * * * *", // booking-sweep (backstop; holds are also retired on demand), then booking-reminders
+      "7 * * * *",   // reconcile: hourly net under the payment callbacks
+      "17 19 * * *"  // cleanup: 03:17 Ulaanbaatar, when the shop is closed
+    ]
+  },
+
+  /**
+   * The database. Code reaches it as `env.DB` (src/db/index.ts). Locally,
+   * wrangler keeps a SQLite file under .wrangler/state instead.
+   *
+   * Created with `--location apac`: customers are in Mongolia, and every
+   * query is a round trip to the database's primary — Asia-Pacific, not
+   * Europe. A database's region can't be changed later, only recreated.
+   */
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "three33",
+      "database_id": "20fd578e-133d-422f-87ee-2cfb2a1463e2",
+      "migrations_dir": "drizzle"
+    }
+  ],
+
+  /**
+   * Rate limits for the public booking API, per client IP (Cloudflare's
+   * Workers rate limiter; src/lib/server/api/rate-limit.ts). Counted per
+   * Cloudflare location, so a burst spread across the world gets a little
+   * more: a brake on abuse, not an exact quota. `period` is 10 or 60 seconds.
+   * namespace_id is any number, unique per limit in this account.
+   *
+   *   BOOKING_CREATE_LIMIT   POST /bookings: holding a time and issuing a
+   *                          QPay invoice. A customer books once.
+   *   BOOKING_READ_LIMIT     options, slots, status and fee polls. The
+   *                          payment page polls every few seconds.
+   */
+  "ratelimits": [
+    { "name": "BOOKING_CREATE_LIMIT", "namespace_id": "1001", "simple": { "limit": 5, "period": 60 } },
+    { "name": "BOOKING_READ_LIMIT", "namespace_id": "1002", "simple": { "limit": 60, "period": 60 } }
+  ],
+
+  /**
+   * Non-secret configuration. VITE_PUBLIC_* are NOT read from here for the
+   * browser — Vite bakes them into the client bundle at build time from the
+   * build machine's environment / .env.
+   */
+  "vars": {
+    "NODE_ENV": "production",
+    "APP_URL": "https://three33barber.com",
+    "QPAY_BASE_URL": "https://merchant.qpay.mn/v2",
+    // StorePay installments appear at checkout only once ALL seven STOREPAY_*
+    // values exist: this URL here, the other six as secrets.
+    "STOREPAY_BASE_URL": "https://service.storepay.mn/lend-merchant",
+    "EMAIL_FROM": "Three33 Barbershop <noreply@three33barber.com>"
+  },
+
+  /**
+   * Staging: a second Worker (three33-staging) for trying changes on
+   * Cloudflare before they reach production.
+   *
+   *   npm run deploy:staging            build for staging + deploy
+   *   npx wrangler secret put NAME --env staging
+   *
+   * Build with CLOUDFLARE_ENV=staging (deploy:staging does this): the Vite
+   * plugin flattens this block into the deployed config at build time, so
+   * `wrangler deploy --env staging` on its own does not switch environments.
+   *
+   * Keys like vars, d1_databases and triggers are not inherited from the
+   * top level — everything staging needs is spelled out here.
+   */
+  "env": {
+    "staging": {
+      "name": "three33-staging",
+      "routes": [{ "pattern": "staging.three33barber.com", "custom_domain": true }],
+      "vars": {
+        "NODE_ENV": "production",
+        "APP_URL": "https://staging.three33barber.com",
+        "QPAY_BASE_URL": "https://merchant.qpay.mn/v2",
+        "STOREPAY_BASE_URL": "https://service.storepay.mn/lend-merchant",
+        "EMAIL_FROM": "Three33 Barbershop <noreply@three33barber.com>"
+      },
+      // Staging's own database (`three33-staging`, also APAC), so nothing
+      // done on staging touches production data.
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "three33-staging",
+          "database_id": "bc5485ba-ee15-4cfd-b63e-7fc6bfcd23aa",
+          "migrations_dir": "drizzle"
+        }
+      ],
+      // Own namespaces, so staging traffic never counts against production.
+      "ratelimits": [
+        { "name": "BOOKING_CREATE_LIMIT", "namespace_id": "2001", "simple": { "limit": 5, "period": 60 } },
+        { "name": "BOOKING_READ_LIMIT", "namespace_id": "2002", "simple": { "limit": 60, "period": 60 } }
+      ],
+      // No crons. Expired unpaid holds are retired on demand, when someone
+      // next lists free times or books (booking/sweep.ts), which cancels
+      // their QPay invoices too. Run a job by hand with
+      // `npm run job -- <name> --url <staging url>`.
+      "triggers": { "crons": [] }
+    }
+  }
+}

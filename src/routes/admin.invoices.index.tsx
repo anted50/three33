@@ -1,6 +1,10 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { formatDateTime } from '~/lib/dates'
-import { StatusBadge } from '~/components/admin-bits'
+import { MUTED, PAGE_HEAD, PAGE_TITLE, StatusBadge } from '~/components/admin-bits'
+import { Button } from '~/components/ui/button'
+import { Card } from '~/components/ui/card'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table'
+import { assert } from '~/lib/assert'
 import { formatMnt } from '~/lib/money'
 import { type InvoiceMethod, PAYMENT_METHOD_LABELS } from '~/lib/payment-methods'
 import { getAdminInvoices } from '~/lib/server/admin/admin'
@@ -9,6 +13,8 @@ export const Route = createFileRoute('/admin/invoices/')({
   loader: () => getAdminInvoices(),
   component: Invoices,
 })
+
+type InvoiceRow = Awaited<ReturnType<typeof getAdminInvoices>>[number]
 
 /**
  * Invoices issued from here, newest first — unpaid ones included, unlike the
@@ -19,64 +25,72 @@ function Invoices() {
 
   return (
     <>
-      <header className="adm__head">
+      <header className={PAGE_HEAD}>
         <div>
-          <h1>Нэхэмжлэх</h1>
+          <h1 className={PAGE_TITLE}>Нэхэмжлэх</h1>
         </div>
-        <Link to="/admin/invoices/new" className="btn btn--sm">
-          + Шинэ нэхэмжлэх
-        </Link>
+        <Button asChild size="sm">
+          <Link to="/admin/invoices/new">+ Шинэ нэхэмжлэх</Link>
+        </Button>
       </header>
 
-      <section className="adm__card">
+      <Card className="mb-4">
         {invoices.length === 0 ? (
-          <p className="adm__muted adm__pad">
+          <p className={`${MUTED} p-(--gutter)`}>
             Нэхэмжлэх алга. «Шинэ нэхэмжлэх» дарж эхэлнэ үү.
           </p>
         ) : (
-          <table className="adm__table">
-            <thead>
-              <tr>
-                <th>Дугаар</th>
-                <th>Огноо</th>
-                <th>Хэлбэр</th>
-                <th>Утас</th>
-                <th>Үүсгэсэн</th>
-                <th>Дүн</th>
-                <th>Төлөв</th>
-              </tr>
-            </thead>
-            <tbody>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Дугаар</TableHead>
+                <TableHead>Огноо</TableHead>
+                <TableHead>Хэлбэр</TableHead>
+                <TableHead>Утас</TableHead>
+                <TableHead>Үүсгэсэн</TableHead>
+                <TableHead>Дүн</TableHead>
+                <TableHead>Төлөв</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {invoices.map((invoice) => (
-                <tr key={invoice.orderNo}>
-                  <td>
-                    <Link
-                      to="/admin/invoices/$orderNo"
-                      params={{ orderNo: invoice.orderNo }}
-                    >
-                      {invoice.orderNo}
-                    </Link>
-                  </td>
-                  <td className="adm__muted">
-                    {formatDateTime(invoice.createdAt)}
-                  </td>
-                  <td>
-                    {invoice.provider
-                      ? PAYMENT_METHOD_LABELS[invoice.provider as InvoiceMethod]
-                      : '—'}
-                  </td>
-                  <td className="adm__muted adm__num">{invoice.phone || '—'}</td>
-                  <td className="adm__muted">{invoice.createdBy ?? '—'}</td>
-                  <td className="adm__num">{formatMnt(invoice.total)}</td>
-                  <td>
-                    <StatusBadge status={invoice.status} />
-                  </td>
-                </tr>
+                <InvoiceTableRow key={invoice.orderNo} invoice={invoice} />
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         )}
-      </section>
+      </Card>
     </>
   )
+}
+
+function InvoiceTableRow({ invoice }: { invoice: InvoiceRow }) {
+  return (
+    <TableRow>
+      <TableCell>
+        <Link
+          to="/admin/invoices/$orderNo"
+          params={{ orderNo: invoice.orderNo }}
+        >
+          {invoice.orderNo}
+        </Link>
+      </TableCell>
+      <TableCell className={MUTED}>
+        {formatDateTime(invoice.createdAt)}
+      </TableCell>
+      <TableCell>{invoice.provider ? methodLabel(invoice.provider) : '—'}</TableCell>
+      <TableCell className={`${MUTED} tabular-nums`}>{invoice.phone || '—'}</TableCell>
+      <TableCell className={MUTED}>{invoice.createdBy ?? '—'}</TableCell>
+      <TableCell className="tabular-nums">{formatMnt(invoice.total)}</TableCell>
+      <TableCell>
+        <StatusBadge status={invoice.status} />
+      </TableCell>
+    </TableRow>
+  )
+}
+
+/** The payments row stores the method as plain text; only these are ever written. */
+function methodLabel(provider: string): string {
+  assert(Object.hasOwn(PAYMENT_METHOD_LABELS, provider), `unknown payment provider: ${provider}`)
+  return PAYMENT_METHOD_LABELS[provider as InvoiceMethod]
 }

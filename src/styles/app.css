@@ -1,2278 +1,498 @@
 /*
- * Design tokens, taken from the Figma frames in ../ui.
+ * The design system: Tailwind v4 tokens and the base layer. Components are
+ * styled with utilities in JSX; see docs/design-system.md.
  *
- * Those frames are desktop-only, but most Mongolian traffic is mobile and QPay
- * settles through bank-app deeplinks on a phone. So the frames supply the visual
- * language — grey product tiles, thin borders, IN STOCK pills, generous
- * whitespace — and the layout is written mobile-first, with desktop as the
- * media-query branch rather than the default. Colour and type diverge from the
- * frames deliberately: red accent, near-square corners, monospace throughout.
+ * The visual language comes from the Figma frames in ../ui. Those frames are
+ * desktop-only, but most Mongolian traffic is mobile and QPay settles through
+ * bank-app deeplinks on a phone. So the frames supply the look (grey product
+ * tiles, thin borders, IN STOCK pills, generous whitespace) and layouts are
+ * written mobile-first. Colour and type diverge from the frames on purpose:
+ * red accent, near-square corners, monospace throughout.
+ *
+ * Every scale below replaces Tailwind's default one (`--x-*: initial`), so
+ * only the brand's values exist and an off-brand class fails to build
+ * instead of shipping.
  */
 
-:root {
-  /*
-   * Noto Sans Mono throughout — brand, UI, tables, the lot.
-   *
-   * A monospace face suits the utilitarian barbershop feel far better than the
-   * serif did, and it has two practical advantages here: full Cyrillic and
-   * cyrillic-ext coverage (checked, since the whole UI is Mongolian), and
-   * naturally tabular figures, which is what admin's tables of prices and
-   * stock counts want anyway.
-   *
-   * The monospace fallbacks matter: if the webfont fails, landing on another
-   * mono keeps the layout intact rather than reflowing into a proportional face.
-   */
-  --font-ui:
-    'Noto Sans Mono', ui-monospace, SFMono-Regular, 'Cascadia Mono', Menlo,
-    Consolas, monospace;
+@import 'tailwindcss';
 
-  --ink: #121212;
-  --ink-soft: #3f3f46;
-  --muted: #71717a;
-  --bg: #ffffff;
-  --surface: #f4f4f5;
-  --surface-2: #fafafa;
-  --border: #e4e4e7;
+/* The admin remembers a collapsed sidebar on <html data-adm-side>, set
+   before first paint (admin.route.tsx). */
+@custom-variant adm-collapsed (:root[data-adm-side='collapsed'] &);
+
+/* The link page's two columns: from `lg`, and on a phone held sideways, where
+   a photo stacked above the links would push them off the screen. It sorts
+   after the breakpoints, so a larger size within it is `split:lg:`, not `lg:`. */
+@custom-variant split {
+  @media (min-width: 900px), (min-width: 640px) and (orientation: landscape) {
+    @slot;
+  }
+}
+
+@theme {
+  /*
+   * Noto Sans Mono throughout: brand, UI, tables. It covers Cyrillic and
+   * cyrillic-ext (the whole UI is Mongolian) and its figures are naturally
+   * tabular, which admin's tables of prices and stock counts want. The
+   * fallbacks are monospace too, so a failed webfont does not reflow the
+   * layout into a proportional face.
+   */
+  --font-*: initial;
+  --font-sans:
+    'Noto Sans Mono', ui-monospace, SFMono-Regular, 'Cascadia Mono', Menlo, Consolas, monospace;
+  --font-mono: var(--font-sans);
+  /* The cart count only: at 11px the system face's figures sit centred in
+     the dot, where the mono face's look off. */
+  --font-system: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+
+  /* The exact values the hand-written CSS used. Tailwind's own palette is
+     OKLCH and close but not equal, so it is switched off. */
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-black: #000000;
+
+  --color-ink: #121212;
+  --color-ink-hover: #2f2f33;
+  --color-ink-soft: #3f3f46;
+  --color-ink-surface: #18181b;
+  --color-ink-line: #27272a;
+  --color-muted-foreground: #71717a;
+  --color-faint: #a1a1aa;
+  --color-line-strong: #d4d4d8;
+  --color-border: #e4e4e7;
+  --color-line-soft: #f0f0f1;
+  --color-surface: #f4f4f5;
+  --color-surface-2: #fafafa;
+  --color-night: #080809;
 
   /* Accent, not decoration: actions and live state. */
-  --accent: #d81f26;
+  --color-brand: #d81f26;
+  --color-brand-dark: #b3161c;
+  --color-brand-light: #f04148;
+  --color-brand-on-dark: #f87171;
+  --color-brand-tint: #fdf2f2;
+  --color-brand-line: #f6c6c8;
 
-  --accent-dark: #b3161c;
-  --accent-tint: #fdf2f2;
+  --color-danger: #b91c1c;
+  --color-danger-dark: #991b1b;
+  --color-danger-tint: #fef2f2;
+  --color-danger-line: #fecaca;
 
-  --danger: #b91c1c;
-  --ok: #15803d;
+  --color-ok: #15803d;
+  --color-ok-dark: #166534;
+  --color-ok-tint: #f0fdf4;
+  --color-ok-line: #bbf7d0;
+  --color-ok-line-strong: #86efac;
+  --color-ok-on-dark: #4ade80;
+  --color-ok-line-on-dark: #22c55e;
 
-  /* Sharper. A near-square corner reads as barbershop, not SaaS. */
-  --radius: 2px;
+  --color-warn: #92400e;
+  --color-warn-strong: #b45309;
+  --color-warn-tint: #fffbeb;
+  --color-warn-line: #fde68a;
+
+  --color-info: #1d4ed8;
+  --color-info-tint: #eff6ff;
+  --color-info-line: #bfdbfe;
+
+  /* shadcn's semantic names, aliased to the canonical tokens above. */
+  --color-background: var(--color-white);
+  --color-foreground: var(--color-ink);
+  --color-card: var(--color-white);
+  --color-card-foreground: var(--color-ink);
+  /* Black, not the red: the red is for state (active filters, focus rings,
+     the sold-out flag), and a red badge beside a red button makes neither
+     read as the primary thing to do. */
+  --color-primary: var(--color-ink);
+  --color-primary-foreground: var(--color-white);
+  --color-destructive: var(--color-danger);
+  --color-input: var(--color-border);
+  --color-ring: var(--color-brand);
+
+  /* Sizes only: line height is inherited, as it was before. */
+  --text-*: initial;
+  --text-3xs: 0.625rem;
+  --text-2xs: 0.6875rem;
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-base: 0.875rem;
+  --text-md: 0.9375rem;
+  --text-lg: 1rem;
+  --text-xl: 1.125rem;
+  --text-2xl: 1.25rem;
+  --text-3xl: 1.375rem;
+  --text-4xl: 1.5rem;
+  --text-5xl: 1.75rem;
+  --text-6xl: 2rem;
+  --text-7xl: 2.5rem;
+  --text-8xl: 3rem;
+  --text-9xl: 4rem;
+
+  --leading-*: initial;
+  --leading-none: 1;
+  --leading-tighter: 1.1;
+  --leading-tight: 1.2;
+  --leading-snug: 1.35;
+  --leading-cozy: 1.45;
+  --leading-normal: 1.5;
+  --leading-relaxed: 1.55;
+  --leading-loose: 1.7;
+
+  --tracking-*: initial;
+  --tracking-tighter: -0.02em;
+  --tracking-tight: -0.01em;
+  --tracking-normal: 0;
+  --tracking-wide: 0.02em;
+  --tracking-wider: 0.05em;
+  --tracking-widest: 0.08em;
+  --tracking-caps: 0.12em;
+  --tracking-caps-wide: 0.16em;
+
+  /* Sharper: a near-square corner reads as barbershop, not SaaS. */
+  --radius-*: initial;
+  --radius-md: 2px;
   --radius-lg: 3px;
+  --radius-xl: 4px;
 
-  /*
-   * Minimum horizontal padding anywhere content meets an edge. Layout
-   * containers, cards and table cells all key off this or match it, so
-   * nothing sits closer than 24px to the side of a card or the screen.
-   */
-  --gutter: 24px;
-  --max-width: 1200px;
+  --shadow-*: initial;
+  --shadow-pop: 0 6px 20px rgb(0 0 0 / 0.18);
+  /* A product tile: a hairline outline with a soft shadow that deepens as
+     the tile lifts on hover. */
+  --shadow-card: 0 1px 2px rgb(18 18 18 / 0.03), 0 4px 14px rgb(18 18 18 / 0.04);
+  --shadow-card-hover: 0 2px 4px rgb(18 18 18 / 0.05), 0 12px 28px rgb(18 18 18 / 0.09);
+  /* A panel dropped over the page: the search results. */
+  --shadow-panel: 0 2px 4px rgb(18 18 18 / 0.05), 0 12px 32px rgb(18 18 18 / 0.12);
 
-  /* Sticky action bars sit above the phone's home indicator. */
-  --safe-bottom: env(safe-area-inset-bottom, 0px);
-}
+  /* The old media queries, exactly. */
+  --breakpoint-*: initial;
+  --breakpoint-2xs: 420px;
+  --breakpoint-xs: 480px;
+  --breakpoint-sm: 640px;
+  --breakpoint-md: 700px;
+  --breakpoint-lg: 900px;
+  --breakpoint-xl: 1000px;
+  --breakpoint-2xl: 1100px;
+  --breakpoint-3xl: 1200px;
 
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
+  --container-page: 1200px;
+  --container-copy: 46ch;
 
-* {
-  margin: 0;
-}
+  --default-transition-duration: 150ms;
+  --default-transition-timing-function: ease;
 
-html {
-  -webkit-text-size-adjust: 100%;
-}
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
 
-body {
-  background: var(--bg);
-  color: var(--ink);
-  font-family: var(--font-ui);
-  font-size: 14px;
-  line-height: 1.55;
-  -webkit-font-smoothing: antialiased;
-}
+  --animate-rise-in: rise-in 0.18s ease-out;
+  --animate-fade-in: fade-in 0.18s ease;
+  --animate-drawer-in: drawer-in 0.22s var(--ease-out-expo);
+  --animate-badge-pop: badge-pop 0.32s var(--ease-spring);
+  --animate-copy-pop: copy-pop 0.35s var(--ease-spring);
+  --animate-copy-draw: copy-draw 0.3s ease-out 0.05s backwards;
+  --animate-menu-in: menu-in 0.2s ease;
+  --animate-burger-in: burger-in 0.2s ease;
+  --animate-blink: blink 1.2s ease-in-out infinite;
+  --animate-shimmer: shimmer 1.2s linear infinite;
+  --animate-spin: spin 0.8s linear infinite;
 
-img,
-picture,
-video,
-canvas,
-svg {
-  display: block;
-  max-width: 100%;
-}
-
-input,
-button,
-textarea,
-select {
-  font: inherit;
-  color: inherit;
-}
-
-/*
- * iOS Safari zooms the viewport on focus for any text input rendered below
- * 16px, regardless of the page's own font-size elsewhere. Keeping this at
- * 16px (rather than the 14px body copy) is what stops that zoom.
- */
-input,
-select,
-textarea {
-  font-size: 16px;
-}
-
-a {
-  color: inherit;
-  text-decoration: none;
-}
-
-h1,
-h2,
-h3 {
-  line-height: 1.2;
-  letter-spacing: -0.01em;
-  font-weight: 600;
-}
-
-/* --------------------------------------------------------------- layout */
-
-.wrap {
-  width: 100%;
-  max-width: var(--max-width);
-  margin-inline: auto;
-  padding-inline: var(--gutter);
-}
-
-/* --------------------------------------------------------------- header */
-
-.header {
-  position: sticky;
-  top: 0;
-  z-index: 20;
-  background: rgba(255, 255, 255, 0.92);
-  backdrop-filter: saturate(180%) blur(8px);
-  border-bottom: 1px solid var(--border);
-}
-
-.header__bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  height: 56px;
-}
-
-.logo {
-  display: inline-flex;
-  align-items: center;
-
-  /* The link is a 44px touch target even though the mark inside is shorter. */
-  min-height: 44px;
-}
-
-/*
- * Height-driven: the mark is 1064x334, so width follows from the height and
- * there is one number to set. currentColor is inherited from .header, which is
- * what lets the same component sit on the white header and the dark hero.
- */
-.logo__mark {
-  height: 18px;
-  width: auto;
-  color: var(--ink);
-}
-
-.header__nav {
-  display: none;
-}
-
-/* --------------------------------------------------------------- search */
-
-/* Inline field is desktop-only; mobile gets the toggled panel below. */
-.header__search {
-  display: none;
-}
-
-.header__panel {
-  border-top: 1px solid var(--border);
-  background: #fff;
-  padding-bottom: 12px;
-}
-
-.header__panel .search {
-  margin-top: 12px;
-}
-
-.search {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: #fff;
-  padding: 0 12px;
-  margin: 16px 0 0;
-}
-
-.search:focus-within {
-  border-color: var(--accent);
-  box-shadow: inset 0 0 0 1px var(--accent);
-}
-
-.search svg {
-  flex: 0 0 17px;
-  color: var(--muted);
-}
-
-.search input {
-  flex: 1;
-  min-width: 0;
-  min-height: 46px;
-  border: 0;
-  outline: 0;
-  background: none;
-  font-size: 16px;
-}
-
-/* Safari draws its own clear button on type=search; we have our own. */
-.search input::-webkit-search-decoration,
-.search input::-webkit-search-cancel-button {
-  -webkit-appearance: none;
-}
-
-.search__clear {
-  border: 0;
-  background: none;
-  color: var(--muted);
-  font-size: 22px;
-  line-height: 1;
-  cursor: pointer;
-  padding: 4px 2px;
-}
-
-.search__clear:hover {
-  color: var(--accent);
-}
-
-.header__actions {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-/*
- * Glyphs sit at the right end of their tap targets rather than centred, so
- * the last one lands exactly on the content edge — the line the product grid
- * and "Бүгдийг үзэх →" end on. The 44px targets are unchanged; only where the
- * glyph sits inside them moves. The icons' viewBoxes are trimmed to the drawn
- * stroke on the right for the same reason (see components/layout.tsx).
- */
-.header__actions .icon-btn {
-  justify-content: flex-end;
-}
-
-/* The count rides the glyph's top-right corner, as it did when centred. */
-.header__actions .badge {
-  top: 6px;
-  right: -7px;
-}
-
-/* 44px minimum touch target — these are the primary controls on a phone. */
-.icon-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  /* Browsers pad buttons 6px a side by default — invisible while the glyph
-     was centred, but it kept a right-aligned glyph off the content edge. */
-  padding: 0;
-  border: 0;
-  background: none;
-  border-radius: var(--radius);
-  cursor: pointer;
-  position: relative;
-}
-
-.icon-btn:active {
-  background: var(--surface);
-}
-
-.badge {
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  min-width: 17px;
-  height: 17px;
-  padding: 0 4px;
-  border-radius: 999px;
-  background: var(--ink);
-  color: #fff;
-  font-size: 10px;
-  font-weight: 700;
-  display: grid;
-  place-items: center;
-}
-
-@media (min-width: 900px) {
-  .header__bar {
-    height: 68px;
+  @keyframes rise-in {
+    from {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
   }
-
-  .header__nav {
-    display: flex;
-    gap: 28px;
-    font-size: 14px;
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
   }
-
-  .header__nav a:hover {
-    color: var(--accent);
+  @keyframes drawer-in {
+    from {
+      transform: translateX(100%);
+    }
   }
-
-  /* Field inline in the bar, and the icon button becomes redundant. */
-  .header__search {
-    display: block;
-    flex: 1;
-    max-width: 380px;
-    margin-inline: auto;
+  @keyframes badge-pop {
+    from {
+      transform: scale(0.4);
+    }
+    to {
+      transform: scale(1);
+    }
   }
-
-  .header__search .search {
-    margin: 0;
+  @keyframes copy-pop {
+    from {
+      opacity: 0;
+      transform: scale(0.4) rotate(-12deg);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
   }
-
-  .header__search .search input {
-    min-height: 40px;
-    font-size: 14px;
+  @keyframes copy-draw {
+    from {
+      stroke-dashoffset: 1;
+    }
   }
-
-  /* The field is inline up here, so the toggle and its panel are redundant. */
-  .header__searchbtn,
-  .header__panel {
-    display: none;
+  @keyframes menu-in {
+    from {
+      opacity: 0;
+      transform: translateY(-8px);
+    }
+  }
+  @keyframes burger-in {
+    from {
+      opacity: 0;
+      transform: rotate(-90deg) scale(0.6);
+    }
+  }
+  @keyframes blink {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.25;
+    }
+  }
+  @keyframes shimmer {
+    to {
+      background-position: -200% 0;
+    }
+  }
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
   }
 }
 
-/* --------------------------------------------------- product groups */
-
-/*
- * Default /products view: a narrow category rail on the left, every
- * category's products rendered below one another on the right. The rail
- * tracks scroll position and jumps to a section on tap, rather than
- * filtering and reloading — see components/product-groups.tsx.
- */
-.pgroups {
-  display: flex;
-  align-items: flex-start;
-  gap: 4px;
-  padding-bottom: 40px;
-}
-
-.pgroups__rail {
-  position: sticky;
-  flex: 0 0 120px;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  max-height: 100vh;
-  overflow-y: auto;
-  overflow-x: hidden;
-  scrollbar-width: none;
-  background: var(--surface);
-  border-radius: var(--radius-lg);
-  padding: 6px;
-}
-
-/* On a phone the rail is the whole left third of the screen — bleeding it
-   past .wrap's own gutter into the edge gives it (and the grid next to it)
-   back the width that padding would otherwise cost. */
-@media (max-width: 639px) {
-  .pgroups {
-    margin-left: calc(var(--gutter) * -1);
-  }
-
-  .pgroups__rail {
-    border-radius: 0;
-  }
-}
-
-.pgroups__rail::-webkit-scrollbar {
-  display: none;
-}
-
-.pgroups__railitem {
-  border: 0;
-  padding: 13px 10px;
-  border-radius: var(--radius);
-  background: transparent;
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 1.3;
-  letter-spacing: 0.01em;
-  text-align: left;
-  color: var(--ink-soft);
-  cursor: pointer;
-  transition:
-    background 0.15s ease,
-    color 0.15s ease,
-    box-shadow 0.15s ease;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .pgroups__railitem:hover:not([data-active='true']) {
-    background: #fff;
-    color: var(--ink);
-  }
-}
-
-.pgroups__railitem[data-active='true'] {
-  background: #fff;
-  color: var(--accent);
-  font-weight: 700;
-  box-shadow: 0 1px 4px rgba(18, 18, 18, 0.1);
-}
-
-.pgroups__main {
-  flex: 1;
-  min-width: 0;
-  padding-left: 14px;
-}
-
-/*
- * Below the grid's own 640px breakpoint, the rail already eats into the
- * width — a 2-up grid of cards in what's left is cramped. One row per
- * product instead, photo on the left and name/price on the right, like the
- * reference menu this view is modelled on.
- */
-@media (max-width: 639px) {
-  .pgroups__main .grid {
-    grid-template-columns: 1fr;
-    gap: 10px;
-  }
-
-  .pgroups__main .card {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-  }
-
-  .pgroups__main .card__media {
-    flex: 0 0 84px;
-    width: 84px;
-    margin-bottom: 0;
-  }
-
-  .pgroups__main .card__body {
-    min-width: 0;
-  }
-
-  .pgroups__main .card__name {
-    margin-bottom: 6px;
-  }
-}
-
-.pgroups__section {
-  padding-top: 16px;
-}
-
-.pgroups__title {
-  font-size: 17px;
-  margin-bottom: 12px;
-}
-
-/* --------------------------------------------------------------- hero */
-
-/*
- * A paper band directly under the white header, carrying the shop's own
- * photograph as ASCII across its full width. It gives the shop a front door
- * instead of dropping straight into a product grid.
- *
- * Paper and not the black it used to be, because the art is now a photograph
- * rather than an abstract scene. background-clip paints colour where a glyph
- * puts ink down, so on black the tones came out as a negative — the barber's
- * dark jacket lit up and the bright wall behind him fell away to nothing. Ink
- * on paper is the arrangement the export was drawn for, and the one that keeps
- * the picture's own light where the camera put it.
- */
-.hero {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-
-  /* Slightly warm and slightly off the header's #fff, so the band still reads
-     as a distinct panel and not as the page running on. */
-  background: #eeeeeb;
-  color: var(--ink);
-  padding: 44px 0 40px;
-}
-
-/*
- * The ASCII barber scene, from src/assets/hero-ascii.txt.
- *
- * Full bleed: it is the band's surface, not an illustration parked in one
- * corner of it. The mask dissolves the left of the art into the paper so the
- * copy has somewhere quiet to sit, and softens the bottom edge so the band ends
- * on a gradient rather than on a hard rule of characters.
- */
-.hero__art {
-  /*
-   * Rows in src/assets/hero-ascii.txt. If the art is ever re-cropped or
-   * replaced this is the one number to update — the font-size below is derived
-   * from it, and a stale value shows up as the art overflowing or falling short
-   * of the band rather than as anything obviously broken.
-   */
-  --ascii-rows: 100;
-
-  /*
-   * Columns in src/assets/hero-ascii.txt — every line is padded to the same
-   * width. Used on a phone (see the max-width query below) to fit the art by
-   * width instead of by height, same reason and same upkeep note as
-   * --ascii-rows above.
-   */
-  --ascii-cols: 269;
-
-  /*
-   * How many rows to fit down the container — the zoom dial, separate from the
-   * true row count above. At --ascii-rows the whole photograph is in frame; below
-   * it the art overspills and the container's overflow crops, top and bottom.
-   *
-   * Held at the true count everywhere it is shown: the picture is 1.6 wide for
-   * its height and the band is wider than that, so fitting every row leaves
-   * width over rather than taking any away, and that remainder is filled with
-   * generated characters (see components/hero-ascii). Nothing here has to trade
-   * the top of the photograph for the band's full width.
-   */
-  --ascii-fit-rows: var(--ascii-rows);
-
-  /*
-   * Shown on a phone too, but at a much lower --ascii-fit-rows (set below,
-   * under 700px) than the 100 used everywhere else — the band there is only
-   * about 380px tall, and fitting all 100 rows into it puts glyphs under 4px,
-   * where a character has no inside left and the picture is grey fuzz. Fitting
-   * fewer rows crops the photograph instead of shrinking it past legibility,
-   * which is the trade this layout makes on the smallest screens.
-   */
-  display: flex;
-
-  /*
-   * Where the left-hand fade starts and finishes, as a share of the band's
-   * width. These move with the breakpoints below, because how much room the
-   * copy needs changes with the viewport. The rule is that the copy must never
-   * sit on characters dense enough to cost it contrast — which matters more now
-   * than it did on the old dark band, since ink-on-paper art and ink-on-paper
-   * text are the same colour and the art cannot simply be dimmed out of the
-   * way.
-   */
-  --ascii-fade-start: 4%;
-  --ascii-fade-end: 52%;
-
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  overflow: hidden;
-  align-items: center;
-
-  /* The barber is pinned to the right edge and the generated fill grows away
-     from him to the left, into the space the copy occupies. Anchoring the other
-     way would slide the photograph under the text every time the band changed
-     width. Phone flips this — see the max-width query below — because there
-     the picture is wider than the whole viewport and this side is the one
-     that turns out to be worth keeping. */
-  justify-content: flex-end;
-
-  /* 100cqb below is this element's height. `size` rather than `inline-size`
-     because the block axis is the one the art is fitted to, and cqb does not
-     resolve against an inline-size container. Safe here only because the
-     element is absolutely positioned to all four edges, so its height comes
-     from .hero and never from the art it contains. */
-  container-type: size;
-
-  -webkit-mask-image:
-    linear-gradient(
-      to right,
-      transparent var(--ascii-fade-start),
-      #000 var(--ascii-fade-end)
-    ),
-    linear-gradient(to bottom, #000 82%, transparent 100%);
-  -webkit-mask-composite: source-in;
-  mask-image:
-    linear-gradient(
-      to right,
-      transparent var(--ascii-fade-start),
-      #000 var(--ascii-fade-end)
-    ),
-    /* Only the last fifth fades. Starting earlier cut the barber's chair out of
-       the scene and left a dead strip along the bottom of the band that the
-       copy did not reach either. */
-      linear-gradient(to bottom, #000 82%, transparent 100%);
-  mask-composite: intersect;
-}
-
-/*
- * Sized to fit, not to a fixed px. A monospace character advances 0.6em, so the
- * art occupies (cols × 0.6)em — meaning a font-size of width ÷ that lands it
- * exactly edge to edge, at any viewport, with no breakpoints to maintain.
- *
- * Fitted on the block axis, not the inline one. With line-height 1 a row is
- * exactly 1em tall, so the art occupies (rows)em and a font-size of height ÷
- * that lands it top to bottom with nothing cropped away — which is the whole
- * point of fitting this way round. Width is then whatever it is, and the
- * generated fill covers the difference.
- *
- * line-height must be exactly 1 for that reason and one other: the art's
- * proportions assume one line box per row, and the site's inherited 1.55
- * stretches it half again as tall, which shears the barber out of square.
- */
-.hero__ascii {
-  font-family: inherit;
-  font-size: calc(100cqb / var(--ascii-fit-rows));
-  line-height: 1;
-  white-space: pre;
-  color: var(--ink);
-
-  /*
-   * What keeps this safe to raise is that the art is not uniform where the text
-   * is. The copy sits over the generated fill, which decays towards the left by
-   * construction, so the band under the words is mostly bare paper with a few
-   * light glyphs in it — the dense end of the picture is the barber, over on
-   * the right, where nothing is written. Contrast is therefore governed by the
-   * fill's own falloff and the mask below, not by this number alone, which is
-   * why it can carry an ink that actually reads.
-   */
-  opacity: 0.4;
-
-  /*
-   * At this size the glyphs are 3–8px and antialiasing greys them into mush;
-   * the art wants to read as texture with visible structure, not a smudge.
-   */
-  -webkit-font-smoothing: none;
-  text-rendering: optimizeSpeed;
-}
-
-/*
- * Phone overrides of the two rules above. Placed after the base .hero__ascii
- * rule, not beside .hero__art's own max-width query further up, so equal
- * specificity resolves in this block's favour by source order.
- *
- * Opacity: originally much dimmer than the desktop value on the theory that
- * full-width copy needed a quieter ground — in practice that read as
- * barely-there rather than quiet, and on a phone screen the art is the only
- * place this photograph is seen at all up close. Matched to the desktop
- * opacity instead; the fade mask above already keeps the left, text-heavy
- * portion of the band calmer than the barber's side.
- *
- * Font-size: switched from fitting by height (cqb, the desktop/tablet rule)
- * to fitting by width (cqi). Fit by height, this picture's 269 columns render
- * wider than a phone screen at any row count legible enough to read as
- * texture rather than fuzz — around 900px against a ~375px viewport — and
- * whichever edge .hero__art anchors to crops the rest away. The edges are the
- * picture's least interesting part: flat wall, uniformly dense in every row
- * of the source file, no more a photograph than a swatch of one character
- * repeated. There is no height-fit crop that keeps the actual subject in
- * frame at a legible size on a phone. Fitting by width instead guarantees the
- * whole picture is in frame — nothing cropped off either edge — at the cost
- * of the glyphs themselves: 269 columns into ~375px is a couple of pixels
- * each, well past the "grey fuzz" point the height-fit rule exists to avoid.
- * Deliberate trade for this breakpoint: the whole photograph, indistinct,
- * over a sharp crop of the wall behind the subject.
- */
-@media (max-width: 699px) {
-  .hero__ascii {
-    opacity: 0.4;
-    font-size: calc(100cqi / (var(--ascii-cols) * 0.6));
-  }
-}
-
-/*
- * Colour through the glyphs, painted once and clipped to them.
- *
- * The art is a resampled photograph, so its tone is already carried by which
- * character sits in each cell: the resample maps the source's ink coverage onto
- * a density ramp, and background-clip re-reads that coverage as alpha, because a
- * '$' paints most of its cell and a '.' paints almost none. Shading the glyphs
- * individually would mean a span per cell — 26,900 of them, hydrated on every
- * page load — to reproduce a gradient the type is already producing for free.
- *
- * So the background's job is the ink colour, not the detail. Near-neutral and
- * near-black, which is what the export itself looks like: the photograph is a
- * shop interior, and tinting it red made a colour-cast photo rather than a
- * drawing of one. The red stays on the eyebrow and the buttons, where it is
- * state.
- *
- * The slight lean off pure black, and off pure vertical, is what keeps it from
- * reading as flat fill: the ink is a shade warmer at the top left, where the
- * photograph's own light comes from, and settles darker through the middle
- * where the barber is.
- *
- * Behind @supports because the fallback for an unsupported background-clip is
- * transparent text: the art would not degrade, it would disappear.
- */
-@supports (background-clip: text) or (-webkit-background-clip: text) {
-  .hero__ascii {
-    color: transparent;
-    -webkit-background-clip: text;
-    background-clip: text;
-    background-image: linear-gradient(
-      168deg,
-      #3c3c42 0%,
-      #1b1b1f 34%,
-      #0c0c0e 68%,
-      #191920 100%
-    );
-  }
-}
-
-/*
- * Caps the text column inside the ordinary centred .wrap, rather than by
- * narrowing .wrap itself. Overriding .wrap's max-width and padding to push the
- * copy left subtracts the padding from the max-width, and on a wide monitor
- * that left about 200px of usable column — every line broke to one word.
- * .wrap stays a full-width centred container; only the copy is capped.
- */
-.hero__copy {
-  max-width: 620px;
-}
-
-.hero__eyebrow {
-  color: var(--accent);
-  font-size: 12px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  margin-bottom: 14px;
-}
-
-.hero h1 {
-  font-size: 32px;
-  line-height: 1.1;
-  letter-spacing: -0.02em;
-  margin-bottom: 14px;
-}
-
-/* Second line, set back — the Mongolian word is the local half of the name. */
-.hero__accent {
-  display: block;
-  color: var(--muted);
-}
-
-.hero__lede {
-  /*
-   * --ink-soft rather than --muted: the art sits behind this text, so the
-   * effective background is a little darker than the bare band and the lighter
-   * grey lost more contrast than it could spare.
-   */
-  color: var(--ink-soft);
-  max-width: 44ch;
-
-  /* Up from the 14px body size. It is a tagline now rather than a sentence of
-     explanation, and three short hard-broken lines at body size read as a
-     caption someone had left under the name. */
-  font-size: 16px;
-  line-height: 1.5;
-}
-
-/*
- * Stacked and full-width on a phone. Laid out in a row they came to 332px
- * against a 327px column — a five-pixel overflow that wrapped the second button
- * onto its own line at a different width from the first, which reads as a
- * mistake. Stacking deliberately is tidier than a row that only just fails.
- */
-.hero__actions {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-top: 26px;
-}
-
-/*
- * The band is paper now, so the site's own near-black primary button reads
- * correctly here and the white-on-dark override it used to need is gone. It is
- * still qualified with .hero for the background, because the art runs behind it
- * and a transparent button would have characters showing through its face.
- */
-.hero .btn {
-  background: var(--ink);
-  color: #fff;
-}
-
-.hero .btn:hover:not(:disabled) {
-  background: #2f2f33;
-}
-
-/*
- * The border is the only thing saying this is a button, so it has to clear the
- * band it sits on — WCAG wants 3:1 for the boundary of an interactive element,
- * and against #eeeeeb that means no lighter than about #767674.
- *
- * Opaque and not a translucent black: the art behind it varies from bare paper
- * to dense character, and an alpha border changed weight along its own length
- * as it crossed the barber.
- *
- * Qualified with .hero, and not because it is hero-only: `.btn` declares
- * `border: 0` at the same specificity and is defined further down the file, so
- * an unqualified `.btn--onDark` loses the cascade and renders borderless.
- */
-.hero .btn--onDark {
-  background: transparent;
-  color: var(--ink);
-  border: 1px solid #6b6b69;
-}
-
-.hero .btn--onDark:hover:not(:disabled) {
-  background: rgba(18, 18, 18, 0.06);
-}
-
-@media (min-width: 700px) {
-  .hero {
-    padding: 76px 0 68px;
-
+@layer base {
+  :root {
     /*
-     * The band has to be tall enough to hold the whole picture at a size where
-     * its characters still resolve, because the art is fitted by height and
-     * nothing crops it. 100 rows in 520px is a 5.2px glyph, which is about the
-     * floor. Left to the copy alone the band came out around 390px here, and
-     * the art would have been fuzz.
+     * Minimum horizontal padding anywhere content meets an edge. Layout
+     * containers, cards and table cells all key off this, so nothing sits
+     * closer than this to the side of a card or the screen: 24px, or 12px on
+     * a phone, where width is the scarce thing. The admin sets its own.
      */
-    min-height: 520px;
+    --gutter: 24px;
+
+    /* Sticky action bars sit above the phone's home indicator. */
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+
+    /* The site header's bar, without its 1px bottom rule. The cart drawer's
+       own header uses it too, so the two rules run on one line when the
+       drawer is open beside the page. */
+    --header-bar: 56px;
   }
 
-  .hero h1 {
-    font-size: 52px;
+  @media (max-width: 639.98px) {
+    :root {
+      --gutter: 12px;
+    }
   }
 
-  /* The picture comes in from here up. */
-  .hero__art {
-    display: flex;
-
-    /* The copy takes a much larger share of a tablet's width than a desktop's,
-       so the fade has to run further across before the ink is at full strength. */
-    --ascii-fade-start: 8%;
-    --ascii-fade-end: 62%;
+  @media (min-width: 900px) {
+    :root {
+      --header-bar: 68px;
+    }
   }
 
-  .hero__actions {
-    flex-direction: row;
-  }
-
-  /* .btn is width:100% by design — it is built for the sticky buy bar, where it
-     is the only control on the row. Side by side, each shrinks to its label. */
-  .hero__actions .btn {
-    width: auto;
-  }
-
-}
-
-@media (min-width: 1100px) {
-  .hero {
-    padding: 96px 0 88px;
-
-    /* Sized to the art, not to the copy. Every row of the photograph is on
-       screen at 5.6px a glyph, and the width the picture does not use is where
-       the generated fill and the copy go. */
-    min-height: 560px;
-  }
-
-  .hero h1 {
-    font-size: 64px;
-  }
-
-  /* The h1 nearly doubles between the phone and here; the tagline holding at
-     16px alongside it stops reading as the second line of the statement. */
-  .hero__lede {
-    font-size: 18px;
-  }
-
-  /* The lede ends at about 34% of the band from here up, so the fade is held
-     open until just past it: the words keep a quiet ground, and the picture
-     still has two thirds of the width to itself. */
-  .hero__art {
-    --ascii-fade-start: 5%;
-    --ascii-fade-end: 44%;
+  *,
+  ::before,
+  ::after,
+  ::backdrop {
+    border-color: var(--color-border);
   }
 
   /*
-   * The band is taller here and the copy occupies a smaller share of its width,
-   * so the ink can come up further than it can on a tablet. Still short of
-   * full: past about 0.65 the art stops reading as the surface of the band and
-   * starts reading as a photograph someone has parked behind the words.
+   * No sideways scrolling, whatever pokes past the edge: the drawer as it
+   * slides in, a badge's ring, a rounding pixel on a phone. `clip`, not
+   * `hidden`, so body is not made a scroll container and the sticky header
+   * keeps sticking. Set on both because iOS Safari ignores it on html alone.
    */
-  .hero__ascii {
-    opacity: 0.55;
-  }
-}
-
-
-/* ------------------------------------------- hero, photograph variant */
-
-/*
- * The band carrying the shop's own photograph instead of the ASCII scene.
- *
- * Everything above stays put: components/hero-ascii and the rules that serve it
- * are the fallback treatment, and nothing here touches them. What this variant
- * has to undo is the *paper* — .hero is #eeeeeb with near-black ink, which is
- * the arrangement the ASCII export was drawn for, and the photograph is a black
- * board shot in a dim room. So the band flips to dark and the copy flips with
- * it.
- */
-.hero--photo {
-  background: #0a0a0a;
-  color: #fff;
-}
-
-.hero__photo {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  overflow: hidden;
-}
-
-.hero__photo img {
-  width: 100%;
-  height: 100%;
-
-  /* The band is far wider than the 4:3 frame at every size above a phone, so
-     cover crops top and bottom rather than either side — the whole width of
-     the board is always in shot. Pulled up off centre because the board's
-     lower half is empty vinyl. */
-  object-fit: cover;
-  object-position: 50% 46%;
-  display: block;
-
-  /* The board was shot in a dim room and the file is honest about it: left
-     alone under the scrim below, the whole band reads as flat black and the
-     picture is not there at all. Lifted here rather than baked into the webp so
-     the source stays the photograph as taken. */
-  filter: brightness(1.5) contrast(1.06);
-}
-
-/*
- * The scrim, and the reason it is this heavy on the left.
- *
- * The photograph has its own white lettering running diagonally across the
- * middle of the frame — right through where the h1 sits. Rather than crop or
- * zoom the picture to push that text clear of the copy (which cannot hold
- * across breakpoints without a scale factor per width), the left of the frame
- * is taken most of the way to black. The board is already near-black there, so
- * what this actually suppresses is only its lettering, and the picture reads as
- * emerging from the dark towards the clipper on the right.
- *
- * ::after on the wrapper and not a gradient over the whole .hero, because the
- * band's background has to stay flat behind the section's own edges — a scrim
- * that extended past the picture would darken the paper below it too.
- */
-.hero__photo::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(
-      to right,
-      rgba(8, 8, 9, 0.95) 0%,
-      rgba(8, 8, 9, 0.9) 38%,
-      rgba(8, 8, 9, 0.42) 68%,
-      rgba(8, 8, 9, 0.06) 100%
-    ),
-    /* Ends on the page's own white rather than on a hard cut of photograph,
-       the same softening the ASCII band's mask did. */
-      linear-gradient(to bottom, rgba(8, 8, 9, 0.05), rgba(8, 8, 9, 0.5));
-}
-
-/*
- * Phone: the copy is full-width here, so a left-to-right scrim would leave the
- * lede sitting on the bright half of the picture. Weighted bottom-up instead —
- * the words are the lower two thirds of a short band, and the top is where the
- * picture gets to be a picture.
- */
-@media (max-width: 699px) {
-  .hero__photo img {
-    /* Cover crops sideways at this aspect, not vertically. Held right of
-       centre because the clipper is the half worth keeping. */
-    object-position: 62% 45%;
+  html,
+  body {
+    overflow-x: clip;
   }
 
-  .hero__photo::after {
-    background: linear-gradient(
-      to bottom,
-      rgba(8, 8, 9, 0.5) 0%,
-      rgba(8, 8, 9, 0.8) 40%,
-      rgba(8, 8, 9, 0.94) 100%
-    );
+  body {
+    background: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+    line-height: var(--leading-relaxed);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* The link page is dark to its edges, so what shows past them has to be
+     too: macOS and iOS stretch a page that is scrolled beyond its end, and
+     paint the gap in body's colour. */
+  body:has([data-link-home]) {
+    background: var(--color-ink);
+  }
+
+  /* Selected text inverts instead of taking the browser's blue. Dark bands
+     flip it back with `selection:` utilities; images take no tint, so a
+     selection across a card doesn't wash the photo blue. */
+  ::selection {
+    background: var(--color-ink);
+    color: var(--color-white);
+  }
+
+  img::selection {
+    background: transparent;
+  }
+
+  /* iOS Safari zooms the viewport on focus for any text input rendered below
+     16px. Keeping fields at 16px (not the 14px body copy) stops that zoom. */
+  input,
+  select,
+  textarea {
+    font-size: var(--text-lg);
+  }
+
+  /* Fields are white wherever they sit, as browsers draw them; preflight
+     makes them transparent. Utilities are a later layer, so they still win. */
+  input:not([type='checkbox'], [type='radio'], [type='range']),
+  select,
+  textarea {
+    background-color: var(--color-background);
+  }
+
+  /* iOS Safari draws date and time inputs at a built-in minimum width that
+     ignores width: 100%, so two side by side ran past a phone's edge and the
+     whole form scrolled sideways. Without the native appearance they take
+     their box's width like any input; the picker still opens on tap.
+     -webkit-touch-callout is iOS-only, so desktop keeps its picker icons. */
+  @supports (-webkit-touch-callout: none) {
+    input:is([type='date'], [type='time'], [type='datetime-local'], [type='month']) {
+      appearance: none;
+      min-width: 0;
+    }
+
+    input::-webkit-date-and-time-value {
+      text-align: start;
+    }
+  }
+
+  h1,
+  h2,
+  h3 {
+    line-height: var(--leading-tight);
+    letter-spacing: var(--tracking-tight);
+    font-weight: 600;
+  }
+
+  /* Keyboard focus stays visible everywhere, in the accent. */
+  a:focus-visible,
+  button:focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
   }
 }
 
 /*
- * --accent is tuned to carry on white; on this ground it lands at about 4.1:1,
- * just under the 4.5:1 that 12px uppercase needs. Lightened only here, so the
- * token itself keeps meaning the same red everywhere it sits on paper.
+ * The home hero's desktop scrim: dark under the copy on the left, clearing
+ * to the photograph on the right. Four stops, which from/via/to cannot say.
  */
-.hero--photo .hero__eyebrow {
-  color: #f04148;
-}
-
-.hero--photo .hero__accent {
-  /* --muted is a mid grey chosen against paper; on black it drops under 3:1.
-     Same relationship to the h1 as --muted had, resolved on this ground. */
-  color: rgba(255, 255, 255, 0.62);
-}
-
-.hero--photo .hero__lede {
-  color: rgba(255, 255, 255, 0.78);
+@utility bg-scrim-side {
+  background-image: linear-gradient(
+    to right,
+    rgb(8 8 9 / 0.95) 0%,
+    rgb(8 8 9 / 0.9) 38%,
+    rgb(8 8 9 / 0.42) 68%,
+    rgb(8 8 9 / 0.06) 100%
+  );
 }
 
 /*
- * The inverse of the note on .btn: black is the primary action everywhere on
- * the site precisely so red can stay reserved for state, and on a black band
- * the way to keep that arrangement is to invert the button rather than reach
- * for the accent. The red in the photograph is the shop's, not a button's.
+ * The admin schedule's hourly grid lines: one hairline every 48px
+ * (--spacing(12)), matching HOUR_PX in admin.schedule.tsx.
  */
-.hero--photo .btn {
-  background: #fff;
-  color: var(--ink);
-}
-
-.hero--photo .btn:hover:not(:disabled) {
-  background: #e4e4e7;
-}
-
-.hero--photo .btn--onDark {
-  background: transparent;
-  color: #fff;
-  /* 3:1 against the scrimmed picture, which is the WCAG floor for the boundary
-     of a control — and opaque, for the same reason the paper variant's is:
-     an alpha border changes weight as the picture behind it does. */
-  border: 1px solid #8a8a90;
-}
-
-.hero--photo .btn--onDark:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.1);
-}
-
-/* --------------------------------------------------------------- chips */
-
-/*
- * Category filters scroll horizontally on a phone rather than wrapping into a
- * block that pushes the product grid below the fold.
- */
-.chips {
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  padding: 16px 0;
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
-}
-
-.chips::-webkit-scrollbar {
-  display: none;
-}
-
-/* Almost square, not quite — 3px keeps the corner from looking accidental. */
-.chip {
-  flex: 0 0 auto;
-  padding: 8px 14px;
-  border: 1px solid var(--border);
-  border-radius: 3px;
-  font-size: 13px;
-  white-space: nowrap;
-  background: #fff;
-  transition:
-    border-color 0.15s ease,
-    color 0.15s ease;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .chip:hover:not([data-active='true']) {
-    border-color: var(--accent);
-    color: var(--accent);
-  }
-}
-
-.chip[data-active='true'] {
-  background: var(--accent);
-  color: #fff;
-  border-color: var(--accent);
-}
-
-/* --------------------------------------------------------------- grid */
-
-.grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px 10px;
-  padding-bottom: 40px;
-}
-
-@media (min-width: 640px) {
-  .grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 24px 16px;
-  }
-}
-
-@media (min-width: 1000px) {
-  .grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
+@utility bg-hour-grid {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0 calc(var(--spacing) * 12 - 1px),
+    var(--color-line-soft) calc(var(--spacing) * 12 - 1px) calc(var(--spacing) * 12)
+  );
 }
 
 /*
- * Hover is a pointer-only affordance. Wrapped in a hover/fine-pointer query so
- * a phone never gets a stuck hover state after a tap — touch browsers emulate
- * :hover on tap and leave it applied until you touch elsewhere.
+ * Admin-authored product description HTML. Only the tags lib/rich-text
+ * allows can land here, so this list is the whole of it: utilities cannot
+ * reach markup the page does not write. Reading text, so larger and darker
+ * than the 14px UI text, and each section after the first gets a rule.
  */
-.card {
-  display: block;
-}
+@layer components {
+  .rich-text {
+    font-size: var(--text-md);
+    line-height: var(--leading-loose);
+    color: var(--color-ink-line);
 
-.card__media {
-  aspect-ratio: 1;
-  background: var(--surface);
-  border-radius: var(--radius);
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  margin-bottom: 10px;
-  position: relative;
-  transition:
-    box-shadow 0.18s ease,
-    background 0.18s ease;
-}
+    @variant lg {
+      font-size: var(--text-lg);
+    }
 
-.card__media img {
-  transition: transform 0.28s ease;
-}
+    & p {
+      margin-bottom: calc(var(--spacing) * 4.5);
+    }
 
-/*
- * Sold out: dim the photo so the state is legible at a glance across a grid,
- * before anyone reads the flag.
- *
- * Dimming the <img> rather than overlaying the tile, so the red flag sitting
- * on top keeps its full contrast — an overlay would mute that too, which is
- * the one thing that must stay readable.
- */
-.card__media[data-out='true'] img {
-  filter: grayscale(0.55) brightness(0.72);
-}
+    & h3 {
+      margin: 0 0 calc(var(--spacing) * 3);
+      font-size: var(--text-base);
+      font-weight: 600;
+      letter-spacing: var(--tracking-widest);
+      text-transform: uppercase;
+      color: var(--color-ink);
+    }
 
-/* A dimmed photo should not brighten just because the cursor is over it. */
-@media (hover: hover) and (pointer: fine) {
-  .card:hover .card__media[data-out='true'] img {
-    filter: grayscale(0.45) brightness(0.78);
+    & > h3:not(:first-child) {
+      margin-top: calc(var(--spacing) * 7);
+      padding-top: calc(var(--spacing) * 6);
+      border-top: 1px solid var(--color-border);
+    }
+
+    & ul,
+    & ol {
+      margin: 0 0 calc(var(--spacing) * 4);
+      padding-left: calc(var(--spacing) * 5);
+    }
+
+    & ul {
+      list-style: disc;
+    }
+
+    & ol {
+      list-style: decimal;
+    }
+
+    & li {
+      margin-bottom: calc(var(--spacing) * 2);
+    }
+
+    & strong {
+      font-weight: 600;
+      color: var(--color-ink);
+    }
+
+    & blockquote {
+      margin: 0 0 calc(var(--spacing) * 3);
+      padding-left: calc(var(--spacing) * 3);
+      border-left: 2px solid var(--color-border);
+    }
+
+    & a {
+      text-decoration: underline;
+    }
+
+    & > :last-child {
+      margin-bottom: 0;
+    }
   }
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .card:hover .card__media {
-    background: #eeeef0;
-    box-shadow: inset 0 0 0 1px var(--border);
-  }
-
-  /* Scale the photo, not the tile, so the rounded corner stays put. */
-  .card:hover .card__media img {
-    transform: scale(1.04);
-  }
-
-  .card:hover .card__name {
-    color: var(--accent);
-  }
-}
-
-.card:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .card__media,
-  .card__media img {
-    transition: none;
-  }
-
-  .card:hover .card__media img {
-    transform: none;
-  }
-}
-
-/* Placeholder until product photography arrives from the client. */
-.card__ph {
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #a1a1aa;
-  text-align: center;
-  padding: 0 8px;
-  font-weight: 600;
-}
-
-.card__name {
-  font-size: 14px;
-  font-weight: 500;
-  margin-bottom: 6px;
-  transition: color 0.15s ease;
-}
-
-.card__meta {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.card__price {
-  font-size: 14px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-/* Sold out: the price is still worth showing, but it is not an offer. */
-.card__price[data-out='true'] {
-  color: var(--muted);
-}
-
-/*
- * Sold-out flag, over the top-right of the photo. Red here and nowhere near
- * the buy button, which is why the primary action is black — a red badge and
- * a red button on the same screen compete for the same "look at me".
- */
-.card__flag {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  background: var(--accent);
-  color: #fff;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  padding: 4px 9px;
-  border-radius: 3px;
-  line-height: 1.4;
-  white-space: nowrap;
-  /* Above the image, including while it scales on hover. */
-  z-index: 1;
-}
-
-.pill {
-  font-size: 10px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  border: 1px solid var(--border);
-  border-radius: 3px;
-  padding: 3px 8px;
-  color: var(--ink-soft);
-  white-space: nowrap;
-}
-
-.pill[data-tone='out'] {
-  color: var(--danger);
-  border-color: #fecaca;
-}
-
-.pill[data-tone='low'] {
-  color: #b45309;
-  border-color: #fde68a;
-}
-
-/* --------------------------------------------------------------- product */
-
-.section-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 24px 0 4px;
-}
-
-.section-head h2 {
-  font-size: 19px;
-}
-
-.section-head a {
-  font-size: 13px;
-  color: var(--muted);
-}
-
-.crumbs {
-  font-size: 12px;
-  color: var(--muted);
-  padding: 12px 0;
-}
-
-.pdp__gallery {
-  margin-bottom: 20px;
-}
-
-.pdp__media {
-  aspect-ratio: 1;
-  background: var(--surface);
-  border-radius: var(--radius-lg);
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-}
-
-.pdp__media img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-
-/*
- * Thumbs scroll sideways on narrow screens rather than wrapping into a tall
- * block that pushes the price below the fold.
- */
-.pdp__thumbs {
-  display: flex;
-  gap: 8px;
-  margin-top: 10px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.pdp__thumbs::-webkit-scrollbar {
-  display: none;
-}
-
-.pdp__thumb {
-  flex: 0 0 auto;
-  width: 64px;
-  aspect-ratio: 1;
-  padding: 0;
-  background: var(--surface);
-  border: 1px solid transparent;
-  border-radius: var(--radius);
-  overflow: hidden;
-  cursor: pointer;
-  opacity: 0.65;
-  transition:
-    opacity 0.2s ease,
-    border-color 0.2s ease;
-}
-
-.pdp__thumb img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-
-.pdp__thumb:hover,
-.pdp__thumb[data-active='true'] {
-  opacity: 1;
-}
-
-.pdp__thumb[data-active='true'] {
-  border-color: var(--ink);
-}
-
-.pdp h1 {
-  font-size: 24px;
-  margin-bottom: 10px;
-}
-
-.pdp__price {
-  font-size: 24px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  margin: 14px 0;
-}
-
-.pdp__was {
-  font-size: 15px;
-  font-weight: 400;
-  color: var(--muted);
-  text-decoration: line-through;
-  margin-left: 8px;
-}
-
-.label {
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--muted);
-  margin-bottom: 8px;
-}
-
-.sizes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 20px;
-}
-
-/* Matches the category chips: almost square, not quite. */
-.size {
-  min-width: 56px;
-  min-height: 44px;
-  padding: 0 14px;
-  border: 1px solid var(--border);
-  background: #fff;
-  border-radius: 3px;
-  font-size: 14px;
-  cursor: pointer;
-  transition:
-    border-color 0.15s ease,
-    color 0.15s ease;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .size:hover:not(:disabled):not([data-active='true']) {
-    border-color: var(--accent);
-    color: var(--accent);
-  }
-}
-
-.size[data-active='true'] {
-  border-color: var(--accent);
-  box-shadow: inset 0 0 0 1px var(--accent);
-  color: var(--accent);
-  font-weight: 600;
-}
-
-.size:disabled {
-  color: #d4d4d8;
-  cursor: not-allowed;
-  text-decoration: line-through;
-}
-
-/*
- * Breathing room before the buy bar. The stepper sat directly against the
- * button, so "how many" and "buy it" read as one control — and on mobile the
- * sticky bar overlaps anything flush against it.
- */
-.qty {
-  display: inline-flex;
-  align-items: center;
-  border: 1px solid var(--border);
-  border-radius: 3px;
-  overflow: hidden;
-  margin-bottom: 28px;
-}
-
-.qty button {
-  width: 44px;
-  height: 44px;
-  border: 0;
-  background: #fff;
-  font-size: 18px;
-  cursor: pointer;
-}
-
-.qty button:disabled {
-  color: #d4d4d8;
-  cursor: not-allowed;
-}
-
-.qty span {
-  min-width: 44px;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 48px;
-  padding: 0 20px;
-  border: 0;
-  border-radius: var(--radius);
-  /*
-   * Black, not the accent red. The accent is for state — active filters, focus
-   * rings, the sold-out flag — and a red badge beside a red button makes
-   * neither read as the primary thing to do.
-   */
-  background: var(--ink);
-  color: #fff;
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  cursor: pointer;
-  width: 100%;
-  transition: background 0.15s ease;
-}
-
-.btn:hover:not(:disabled) {
-  background: #2f2f33;
-}
-
-.btn:disabled {
-  background: #d4d4d8;
-  cursor: not-allowed;
-}
-
-.btn--ghost {
-  background: #fff;
-  color: var(--ink);
-  border: 1px solid var(--border);
-}
-
-/*
- * Ghost buttons are white, not black, so they need their own hover — the
- * base .btn:hover above goes to a near-black fill, which on a ghost button
- * reads as a dark smudge instead of a hover state.
- */
-.btn--ghost:hover:not(:disabled) {
-  background: var(--surface);
-}
-
-.btn--danger {
-  background: var(--danger);
-}
-
-.btn--danger:hover:not(:disabled) {
-  background: #991b1b;
-}
-
-/*
- * On a phone the buy action stays pinned; on desktop it sits inline in the
- * right-hand column, as in the Figma frame.
- */
-.buybar {
-  position: sticky;
-  bottom: 0;
-  z-index: 15;
-  background: rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(8px);
-  border-top: 1px solid var(--border);
-  padding: 10px var(--gutter) calc(10px + var(--safe-bottom));
-  margin-inline: calc(var(--gutter) * -1);
-  display: flex;
-  gap: 10px;
-  align-items: center;
-}
-
-.prose {
-  color: var(--ink-soft);
-  padding: 24px 0;
-  border-top: 1px solid var(--border);
-  margin-top: 24px;
-}
-
-.prose h2 {
-  font-size: 16px;
-  margin-bottom: 10px;
-}
-
-/* Admin-authored description HTML: only the tags lib/rich-text allows can
-   land here, so this list is the whole of it. */
-.prose__body p {
-  margin-bottom: 12px;
-}
-
-.prose__body h3 {
-  font-size: 15px;
-  color: var(--ink);
-  margin: 18px 0 8px;
-}
-
-.prose__body ul,
-.prose__body ol {
-  margin: 0 0 12px;
-  padding-left: 20px;
-}
-
-.prose__body ul {
-  list-style: disc;
-}
-
-.prose__body ol {
-  list-style: decimal;
-}
-
-.prose__body li {
-  margin-bottom: 6px;
-}
-
-.prose__body strong {
-  color: var(--ink);
-  font-weight: 600;
-}
-
-.prose__body blockquote {
-  margin: 0 0 12px;
-  padding-left: 12px;
-  border-left: 2px solid var(--border);
-}
-
-.prose__body a {
-  text-decoration: underline;
-}
-
-.prose__body > :last-child {
-  margin-bottom: 0;
-}
-
-@media (min-width: 900px) {
-  .pdp {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 48px;
-    align-items: start;
-  }
-
-  /* Inline on desktop, so the gap is the buy bar's own margin instead. */
-  .pdp .qty {
-    margin-bottom: 20px;
-  }
-
-  .pdp__gallery {
-    margin-bottom: 0;
-  }
-
-  .pdp h1 {
-    font-size: 32px;
-  }
-
-  .buybar {
-    position: static;
-    background: none;
-    backdrop-filter: none;
-    border-top: 0;
-    padding: 0;
-    margin-inline: 0;
-  }
-
-  .prose {
-    grid-column: 1 / -1;
-  }
-}
-
-/* --------------------------------------------------------------- drawer */
-
-.drawer {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  display: flex;
-  justify-content: flex-end;
-}
-
-/* A button, not a div: dismissing a modal has to be reachable by keyboard. */
-.drawer__scrim {
-  position: absolute;
-  inset: 0;
-  border: 0;
-  padding: 0;
-  background: rgba(0, 0, 0, 0.45);
-  cursor: pointer;
-  animation: drawer-fade 0.18s ease;
-}
-
-.drawer__panel {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  width: min(420px, 100%);
-  max-height: 100dvh;
-  background: #fff;
-  border-left: 1px solid var(--border);
-  animation: drawer-in 0.22s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-@keyframes drawer-fade {
-  from {
-    opacity: 0;
-  }
-}
-
-@keyframes drawer-in {
-  from {
-    transform: translateX(100%);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .drawer__scrim,
-  .drawer__panel {
-    animation: none;
-  }
-}
-
-.drawer__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 14px var(--gutter);
-  border-bottom: 1px solid var(--border);
-  flex: 0 0 auto;
-}
-
-.drawer__head h2 {
-  font-size: 16px;
-}
-
-/* Only the list scrolls, so the total and the checkout button stay put. */
-.drawer__body {
-  flex: 1 1 auto;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 0 var(--gutter);
-}
-
-.drawer__state {
-  padding: 48px 0;
-  text-align: center;
-  color: var(--muted);
-}
-
-/*
- * Unpaid-invoice notice. Tinted rather than merely bordered, because it has to
- * be noticed above a cart the customer came here to look at — it is the only
- * remaining route back to a QR they closed.
- */
-.drawer__resume {
-  margin-top: 16px;
-  padding: 14px;
-  border: 1px solid var(--accent);
-  background: var(--accent-tint);
-  border-radius: 8px;
-}
-
-.drawer__resume p {
-  font-size: 14px;
-  margin-bottom: 10px;
-}
-
-.drawer__resume .btn {
-  width: 100%;
-}
-
-.drawer__foot {
-  flex: 0 0 auto;
-  border-top: 1px solid var(--border);
-  padding: 16px var(--gutter) calc(16px + var(--safe-bottom));
-  background: #fff;
-}
-
-.drawer__foot .btn {
-  margin-top: 12px;
-}
-
-/* --------------------------------------------------------------- cart */
-
-.page-title {
-  font-size: 24px;
-  padding: 16px 0 4px;
-}
-
-.lines {
-  list-style: none;
-  padding: 0;
-}
-
-.line {
-  display: flex;
-  gap: 12px;
-  padding: 16px 0;
-  border-bottom: 1px solid var(--border);
-}
-
-.line__media {
-  flex: 0 0 88px;
-  width: 88px;
-  height: 88px;
-  background: var(--surface);
-  border-radius: var(--radius);
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-}
-
-.line__media .card__ph {
-  font-size: 9px;
-}
-
-.line__body {
-  flex: 1;
-  min-width: 0;
-}
-
-.line__name {
-  font-weight: 500;
-  display: block;
-}
-
-.line__price {
-  color: var(--muted);
-  font-size: 13px;
-  margin-top: 2px;
-}
-
-.line__foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-top: 10px;
-}
-
-.qty--sm button {
-  width: 36px;
-  height: 36px;
-}
-
-.qty--sm span {
-  min-width: 36px;
-}
-
-.linkish {
-  background: none;
-  border: 0;
-  padding: 6px 0 0;
-  color: var(--muted);
-  font-size: 12px;
-  text-decoration: underline;
-  cursor: pointer;
-}
-
-.lines--compact .line--compact {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 0;
-}
-
-.totals {
-  padding: 16px 0;
-}
-
-.totals__row {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 6px 0;
-}
-
-.totals__row--grand {
-  border-top: 1px solid var(--border);
-  margin-top: 8px;
-  padding-top: 12px;
-  font-size: 17px;
-}
-
-.totals__note {
-  color: var(--muted);
-  font-size: 12px;
-  margin-top: 4px;
-}
-
-/* --------------------------------------------------------------- forms */
-
-.form {
-  padding-bottom: 24px;
-}
-
-.drawer__form {
-  padding-top: 20px;
-  margin-top: 4px;
-  border-top: 1px solid var(--border);
-  padding-bottom: 4px;
-}
-
-.drawer__form-title {
-  font-size: 14px;
-  font-weight: 600;
-  margin-bottom: 14px;
-}
-
-.field {
-  display: block;
-  margin-bottom: 16px;
-}
-
-.field > span {
-  display: block;
-  font-size: 13px;
-  margin-bottom: 6px;
-}
-
-.field input,
-.field select,
-.field textarea {
-  width: 100%;
-  min-height: 48px; /* comfortable touch target */
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: #fff;
-}
-
-.field textarea {
-  min-height: auto;
-}
-
-.field input:focus-visible,
-.field select:focus-visible,
-.field textarea:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -1px;
-}
-
-/* Keyboard focus stays visible everywhere, in the accent. */
-a:focus-visible,
-button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-.field--method {
-  /* Reset browser fieldset chrome so it reads as one more .field, not a box
-     nested inside the form. */
-  border: 0;
-  padding: 0;
-  min-width: 0;
-}
-
-.field--method legend {
-  padding: 0;
-  font-size: 13px;
-  margin-bottom: 6px;
-}
-
-.method-options {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.field__radio {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 48px; /* comfortable touch target */
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: #fff;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.field__radio--selected {
-  border-color: var(--accent);
-  box-shadow: inset 0 0 0 1px var(--accent);
-}
-
-/* The tile's border is the selection indicator, so the radio itself is
-   visually hidden — still in the tab order and read by screen readers. */
-.field__radio input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  min-height: 0;
-  padding: 0;
-  margin: 0;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.field__radio {
-  position: relative;
-}
-
-.field__radio:focus-within {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-.field--method small {
-  margin-top: 6px;
-}
-
-.field__radio span {
-  min-width: 0;
-}
-
-.field__radio-logo {
-  border-radius: 4px;
-  flex-shrink: 0;
-  /* The QPay mark isn't square (189×200); keep it from stretching. */
-  object-fit: contain;
-}
-
-.field__radio--disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.field small {
-  display: block;
-  color: var(--muted);
-  font-size: 12px;
-  margin-top: 4px;
-}
-
-/* Step-by-step instructions for the Google Maps link field, tucked behind a
-   toggle so the form does not grow taller for someone who does not need them. */
-.field details {
-  margin-top: 6px;
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.field details summary {
-  cursor: pointer;
-  color: var(--ink);
-  font-weight: 600;
-}
-
-.field details ol {
-  margin: 8px 0 0;
-  padding-left: 18px;
-}
-
-.field details li {
-  margin-bottom: 4px;
-}
-
-.error {
-  color: var(--danger);
-  font-size: 13px;
-  padding: 12px var(--gutter);
-  background: #fef2f2;
-  border: 1px solid #fecaca;
-  border-radius: var(--radius);
-  margin-bottom: 12px;
-}
-
-/* --------------------------------------------------------------- payment */
-
-.pay {
-  padding-bottom: 40px;
-}
-
-/*
- * The bank list is the primary action on mobile, so it comes first. Each
- * bank is a small square card — logo on top, name underneath — so a whole
- * row of banks scans at a glance instead of a list of similar-looking rows.
- */
-.banks__list {
-  list-style: none;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-}
-
-@media (min-width: 420px) {
-  .banks__list {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
-/*
- * Fixed height, not min-height — bank names range from "Sono" to "Үндэсний
- * хөрөнгө оруулалтын банк", and letting the tallest one set each row's
- * height made the grid look ragged. The label clamps to two lines instead.
- */
-.bank {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  height: 104px;
-  padding: 14px 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: #fff;
-  font-size: 12px;
-  text-align: center;
-  transition: border-color 0.15s ease;
-}
-
-.bank:active {
-  background: var(--surface);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .bank:hover {
-    border-color: var(--accent);
-  }
-}
-
-.bank img {
-  border-radius: 8px;
-  object-fit: contain;
-  flex: 0 0 36px;
-  width: 36px;
-  height: 36px;
-}
-
-.bank__dot {
-  width: 36px;
-  height: 36px;
-  border-radius: 8px;
-  background: var(--surface);
-  flex: 0 0 36px;
-}
-
-.bank span {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  line-height: 1.3;
-  word-break: keep-all;
-}
-
-.qr {
-  padding: 28px 0;
-  text-align: center;
-  border-top: 1px solid var(--border);
-  margin-top: 28px;
-}
-
-.qr img {
-  margin: 12px auto;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 8px;
-  background: #fff;
-}
-
-.storepay-steps {
-  max-width: 360px;
-  margin: 12px auto 0;
-  font-size: 14px;
-  line-height: 1.5;
-}
-
-.qr__provider-logo {
-  margin: 0 6px -3px 0 !important;
-  border: 0 !important;
-  padding: 0 !important;
-  background: none !important;
-  border-radius: 3px !important;
-  object-fit: contain;
-}
-
-.polling {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  justify-content: center;
-  padding: 20px 0 4px;
-  color: var(--muted);
-  font-size: 14px;
-}
-
-.spinner {
-  width: 14px;
-  height: 14px;
-  border: 2px solid var(--border);
-  border-top-color: var(--ink);
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .spinner {
-    animation: none;
-  }
-}
-
-.success {
-  text-align: center;
-  padding: 36px 0 12px;
-}
-
-.success__mark {
-  width: 56px;
-  height: 56px;
-  margin: 0 auto 16px;
-  border-radius: 50%;
-  background: var(--ok);
-  color: #fff;
-  display: grid;
-  place-items: center;
-  font-size: 28px;
-}
-
-.success h1 {
-  font-size: 22px;
-}
-
-/* --------------------------------------------------------------- footer */
-
-.footer {
-  background: #0a0a0a;
-  padding: 40px 0 calc(40px + var(--safe-bottom));
-  font-size: 13px;
-  color: #a1a1aa;
-  margin-top: 48px;
-}
-
-.footer p {
-  max-width: 46ch;
-}
-
-.footer__links {
-  display: flex;
-  gap: 20px;
-  flex-wrap: wrap;
-  margin-bottom: 20px;
-  padding-bottom: 20px;
-  border-bottom: 1px solid #262626;
-}
-
-.footer__links a {
-  color: #fff;
-  font-size: 14px;
-  font-weight: 500;
-}
-
-.footer__links a:hover {
-  color: var(--accent);
-}
-
-/*
- * Address, phone and social. Stacked on a phone and a row from a tablet up —
- * auto-fit rather than a fixed three columns so the middle one (a single phone
- * number) does not sit in a third of a wide footer with nothing under it.
- */
-.footer__cols {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 28px 32px;
-
-  /*
-   * The rule above the sign-off line lives here rather than on .footer__note,
-   * because .footer p caps every paragraph at 46ch for readability — a
-   * border-top on the note itself stopped dead two thirds of the way across
-   * and read as a broken divider rather than a full-width one.
-   */
-  padding-bottom: 24px;
-  margin-bottom: 24px;
-  border-bottom: 1px solid #262626;
-}
-
-.footer__head {
-  font-size: 12px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  font-weight: 600;
-  color: #fafafa;
-  margin-bottom: 10px;
-}
-
-/* 1.7 rather than the body's 1.55: these are three-line blocks of <br />-broken
-   address, where the lines need to read as separate items and not as a wrapped
-   paragraph. */
-.footer__body {
-  line-height: 1.7;
-}
-
-.footer__body a {
-  color: #e4e4e7;
-}
-
-.footer__body a:hover {
-  color: #fff;
-  text-decoration: underline;
-}
-
-.footer__note {
-  color: #71717a;
-}
-
-.empty {
-  padding: 56px 0;
-  text-align: center;
-  color: var(--muted);
 }

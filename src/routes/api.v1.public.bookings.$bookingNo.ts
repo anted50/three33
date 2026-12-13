@@ -1,28 +1,24 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
 import { readQuery } from '~/lib/server/api/input'
+import { bookingReadLimit } from '~/lib/server/api/rate-limit'
 import { handle } from '~/lib/server/api/respond'
-import { bookingStatus } from '~/lib/server/booking/online/status'
+import { bookingStatus } from '~/lib/server/booking/status'
 
 /**
- * GET /api/v1/public/bookings/{bookingNo}?t={token} — the customer's booking page
+ * GET /api/v1/public/bookings/{bookingNo}?t={token} — the customer's booking
  *
- * state:  holding     fee not paid yet — invoice and expiresAt included
- *         confirmed   booked; call the barber (barber.phone) to change it
- *         completed | cancelled | no_show
- * A wrong token and a hold that expired unpaid both answer 404 NOT_BOOKED,
- * so booking numbers can't be probed.
- *
- * Auth   the token from POST /public/bookings
- * 200    { bookingNo, state, startsAt, endsAt, location, barber: { name, phone },
- *          services, total, bookingFee, dueAtShop, feePaid,
- *          expiresAt?, invoice? }
- * 404    NOT_BOOKED
+ * Auth   the token from POST /public/bookings; rate-limited per IP (bookingReadLimit)
+ * 200    { bookingNo, state: holding | confirmed | cancelled, service,
+ *          startsAt, endsAt, customerName, bookingFee, feePaid,
+ *          expiresAt?, invoice? }        the last two only while holding
+ * 404    NOT_BOOKED   wrong token, or a hold that was never paid
  */
 const query = z.object({ t: z.string().min(10).max(100) })
 
 export const Route = createFileRoute('/api/v1/public/bookings/$bookingNo')({
   server: {
+    middleware: [bookingReadLimit],
     handlers: {
       GET: ({ request, params }) => handle(() => bookingStatus(params.bookingNo, readQuery(request, query).t)),
     },

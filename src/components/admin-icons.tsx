@@ -1,8 +1,9 @@
 /**
  * Inline admin icons, matching the sidebar in the Figma frame.
  *
- * Inline rather than an icon package: three shapes do not justify a dependency,
- * and inlining keeps them working under a strict CSP with no external requests.
+ * Inline rather than an icon package: a dozen simple strokes do not justify a
+ * dependency, and inlining keeps them working under a strict CSP with no
+ * external requests.
  */
 
 const base = {
@@ -91,6 +92,34 @@ export function TagIcon() {
     <svg {...base}>
       <path d="M20.6 12.9 12.9 20.6a2 2 0 0 1-2.8 0l-6.7-6.7a2 2 0 0 1 0-2.8L11.1 3.4A2 2 0 0 1 12.5 3H19a1 1 0 0 1 1 1v6.5a2 2 0 0 1-.6 1.4Z" />
       <circle cx="15.5" cy="8.5" r="1.2" />
+    </svg>
+  )
+}
+
+export function CalendarIcon() {
+  return (
+    <svg {...base}>
+      <rect x="3.5" y="5" width="17" height="15.5" rx="1" />
+      <path d="M3.5 10h17M8 3v4M16 3v4" />
+    </svg>
+  )
+}
+
+export function ClockIcon() {
+  return (
+    <svg {...base}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
+    </svg>
+  )
+}
+
+export function ScissorsIcon() {
+  return (
+    <svg {...base}>
+      <circle cx="6" cy="6" r="3" />
+      <circle cx="6" cy="18" r="3" />
+      <path d="M8.1 8.1 20 20M8.1 15.9 20 4" />
     </svg>
   )
 }

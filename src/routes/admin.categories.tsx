@@ -1,7 +1,28 @@
 import { useState } from 'react'
 import { createFileRoute, useRouter } from '@tanstack/react-router'
+import { COLS, ICON_BTN, ICON_BTN_DANGER, MONO, MUTED } from '~/components/admin-bits'
 import { TrashIcon } from '~/components/admin-icons'
 import { ConfirmDialog } from '~/components/confirm-dialog'
+import {
+  actionsCellClass,
+  groupBoxClass,
+  inlineInputClass,
+  rowActionsClass,
+} from '~/components/product-form'
+import { cn } from '~/lib/utils'
+import { Alert } from '~/components/ui/alert'
+import { Button } from '~/components/ui/button'
+import { Card } from '~/components/ui/card'
+import { Field, FieldLabel } from '~/components/ui/field'
+import { Input } from '~/components/ui/input'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '~/components/ui/table'
 import { clearValidity, localizeValidity } from '~/lib/form-messages'
 import { SLUG_RE, slugify } from '~/lib/slugify'
 import {
@@ -17,134 +38,212 @@ export const Route = createFileRoute('/admin/categories')({
   component: Categories,
 })
 
+type Category = Awaited<ReturnType<typeof getCategories>>[number]
+
+interface CategoryChanges {
+  names?: { nameMn: string; nameEn: string }
+  sortOrder?: number
+}
+
+/** Mirrors the server's upper bound on a category's sort order. */
+const MAX_SORT_ORDER = 9999
+
+/** A whole number from 0 to MAX_SORT_ORDER; null for blank or anything else. */
+function parseSortOrder(text: string): number | null {
+  if (text.trim() === '') return null
+  const order = Number(text)
+  if (!Number.isInteger(order)) return null
+  if (order < 0) return null
+  if (order > MAX_SORT_ORDER) return null
+  return order
+}
+
+function errorMessage(error: unknown, fallback: string): string {
+  return error instanceof Error ? error.message : fallback
+}
+
+/** One save per row: only the parts the admin actually touched are sent. */
+async function sendCategoryChanges(
+  categoryId: string,
+  changes: CategoryChanges,
+) {
+  if (changes.names) {
+    await renameCategory({ data: { categoryId, ...changes.names } })
+  }
+  if (changes.sortOrder !== undefined) {
+    await setCategorySortOrder({
+      data: { categoryId, sortOrder: changes.sortOrder },
+    })
+  }
+}
+
 function Categories() {
   const categories = Route.useLoaderData()
   const router = useRouter()
   const [error, setError] = useState<string | null>(null)
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
+  // The category being saved or deleted; one at a time.
   const [busy, setBusy] = useState<string | null>(null)
 
-  async function handleDelete(categoryId: string) {
+  async function runForCategory(
+    categoryId: string,
+    failureMessage: string,
+    action: () => Promise<void>,
+  ) {
+    if (busy !== null) return
     setBusy(categoryId)
     setError(null)
     try {
-      await deleteCategory({ data: { categoryId } })
-      await router.invalidate()
-      setConfirmDeleteId(null)
+      await action()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Устгахад алдаа гарлаа')
+      setError(errorMessage(err, failureMessage))
     } finally {
       setBusy(null)
     }
   }
 
-  /** One save per row: only the parts the admin actually touched are sent. */
-  async function handleSave(
-    categoryId: string,
-    changes: { names?: { nameMn: string; nameEn: string }; sortOrder?: number },
-  ) {
-    setBusy(categoryId)
-    setError(null)
-    try {
-      if (changes.names) {
-        await renameCategory({ data: { categoryId, ...changes.names } })
-      }
-      if (changes.sortOrder !== undefined) {
-        await setCategorySortOrder({
-          data: { categoryId, sortOrder: changes.sortOrder },
-        })
-      }
+  function remove(categoryId: string) {
+    return runForCategory(categoryId, 'Устгахад алдаа гарлаа', async () => {
+      await deleteCategory({ data: { categoryId } })
       await router.invalidate()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Хадгалахад алдаа гарлаа')
-    } finally {
-      setBusy(null)
-    }
+      setConfirmDeleteId(null)
+    })
+  }
+
+  function save(categoryId: string, changes: CategoryChanges) {
+    return runForCategory(categoryId, 'Хадгалахад алдаа гарлаа', async () => {
+      await sendCategoryChanges(categoryId, changes)
+      await router.invalidate()
+    })
   }
 
   const target = categories.find((c) => c.id === confirmDeleteId)
 
   return (
     <>
-      <header className="adm__head">
+      <header className="mb-5 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1>Ангилал</h1>
+          <h1 className="text-3xl">Ангилал</h1>
         </div>
       </header>
 
-      {error && <p className="error">{error}</p>}
+      {error && <Alert className="mb-3">{error}</Alert>}
 
-      <section className="adm__card">
-        <table className="adm__table adm__table--form">
-          <thead>
-            <tr>
-              <th>Нэр (МН)</th>
-              <th>Нэр (EN)</th>
-              <th>Slug</th>
-              <th>Эрэмбэ</th>
-              <th>Бараа</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {categories.length === 0 && (
-              <tr>
-                <td colSpan={6} className="adm__muted">
-                  Ангилал алга.
-                </td>
-              </tr>
-            )}
-            {categories.map((category) => (
-              <CategoryRow
-                key={category.id}
-                category={category}
-                busy={busy === category.id}
-                onSave={(changes) => handleSave(category.id, changes)}
-                onRequestDelete={() => setConfirmDeleteId(category.id)}
-              />
-            ))}
-          </tbody>
-        </table>
+      <Card className="mb-4">
+        <CategoriesTable
+          categories={categories}
+          busyId={busy}
+          onSave={save}
+          onInvalid={setError}
+          onRequestDelete={setConfirmDeleteId}
+        />
 
         <AddCategoryForm />
-      </section>
+      </Card>
 
       {target && (
-        <ConfirmDialog
-          title="Ангилал устгах"
-          message={`"${target.nameMn}" ангилалыг устгах уу?${
-            target.productCount > 0
-              ? ` Энэ ангилалд ${target.productCount} бүтээгдэхүүн хамаарч байгаа тул устгах боломжгүй.`
-              : ' Энэ үйлдлийг буцаах боломжгүй.'
-          }`}
+        <DeleteCategoryDialog
+          category={target}
           busy={busy === target.id}
-          confirmLabel={target.productCount > 0 ? 'Ойлголоо' : 'Устгах'}
           onCancel={() => setConfirmDeleteId(null)}
-          onConfirm={
-            target.productCount > 0
-              ? () => setConfirmDeleteId(null)
-              : () => handleDelete(target.id)
-          }
+          onDelete={() => void remove(target.id)}
         />
       )}
     </>
   )
 }
 
-interface CategoryRowProps {
-  category: {
-    id: string
-    nameMn: string
-    nameEn: string
-    slug: string
-    sortOrder: number
-    productCount: number
-  }
+function CategoriesTable({
+  categories,
+  busyId,
+  onSave,
+  onInvalid,
+  onRequestDelete,
+}: {
+  categories: Category[]
+  /** The category an action is running for, if any. */
+  busyId: string | null
+  onSave: (categoryId: string, changes: CategoryChanges) => Promise<void>
+  onInvalid: (message: string) => void
+  onRequestDelete: (categoryId: string) => void
+}) {
+  return (
+    <Table stackBelow="md">
+      <TableHeader>
+        <TableRow>
+          <TableHead>Нэр (МН)</TableHead>
+          <TableHead>Нэр (EN)</TableHead>
+          <TableHead>Slug</TableHead>
+          <TableHead>Эрэмбэ</TableHead>
+          <TableHead>Бараа</TableHead>
+          <TableHead />
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {categories.length === 0 && (
+          <TableRow>
+            <TableCell colSpan={6} className={MUTED}>
+              Ангилал алга.
+            </TableCell>
+          </TableRow>
+        )}
+        {categories.map((category) => (
+          <CategoryRow
+            key={category.id}
+            category={category}
+            busy={busyId === category.id}
+            onSave={(changes) => onSave(category.id, changes)}
+            onInvalid={onInvalid}
+            onRequestDelete={() => onRequestDelete(category.id)}
+          />
+        ))}
+      </TableBody>
+    </Table>
+  )
+}
+
+/** A category still holding products cannot go: the dialog only says so. */
+function DeleteCategoryDialog({
+  category,
+  busy,
+  onCancel,
+  onDelete,
+}: {
+  category: Category
   busy: boolean
-  onSave: (changes: {
-    names?: { nameMn: string; nameEn: string }
-    sortOrder?: number
-  }) => Promise<void>
+  onCancel: () => void
+  onDelete: () => void
+}) {
+  if (category.productCount > 0) {
+    return (
+      <ConfirmDialog
+        title="Ангилал устгах"
+        message={`"${category.nameMn}" ангилалыг устгах уу? Энэ ангилалд ${category.productCount} бүтээгдэхүүн хамаарч байгаа тул устгах боломжгүй.`}
+        busy={busy}
+        confirmLabel="Ойлголоо"
+        onCancel={onCancel}
+        onConfirm={onCancel}
+      />
+    )
+  }
+
+  return (
+    <ConfirmDialog
+      title="Ангилал устгах"
+      message={`"${category.nameMn}" ангилалыг устгах уу? Энэ үйлдлийг буцаах боломжгүй.`}
+      busy={busy}
+      confirmLabel="Устгах"
+      onCancel={onCancel}
+      onConfirm={onDelete}
+    />
+  )
+}
+
+interface CategoryRowProps {
+  category: Category
+  busy: boolean
+  onSave: (changes: CategoryChanges) => Promise<void>
+  onInvalid: (message: string) => void
   onRequestDelete: () => void
 }
 
@@ -155,6 +254,7 @@ function CategoryRow({
   category,
   busy,
   onSave,
+  onInvalid,
   onRequestDelete,
 }: CategoryRowProps) {
   const [nameMn, setNameMn] = useState(category.nameMn)
@@ -166,68 +266,142 @@ function CategoryRow({
   const orderDirty = sortOrder !== String(category.sortOrder)
   const dirty = namesDirty || orderDirty
 
+  function save() {
+    const changes: CategoryChanges = {}
+
+    if (namesDirty) {
+      if (nameMn.trim() === '' || nameEn.trim() === '') {
+        onInvalid(`${category.slug}: нэр хоосон байж болохгүй`)
+        return
+      }
+      changes.names = { nameMn: nameMn.trim(), nameEn: nameEn.trim() }
+    }
+
+    if (orderDirty) {
+      const order = parseSortOrder(sortOrder)
+      if (order === null) {
+        onInvalid(`${category.slug}: эрэмбэ буруу байна`)
+        return
+      }
+      changes.sortOrder = order
+    }
+
+    void onSave(changes)
+  }
+
   return (
-    <tr>
-      <td>
-        <input value={nameMn} onChange={(e) => setNameMn(e.target.value)} />
-      </td>
-      <td>
-        <input value={nameEn} onChange={(e) => setNameEn(e.target.value)} />
-      </td>
-      <td className="adm__mono">{category.slug}</td>
-      <td>
-        <input
+    <TableRow>
+      <TableCell label="Нэр (МН)" full>
+        <Input
+          inputSize="sm"
+          className={inlineInputClass}
+          value={nameMn}
+          onChange={(e) => setNameMn(e.target.value)}
+        />
+      </TableCell>
+      <TableCell label="Нэр (EN)" full>
+        <Input
+          inputSize="sm"
+          className={inlineInputClass}
+          value={nameEn}
+          onChange={(e) => setNameEn(e.target.value)}
+        />
+      </TableCell>
+      <TableCell label="Slug" className={MONO}>{category.slug}</TableCell>
+      <TableCell label="Эрэмбэ">
+        <Input
+          inputSize="sm"
+          className={inlineInputClass}
           value={sortOrder}
           inputMode="numeric"
           onChange={(e) => setSortOrder(e.target.value)}
           size={4}
         />
-      </td>
-      <td className="adm__num">{category.productCount}</td>
-      <td className="adm__actionscell">
-        <div className="adm__rowactions">
-          <button
-            type="button"
-            className="btn btn--sm"
-            disabled={!dirty || busy}
-            onClick={() => {
-              const n = Number(sortOrder)
-              if (orderDirty && (!Number.isInteger(n) || n < 0)) return
-              if (namesDirty && (!nameMn.trim() || !nameEn.trim())) return
-              void onSave({
-                names: namesDirty
-                  ? { nameMn: nameMn.trim(), nameEn: nameEn.trim() }
-                  : undefined,
-                sortOrder: orderDirty ? n : undefined,
-              })
-            }}
-          >
-            {busy ? '…' : 'Хадгалах'}
-          </button>
-          <button
-            type="button"
-            className="adm__iconbtn"
-            title="Устгах"
-            aria-label="Устгах"
-            disabled={busy}
-            onClick={onRequestDelete}
-          >
-            <TrashIcon />
-          </button>
-        </div>
-      </td>
-    </tr>
+      </TableCell>
+      <TableCell label="Бараа" className="tabular-nums">{category.productCount}</TableCell>
+      <TableCell full className={actionsCellClass}>
+        <CategoryRowActions
+          busy={busy}
+          canSave={dirty}
+          onSave={save}
+          onRequestDelete={onRequestDelete}
+        />
+      </TableCell>
+    </TableRow>
+  )
+}
+
+function CategoryRowActions({
+  busy,
+  canSave,
+  onSave,
+  onRequestDelete,
+}: {
+  busy: boolean
+  /** Only once something in the row has changed. */
+  canSave: boolean
+  onSave: () => void
+  onRequestDelete: () => void
+}) {
+  return (
+    <div className={rowActionsClass}>
+      <Button
+        type="button"
+        size="sm"
+        disabled={!canSave || busy}
+        onClick={onSave}
+      >
+        {busy ? '…' : 'Хадгалах'}
+      </Button>
+      <Button
+        type="button"
+        size="icon"
+        variant="outline"
+        className={cn(ICON_BTN, ICON_BTN_DANGER)}
+        title="Устгах"
+        aria-label="Устгах"
+        disabled={busy}
+        onClick={onRequestDelete}
+      >
+        <TrashIcon />
+      </Button>
+    </div>
   )
 }
 
 /**
  * Collapsed by default, same as the "add variant" form on a product page —
  * a category is a rare, deliberate action, not something that needs its own
- * always-visible row of inputs.
+ * always-visible row of inputs. Closing it unmounts the form, so its fields
+ * start empty next time.
  */
 function AddCategoryForm() {
-  const router = useRouter()
   const [open, setOpen] = useState(false)
+
+  if (!open) {
+    return (
+      <div className="p-(--gutter)">
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={() => setOpen(true)}
+        >
+          + Ангилал нэмэх
+        </Button>
+      </div>
+    )
+  }
+
+  return (
+    <div className="p-(--gutter)">
+      <NewCategoryFields onClose={() => setOpen(false)} />
+    </div>
+  )
+}
+
+function NewCategoryFields({ onClose }: { onClose: () => void }) {
+  const router = useRouter()
   const [nameMn, setNameMn] = useState('')
   const [nameEn, setNameEn] = useState('')
   const [slug, setSlug] = useState('')
@@ -236,125 +410,141 @@ function AddCategoryForm() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  function reset() {
-    setNameMn('')
-    setNameEn('')
-    setSlug('')
-    setSlugTouched(false)
-    setSortOrder('0')
+  async function submit() {
     setError(null)
-  }
 
-  if (!open) {
-    return (
-      <div className="adm__pad">
-        <button
-          type="button"
-          className="btn btn--sm btn--ghost"
-          onClick={() => setOpen(true)}
-        >
-          + Ангилал нэмэх
-        </button>
-      </div>
-    )
+    if (!SLUG_RE.test(slug)) {
+      setError('Slug зөвхөн латин жижиг үсэг, тоо, зураас байж болно')
+      return
+    }
+    const order = parseSortOrder(sortOrder)
+    if (order === null) {
+      setError('Эрэмбэ буруу байна')
+      return
+    }
+
+    setBusy(true)
+    try {
+      await createCategory({
+        data: { slug, nameMn, nameEn, sortOrder: order },
+      })
+      await router.invalidate()
+    } catch (err) {
+      setError(errorMessage(err, 'Хадгалахад алдаа гарлаа'))
+      setBusy(false)
+      return
+    }
+    onClose()
   }
 
   return (
-    <div className="adm__pad">
-      <form
-        className="varrow"
-        onInvalidCapture={localizeValidity}
-        onInput={clearValidity}
-        onSubmit={async (event) => {
-          event.preventDefault()
-          setError(null)
-
-          if (!SLUG_RE.test(slug)) {
-            setError('Slug зөвхөн латин жижиг үсэг, тоо, зураас байж болно')
-            return
-          }
-          const order = Number(sortOrder)
-          if (!Number.isInteger(order) || order < 0) {
-            setError('Эрэмбэ буруу байна')
-            return
-          }
-
-          setBusy(true)
-          try {
-            await createCategory({
-              data: { slug, nameMn, nameEn, sortOrder: order },
-            })
-            await router.invalidate()
-            reset()
-            setOpen(false)
-          } catch (err) {
-            setError(err instanceof Error ? err.message : 'Хадгалахад алдаа гарлаа')
-          } finally {
-            setBusy(false)
-          }
+    <form
+      className={groupBoxClass}
+      onInvalidCapture={localizeValidity}
+      onInput={clearValidity}
+      onSubmit={(event) => {
+        event.preventDefault()
+        if (busy) return
+        void submit()
+      }}
+    >
+      <NewCategoryInputs
+        nameMn={nameMn}
+        nameEn={nameEn}
+        slug={slug}
+        sortOrder={sortOrder}
+        onNameMnChange={(value) => {
+          setNameMn(value)
+          if (!slugTouched) setSlug(slugify(value))
         }}
-      >
-        <div className="adm__cols">
-          <label className="field">
-            <span>Нэр (МН)</span>
-            <input
-              value={nameMn}
-              required
-              onChange={(e) => {
-                setNameMn(e.target.value)
-                if (!slugTouched) setSlug(slugify(e.target.value))
-              }}
-            />
-          </label>
+        onNameEnChange={setNameEn}
+        onSlugChange={(value) => {
+          setSlugTouched(true)
+          setSlug(value)
+        }}
+        onSortOrderChange={setSortOrder}
+      />
 
-          <label className="field">
-            <span>Нэр (EN)</span>
-            <input value={nameEn} required onChange={(e) => setNameEn(e.target.value)} />
-          </label>
-        </div>
+      {error && <Alert className="mb-3">{error}</Alert>}
 
-        <div className="adm__cols">
-          <label className="field">
-            <span>Slug</span>
-            <input
-              value={slug}
-              required
-              onChange={(e) => {
-                setSlugTouched(true)
-                setSlug(e.target.value)
-              }}
-            />
-          </label>
+      <div className="mt-2.5 flex flex-wrap gap-2">
+        <Button type="submit" size="sm" disabled={busy}>
+          {busy ? 'Хадгалж байна…' : 'Ангилал нэмэх'}
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={busy}
+          onClick={onClose}
+        >
+          Цуцлах
+        </Button>
+      </div>
+    </form>
+  )
+}
 
-          <label className="field">
-            <span>Эрэмбэ</span>
-            <input
-              value={sortOrder}
-              inputMode="numeric"
-              onChange={(e) => setSortOrder(e.target.value)}
-            />
-          </label>
-        </div>
+function NewCategoryInputs({
+  nameMn,
+  nameEn,
+  slug,
+  sortOrder,
+  onNameMnChange,
+  onNameEnChange,
+  onSlugChange,
+  onSortOrderChange,
+}: {
+  nameMn: string
+  nameEn: string
+  slug: string
+  sortOrder: string
+  onNameMnChange: (value: string) => void
+  onNameEnChange: (value: string) => void
+  onSlugChange: (value: string) => void
+  onSortOrderChange: (value: string) => void
+}) {
+  return (
+    <>
+      <div className={COLS}>
+        <Field>
+          <FieldLabel>Нэр (МН)</FieldLabel>
+          <Input
+            value={nameMn}
+            required
+            onChange={(e) => onNameMnChange(e.target.value)}
+          />
+        </Field>
 
-        {error && <p className="error">{error}</p>}
+        <Field>
+          <FieldLabel>Нэр (EN)</FieldLabel>
+          <Input
+            value={nameEn}
+            required
+            onChange={(e) => onNameEnChange(e.target.value)}
+          />
+        </Field>
+      </div>
 
-        <div className="adm__actions">
-          <button type="submit" className="btn btn--sm" disabled={busy}>
-            {busy ? 'Хадгалж байна…' : 'Ангилал нэмэх'}
-          </button>
-          <button
-            type="button"
-            className="btn btn--sm btn--ghost"
-            disabled={busy}
-            onClick={() => {
-              reset()
-              setOpen(false)
-            }}
-          >
-            Цуцлах
-          </button>
-        </div>
-      </form>
-    </div>
+      <div className={COLS}>
+        <Field>
+          <FieldLabel>Slug</FieldLabel>
+          <Input
+            value={slug}
+            required
+            onChange={(e) => onSlugChange(e.target.value)}
+          />
+        </Field>
+
+        <Field>
+          <FieldLabel>Эрэмбэ</FieldLabel>
+          <Input
+            value={sortOrder}
+            inputMode="numeric"
+            onChange={(e) => onSortOrderChange(e.target.value)}
+          />
+        </Field>
+      </div>
+    </>
   )
 }

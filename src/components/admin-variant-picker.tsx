@@ -1,4 +1,23 @@
 import { useState } from 'react'
+import { Button } from '~/components/ui/button'
+import {
+  Dialog,
+  DialogBody,
+  DialogCloseButton,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '~/components/ui/dialog'
+import { Input } from '~/components/ui/input'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '~/components/ui/table'
 import { formatMnt, type Mungu } from '~/lib/money'
 
 export interface PickableVariant {
@@ -12,21 +31,19 @@ export interface PickableVariant {
 
 /**
  * Multi-select over every variant in the shop, searchable by name, SKU or
- * size. Used by the stock-receipt page and the invoice maker.
+ * size. Used by the stock-receipt page.
  */
 export function VariantPicker({
   variants,
   chosen,
   onPick,
   onClose,
-  hideOutOfStock = false,
 }: {
   variants: PickableVariant[]
+  /** Already on the page's sheet: shown ticked, and not pickable twice. */
   chosen: string[]
   onPick: (ids: string[]) => void
   onClose: () => void
-  /** Selling from stock: a variant with none left can't go on an invoice. */
-  hideOutOfStock?: boolean
 }) {
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState<string[]>([])
@@ -34,86 +51,113 @@ export function VariantPicker({
   const needle = query.trim().toLowerCase()
   const matches = variants.filter(
     (variant) =>
-      (!hideOutOfStock || variant.stockQty > 0) &&
-      (needle === '' ||
-        variant.productName.toLowerCase().includes(needle) ||
-        variant.sku.toLowerCase().includes(needle) ||
-        (variant.size ?? '').toLowerCase().includes(needle)),
+      needle === '' ||
+      variant.productName.toLowerCase().includes(needle) ||
+      variant.sku.toLowerCase().includes(needle) ||
+      (variant.size ?? '').toLowerCase().includes(needle),
   )
 
-  return (
-    <div className="modal" role="dialog" aria-modal="true">
-      <div className="modal__card">
-        <div className="modal__head">
-          <h2>Бараа сонгох</h2>
-          <button type="button" className="modal__close" onClick={onClose}>
-            ✕
-          </button>
-        </div>
+  function toggle(id: string, checked: boolean) {
+    setSelected((current) =>
+      checked ? [...current, id] : current.filter((other) => other !== id),
+    )
+  }
 
-        <div className="modal__body">
-          <input
-            className="modal__search"
+  // Mounted only while open, so the dialog is always open.
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose()
+      }}
+    >
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Бараа сонгох</DialogTitle>
+          <DialogCloseButton>✕</DialogCloseButton>
+        </DialogHeader>
+
+        <DialogBody>
+          <Input
+            className="mb-3"
             value={query}
             placeholder="Нэр эсвэл SKU-гаар хайх…"
             onChange={(e) => setQuery(e.target.value)}
           />
 
-          <table className="adm__table">
-            <thead>
-              <tr>
-                <th />
-                <th>Бараа</th>
-                <th>SKU</th>
-                <th>Нөөц</th>
-                <th>Үнэ</th>
-              </tr>
-            </thead>
-            <tbody>
-              {matches.map((variant) => {
-                const already = chosen.includes(variant.id)
-                return (
-                  <tr key={variant.id}>
-                    <td>
-                      <input
-                        type="checkbox"
-                        checked={already || selected.includes(variant.id)}
-                        disabled={already}
-                        onChange={(e) =>
-                          setSelected((current) =>
-                            e.target.checked
-                              ? [...current, variant.id]
-                              : current.filter((id) => id !== variant.id),
-                          )
-                        }
-                      />
-                    </td>
-                    <td>
-                      {variant.productName}
-                      {variant.size ? ` · ${variant.size}` : ''}
-                    </td>
-                    <td className="adm__mono">{variant.sku}</td>
-                    <td className="adm__num">{variant.stockQty}</td>
-                    <td className="adm__num">{formatMnt(variant.price)}</td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
+          {/* `fit`, not a sideways scroller inside a dialog that already
+              scrolls down. A phone drops the SKU (the search still finds by
+              it) and keeps what a pick depends on: name, stock, price. */}
+          <Table fit>
+            <TableHeader>
+              <TableRow>
+                <TableHead />
+                <TableHead>Бараа</TableHead>
+                <TableHead wide>SKU</TableHead>
+                <TableHead>Нөөц</TableHead>
+                <TableHead>Үнэ</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {matches.map((variant) => (
+                <PickerRow
+                  key={variant.id}
+                  variant={variant}
+                  already={chosen.includes(variant.id)}
+                  selected={selected.includes(variant.id)}
+                  onToggle={(checked) => toggle(variant.id, checked)}
+                />
+              ))}
+            </TableBody>
+          </Table>
+        </DialogBody>
 
-        <div className="modal__foot">
-          <span className="adm__muted">{selected.length} сонгосон</span>
-          <button
+        <DialogFooter>
+          <span className="text-sm text-muted-foreground">
+            {selected.length} сонгосон
+          </span>
+          <Button
             type="button"
-            className="btn btn--sm"
+            size="sm"
             disabled={selected.length === 0}
             onClick={() => onPick(selected)}
           >
             Сонгох
-          </button>
-        </div>
-      </div>
-    </div>
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function PickerRow({
+  variant,
+  already,
+  selected,
+  onToggle,
+}: {
+  variant: PickableVariant
+  already: boolean
+  selected: boolean
+  onToggle: (checked: boolean) => void
+}) {
+  return (
+    <TableRow>
+      <TableCell>
+        <input
+          type="checkbox"
+          checked={already || selected}
+          disabled={already}
+          onChange={(e) => onToggle(e.target.checked)}
+        />
+      </TableCell>
+      <TableCell>
+        {variant.productName}
+        {variant.size ? ` · ${variant.size}` : ''}
+      </TableCell>
+      <TableCell wide className="text-xs break-all">{variant.sku}</TableCell>
+      <TableCell className="tabular-nums">{variant.stockQty}</TableCell>
+      <TableCell className="whitespace-nowrap tabular-nums">{formatMnt(variant.price)}</TableCell>
+    </TableRow>
   )
 }

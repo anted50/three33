@@ -34,7 +34,7 @@ conventions only work if they are written down.
 
 5. **Business logic stays out of route files.** A route's `loader` or an action
    calls a server function from here; it doesn't query the database inline. The
-   one deliberate exception is `src/routes/index.tsx` during Phase 0, which will
+   one deliberate exception is `src/routes/shop.tsx` during Phase 0, which will
    be replaced in Phase 1.
 
 6. **Anything that must not run twice gets a uniqueness guard in the database,**

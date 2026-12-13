@@ -12,7 +12,7 @@ tokens themselves live in `src/styles/app.css` (`@theme`).
    and letter-spacing comes from a token below. No arbitrary values
    (`text-[13px]`, `p-[9px]`, `bg-[#eee]`). Two exceptions: CSS variables
    (`px-(--gutter)`, `h-(--header-bar)`) and grid templates
-   (`grid-cols-[auto_1fr]`), which have no sensible token.
+   (`grid-cols-[auto_minmax(0,1fr)]`), which have no sensible token.
 2. **A primitive before a utility pile.** If `src/components/ui` has it
    (Button, Input, Badge, Card, Table, Dialog…), use it. Pass `className` to
    adjust layout (width, margin), not to restyle it. A new look is a new
@@ -24,6 +24,18 @@ tokens themselves live in `src/styles/app.css` (`@theme`).
    not render ourselves (`.rich-text`, the product description HTML). Nothing else.
 5. **Comments that explain a design decision stay**, next to the element they
    explain, as `{/* … */}` in JSX or above the class constant.
+6. **Nothing scrolls sideways unless it is meant to.** A page, card or dialog
+   scrolls down only; the deliberate sideways scrollers are the orders status
+   tabs and the schedule's week grid. So that one wide child cannot widen
+   its whole column:
+   - grid tracks that hold content are `minmax(0,…)`: `grid-cols-2`,
+     `grid-cols-[auto_minmax(0,1fr)]`, never a bare `1fr`, which cannot
+     shrink below its widest child (a date input, a long word);
+   - flex and grid children that hold a control get `min-w-0` (`Field`
+     has it);
+   - a table picks a phone layout: `fit` (drop `wide` columns), `stackBelow`
+     (a table of inputs becomes one small form per row), or the default
+     sideways scroller only for a read-only table that cannot lose columns.
 
 ## Tokens
 
@@ -162,7 +174,8 @@ drawer (`Sheet`), `z-50` dialogs (`Dialog`/`AlertDialog`).
 
 The old media queries, kept exactly (Tailwind's defaults are switched off):
 `2xs` 420, `xs` 480, `sm` 640, `md` 700, `lg` 900, `xl` 1000, `2xl` 1100,
-`3xl` 1200. `max-sm:` is "below 640", and so on. `hover:` already applies
+`3xl` 1200. The link page's `split:` is `lg` or a landscape screen from 640px
+(a phone held sideways). `max-sm:` is "below 640", and so on. `hover:` already applies
 only on devices that can hover. `motion-reduce:` replaces the
 `prefers-reduced-motion` blocks.
 
@@ -170,13 +183,13 @@ only on devices that can hover. `motion-reduce:` replaces the
 
 | Component | Replaces | Notes |
 |---|---|---|
-| `Button` | `.btn`, `.btn--ghost`, `.btn--danger`, `.btn--sm`, `.bk-bar` | variants `default` (ink), `outline` (ghost), `outline-destructive`, `destructive`, `brand` (red), `light`, `link`; sizes `default` (48px, full width), `sm` (36px, auto), `bar` (52px, square, uppercase; 46px inside `data-density="compact"`), `icon`. `asChild` for links. |
+| `Button` | `.btn`, `.btn--ghost`, `.btn--danger`, `.btn--sm`, `.bk-bar` | variants `default` (ink), `outline` (ghost), `outline-destructive`, `destructive`, `brand` (red), `light`, `dark` (the quiet action on a dark band), `link`; sizes `default` (48px, full width), `sm` (36px, auto), `bar` (52px, square, uppercase; 46px inside `data-density="compact"`), `tile` (64px row, left-aligned: the link page), `icon`. `asChild` for links. |
 | `Input`, `Textarea` | `.field input/textarea` | variants `default` (rounded, brand focus ring), `sharp` (booking square frame, ink focus border, `aria-invalid` brand border); `inputSize`: `default` (48px), `md` (46px), `sm` (36px), `xs` (32px) — leaving native HTML `size` intact. |
 | `NativeSelect` | `.field select` | native `<select>`: keeps the phone picker. |
 | `Field`, `FieldLabel`, `FieldDescription`, `FieldError` | `.field`, `.field > span`, `.field small` | `Field` is the `<label>`: caption, control, hint, inline error. |
 | `Badge` | `.badge2[data-tone]` | `tone`: `neutral`, `warn` (amber), `brand` (red), `ok` (green), `info` (blue), `muted` (grey), `danger` (destructive red). |
 | `Card*` | `.adm__card`, `.adm__cardhead` | `Card`, `CardHeader`, `CardTitle`, `CardContent`. |
-| `Table*` | `.adm__table` | phone scroller by default; `fit` keeps a real table; `wide` on a head/cell = `.adm__wide`. |
+| `Table*` | `.adm__table` | phone scroller by default; `fit` keeps a real table, `wide` on a head/cell drops it below `md`; `stackBelow="md"\|"2xl"` turns a table of inputs into one form per row, captioned by each cell's `label`, `full` cells across the row. |
 | `Dialog*` | `.modal*` | Radix: focus trap, Esc, scroll lock. |
 | `AlertDialog*` | `ConfirmDialog` | uses `AlertDialogCancel`/`AlertDialogAction` so initial focus lands on Cancel. |
 | `Sheet*` | `.drawer` (cart) | slides from the right (`z-45`, `bg-night/45` scrim). |

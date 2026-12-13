@@ -52,11 +52,11 @@ export function Header() {
       <div className={cn(WRAP, "flex h-(--header-bar) items-center justify-between gap-3")}>
         {/*
           The mark carries no wordmark, so the shop's name has to come from the
-          accessible name instead — without it the only link to the homepage
+          accessible name instead — without it the only link to the shop's home
           announces as "link" and the site loses its name in the a11y tree, in
           search results' link context, and to anyone with images off.
         */}
-        <Link to="/" className="inline-flex min-h-11 items-center" aria-label="Three33 Barber, нүүр">
+        <Link to="/shop" className="inline-flex min-h-11 items-center" aria-label="Three33 Barber, нүүр">
           {/* Height-driven: the mark is 1064x334, so width follows from the
               height. currentColor is what lets the same component sit on a
               white header and a dark band. */}
@@ -265,11 +265,11 @@ function FooterSocial() {
         {/* <br /> */}
         <a
           className="text-border hover:text-white hover:underline"
-          href="https://www.instagram.com/uppercutdeluxe_mongolia"
+          href={SHOP.instagramUrl}
           target="_blank"
           rel="noreferrer"
         >
-          @uppercutdeluxe_mongolia
+          {SHOP.instagramHandle}
         </a>
       </p>
     </section>

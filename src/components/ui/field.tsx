@@ -11,8 +11,11 @@ import { cn } from '~/lib/utils'
  *     <FieldDescription>8 оронтой</FieldDescription>
  *   </Field>
  */
+/* min-w-0: as a grid or flex item a field would otherwise refuse to be
+   narrower than its control, and a date input's built-in width pushes the
+   whole form past a phone's edge. */
 function Field({ className, ...props }: React.ComponentProps<'label'>) {
-  return <label data-slot="field" className={cn('mb-4 block', className)} {...props} />
+  return <label data-slot="field" className={cn('mb-4 block min-w-0', className)} {...props} />
 }
 
 function FieldLabel({ className, ...props }: React.ComponentProps<'span'>) {

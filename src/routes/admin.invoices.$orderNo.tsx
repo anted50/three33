@@ -253,7 +253,9 @@ function InvoiceLines({ invoice }: { invoice: Invoice }) {
       <CardHeader>
         <CardTitle>Мөрүүд</CardTitle>
       </CardHeader>
-      <Table>
+      {/* Three columns fit a phone, so `fit`: a long product name wraps
+          instead of turning the card into a sideways scroller. */}
+      <Table fit>
         <TableBody>
           {invoice.items.map((item, index) => (
             <TableRow key={`${item.sku}-${index}`}>
@@ -266,8 +268,8 @@ function InvoiceLines({ invoice }: { invoice: Invoice }) {
                   </>
                 )}
               </TableCell>
-              <TableCell>× {item.qty}</TableCell>
-              <TableCell className="tabular-nums">{formatMnt(item.unitPrice * item.qty)}</TableCell>
+              <TableCell className="whitespace-nowrap">× {item.qty}</TableCell>
+              <TableCell className="text-right whitespace-nowrap tabular-nums">{formatMnt(item.unitPrice * item.qty)}</TableCell>
             </TableRow>
           ))}
         </TableBody>

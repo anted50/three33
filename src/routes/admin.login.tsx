@@ -30,7 +30,7 @@ function AdminLogin() {
     const [email, setEmail] = useState('')
 
     return (
-        <div className="grid min-h-screen grid-cols-[1fr] place-items-center bg-white p-6">
+        <div className="grid min-h-screen grid-cols-1 place-items-center bg-white p-6">
             {email === '' ? (
                 <EmailStep onCodeSent={setEmail} />
             ) : (

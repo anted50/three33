@@ -74,7 +74,7 @@ function DialogHeader({ className, ...props }: React.ComponentProps<'div'>) {
 }
 
 function DialogTitle({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Title>) {
-  return <DialogPrimitive.Title data-slot="dialog-title" className={cn('m-0 text-lg', className)} {...props} />
+  return <DialogPrimitive.Title data-slot="dialog-title" className={cn('m-0 min-w-0 text-lg wrap-break-word', className)} {...props} />
 }
 
 /** The × in the header. Text, not an icon, as it always was. */
@@ -111,7 +111,7 @@ function DialogFooter({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
       data-slot="dialog-footer"
-      className={cn(dialogBarClass, 'border-t border-border group-data-[size=sm]/dialog:justify-end', className)}
+      className={cn(dialogBarClass, 'flex-wrap border-t border-border group-data-[size=sm]/dialog:justify-end', className)}
       {...props}
     />
   )

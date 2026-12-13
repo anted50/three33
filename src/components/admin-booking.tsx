@@ -215,7 +215,7 @@ function BookingDialog({ title, onClose, children, busy }: { title: string; onCl
 }
 
 /** The date and the time field always share a row, however narrow. */
-export const whenColsClass = 'grid grid-cols-[1fr_1fr] gap-4 xl:items-start'
+export const whenColsClass = 'grid grid-cols-2 gap-4 xl:items-start'
 
 /** A date and a time side by side: a 12-hour locale's AM/PM needs the room. */
 export const whenInputClass = 'pr-1.5 pl-2.5'
@@ -413,7 +413,7 @@ export function RescheduleDialog({
     <BookingDialog title={`Цаг өөрчлөх · ${appointment.bookingNo}`} onClose={onClose} busy={busy}>
       <form className={dialogFormClass} onSubmit={submit}>
         <DialogBody>
-          <p className={MUTED}>
+          <p className={cn(MUTED, 'mb-4')}>
             Одоо: <b>{dayTitle(currentDate)}</b>{' '}
             {slotTime(appointment.startsAt)}–{slotTime(appointment.endsAt)} · {appointment.serviceName}
           </p>

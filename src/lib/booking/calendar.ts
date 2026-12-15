@@ -14,6 +14,8 @@ export { addDays, isoWeekday, localDateOf }
 
 const WEEKDAY = ['Даваа', 'Мягмар', 'Лхагва', 'Пүрэв', 'Баасан', 'Бямба', 'Ням']
 const WEEKDAY_SHORT = ['Да', 'Мя', 'Лх', 'Пү', 'Ба', 'Бя', 'Ня']
+/** A helper for readers without Mongolian, shown in brackets after the Mongolian name. */
+const WEEKDAY_ENGLISH = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 
 /** Today in Ulaanbaatar. */
 export function todayUb(now = new Date()): IsoDate {
@@ -57,6 +59,11 @@ export function dayTitle(date: IsoDate): string {
 /** "Мягмар" */
 export function weekdayLong(date: IsoDate): string {
   return WEEKDAY[isoWeekday(date) - 1] ?? ''
+}
+
+/** "Tuesday" */
+export function weekdayEnglish(date: IsoDate): string {
+  return WEEKDAY_ENGLISH[isoWeekday(date) - 1] ?? ''
 }
 
 /** "10.27 Мягмар" — the V1 designs' short date. */

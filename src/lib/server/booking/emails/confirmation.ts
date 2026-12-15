@@ -5,7 +5,7 @@ import { assert } from '~/lib/assert'
 import { ARRIVE_LABEL, ARRIVE_NOTE } from '~/lib/booking/calendar'
 import { SHOP } from '~/lib/booking/shop'
 import { formatMnt } from '~/lib/money'
-import { localStamp, sendBookingEmail } from './layout'
+import { localStamp, localStampWithDay, sendBookingEmail } from './layout'
 
 /**
  * The booking confirmation. Sent once when a booking is confirmed — its fee
@@ -73,7 +73,7 @@ export function confirmationEmail(appointment: Appointment, email: string) {
   const rows: Array<[string, string]> = [
     ['Захиалгын дугаар', appointment.bookingNo],
     ['Үйлчилгээ', appointment.serviceName],
-    ['Цаг', when],
+    ['Цаг', localStampWithDay(appointment.startsAt)],
     [ARRIVE_LABEL, ARRIVE_NOTE],
     ['Хаяг', SHOP_ADDRESS],
   ]

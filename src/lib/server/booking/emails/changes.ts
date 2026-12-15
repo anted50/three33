@@ -4,7 +4,7 @@ import { appointments } from '~/db/schema'
 import { ARRIVE_LABEL, ARRIVE_NOTE } from '~/lib/booking/calendar'
 import { SHOP } from '~/lib/booking/shop'
 import { SHOP_ADDRESS } from './confirmation'
-import { localStamp, sendBookingEmail } from './layout'
+import { localStamp, localStampWithDay, sendBookingEmail } from './layout'
 
 /**
  * Telling the customer an admin changed their booking. Sent automatically
@@ -29,9 +29,9 @@ export async function sendRescheduled(appointmentId: string, previous: { startsA
     rows: [
       ['Захиалгын дугаар', appointment.bookingNo],
       ['Үйлчилгээ', appointment.serviceName],
-      ['Шинэ цаг', when],
+      ['Шинэ цаг', localStampWithDay(appointment.startsAt)],
       [ARRIVE_LABEL, ARRIVE_NOTE],
-      ['Өмнөх цаг', localStamp(previous.startsAt)],
+      ['Өмнөх цаг', localStampWithDay(previous.startsAt)],
       ['Хаяг', SHOP_ADDRESS],
     ],
     footnote: `Шинэ цаг тохирохгүй бол бидэнтэй холбогдоно уу: ${SHOP.phone}`,
@@ -53,7 +53,7 @@ export async function sendCancelled(appointmentId: string): Promise<ChangeOutcom
     rows: [
       ['Захиалгын дугаар', appointment.bookingNo],
       ['Үйлчилгээ', appointment.serviceName],
-      ['Цаг', when],
+      ['Цаг', localStampWithDay(appointment.startsAt)],
     ],
     footnote: `Асуух зүйл байвал бидэнтэй холбогдоно уу: ${SHOP.phone}`,
   })

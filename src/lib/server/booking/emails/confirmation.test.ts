@@ -15,7 +15,7 @@ describe('booking confirmation email', () => {
       bookingFee: 1_000_000, // мөнгө: 10,000₮
     } as Appointment
     const { rows } = confirmationEmail(appointment, 'a@b.c')
-    expect(rows).toContainEqual(['Цаг', '2030.01.04 10:00'])
+    expect(rows).toContainEqual(['Цаг', '2030.01.04 Баасан (Friday) 10:00'])
     expect(rows).toContainEqual(['Ирэх', '10 минутын өмнө'])
     expect(rows.flat().join(' ')).not.toContain('10:45')
   })

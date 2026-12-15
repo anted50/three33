@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { dayOfMonth, formatDuration, localDateOf, monthLabel, shortDay, slotTime } from '~/lib/booking/calendar'
+import { ARRIVE_LABEL, ARRIVE_NOTE, dayOfMonth, localDateOf, monthLabel, shortDay, slotTime } from '~/lib/booking/calendar'
 import { formatMnt } from '~/lib/money'
 import { cn } from '~/lib/utils'
 import { BookingDock } from './shell'
@@ -13,11 +13,6 @@ export function DateTile({ startsAt }: { startsAt: string }) {
       <b className="py-1 text-5xl leading-cozy font-semibold">{dayOfMonth(date)}</b>
     </span>
   )
-}
-
-/** "14:30 — 15:15" */
-export function timeRange(startsAt: string, endsAt: string): string {
-  return `${slotTime(startsAt)} — ${slotTime(endsAt)}`
 }
 
 /** "10.27 Мягмар" for an instant. */
@@ -37,20 +32,21 @@ export function KvRow({ k, v, tone, className }: { k: ReactNode; v: ReactNode; t
 
 interface Order {
   service: string | null
-  durationMinutes: number | null
   startsAt: string | null
-  endsAt: string | null
   price: number | null
 }
 
-/** Үйлчилгээ, Огноо, Цаг and, when known, what is paid at the shop. */
-function OrderRows({ service, durationMinutes, startsAt, endsAt, price, className }: Order & { className?: string }) {
-  const what = service && durationMinutes ? `${service} · ${formatDuration(durationMinutes)}` : (service ?? '—')
+/**
+ * Үйлчилгээ, Огноо, Цаг, Ирэх and, when known, what is paid at the shop. The
+ * time is the start alone, never a range (see ARRIVE_NOTE).
+ */
+function OrderRows({ service, startsAt, price, className }: Order & { className?: string }) {
   return (
     <>
-      <KvRow className={className} k="Үйлчилгээ" v={what} />
+      <KvRow className={className} k="Үйлчилгээ" v={service ?? '—'} />
       <KvRow className={className} k="Огноо" v={startsAt ? dayOf(startsAt) : '—'} />
-      <KvRow className={className} k="Цаг" v={startsAt && endsAt ? timeRange(startsAt, endsAt) : '—'} />
+      <KvRow className={className} k="Цаг" v={startsAt ? slotTime(startsAt) : '—'} />
+      {startsAt && <KvRow className={className} k={ARRIVE_LABEL} v={ARRIVE_NOTE} />}
       {price !== null && <KvRow className={className} k="Газар дээр" v={formatMnt(price)} />}
     </>
   )

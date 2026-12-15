@@ -353,7 +353,7 @@ function DetailsStep({
             />
           </span>
         </BookingField>
-        <BookingField label="И-мэйл" hint="Баталгаажуулалт энд ирнэ" error={errors.email} wide>
+        <BookingField label="И-мэйл" hint="Баталгаажуулалт явуулна" error={errors.email} wide>
           <Input
             variant="sharp"
             inputSize="md"

@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { localSpan, localStamp, render } from './layout'
+import { localStamp, render } from './layout'
 
 describe('booking email layout', () => {
   it('writes times in Ulaanbaatar time', () => {
     expect(localStamp(new Date('2030-01-04T02:00:00Z'))).toBe('2030.01.04 10:00')
-    expect(localSpan(new Date('2030-01-04T02:00:00Z'), new Date('2030-01-04T02:45:00Z'))).toBe('2030.01.04 10:00 – 10:45')
   })
 
   it('escapes whatever the customer typed', () => {

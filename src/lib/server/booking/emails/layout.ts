@@ -27,11 +27,6 @@ export function localStamp(instant: Date): string {
   return `${local.slice(0, 4)}.${local.slice(5, 7)}.${local.slice(8, 10)} ${local.slice(11, 16)}`
 }
 
-/** 11:00 – 11:45, the local time span of a booking. */
-export function localSpan(startsAt: Date, endsAt: Date): string {
-  return `${localStamp(startsAt)} – ${localStamp(endsAt).slice(11)}`
-}
-
 /** Sends it. False when mail is not configured (RESEND_API_KEY unset). */
 export async function sendBookingEmail(email: BookingEmail): Promise<boolean> {
   const { html, text } = render(email)

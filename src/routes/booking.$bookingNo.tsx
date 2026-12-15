@@ -20,11 +20,11 @@ import { Button } from '~/components/ui/button'
 import { cn } from '~/lib/utils'
 import { PhoneCopy } from '~/components/phone-copy'
 import { ArrowRight, CalendarIcon, CheckIcon, PinIcon } from '~/components/booking/icons'
-import { CARD_HEAD, DateTile, KvRow, SummaryCard, dayOf, timeRange } from '~/components/booking/summary'
+import { CARD_HEAD, DateTile, KvRow, SummaryCard, dayOf } from '~/components/booking/summary'
 import { assert } from '~/lib/assert'
 import { BookingApiError, bookingApi, loadFailureHint } from '~/lib/booking/api'
 import type { BookingStatus } from '~/lib/booking/api'
-import { dayTitle, formatDuration, localDateOf, slotTime, weekdayLong } from '~/lib/booking/calendar'
+import { ARRIVE_LABEL, ARRIVE_NOTE, dayTitle, localDateOf, slotTime, weekdayLong } from '~/lib/booking/calendar'
 import { heldBooking } from '~/lib/booking/held'
 import { HOLD_MINUTES_DEFAULT } from '~/lib/booking/hold-time'
 import { bookingIcs, downloadIcs } from '~/lib/booking/ics'
@@ -138,9 +138,7 @@ function Payment({ booking, token }: { booking: BookingStatus; token: string }) 
         <SummaryCard
           bookingNo={booking.bookingNo}
           service={booking.service}
-          durationMinutes={minutesOf(booking)}
           startsAt={booking.startsAt}
-          endsAt={booking.endsAt}
           price={null}
           fee={booking.bookingFee}
           dock={<Waiting />}
@@ -150,10 +148,6 @@ function Payment({ booking, token }: { booking: BookingStatus; token: string }) 
       </div>
     </BookingShell>
   )
-}
-
-function minutesOf(booking: BookingStatus): number {
-  return Math.round((new Date(booking.endsAt).getTime() - new Date(booking.startsAt).getTime()) / 60_000)
 }
 
 const PULSE_DOT = 'size-1.5 animate-blink rounded-lg bg-brand motion-reduce:animate-none'
@@ -340,7 +334,6 @@ function FeeInvoice({ booking }: { booking: BookingStatus }) {
 function Confirmed({ booking }: { booking: BookingStatus }) {
   const held = heldBooking()
   const email = held?.bookingNo === booking.bookingNo ? held.email : undefined
-  const minutes = minutesOf(booking)
   const date = localDateOf(new Date(booking.startsAt))
   const addToCalendar = () => downloadIcs(`three33-${booking.bookingNo}.ics`, bookingIcs(booking))
 
@@ -389,12 +382,13 @@ function Confirmed({ booking }: { booking: BookingStatus }) {
             <div className="flex items-center gap-4 border-b p-4 xl:border-dashed xl:px-6 xl:py-7">
               <DateTile startsAt={booking.startsAt} />
               <div className="flex flex-col gap-0.5">
-                <b className="text-lg font-semibold xl:text-3xl">{timeRange(booking.startsAt, booking.endsAt)}</b>
+                <b className="text-lg font-semibold xl:text-3xl">{slotTime(booking.startsAt)}</b>
                 <span className="text-xs text-muted-foreground">
-                  {weekdayLong(date)} · {booking.service} · {formatDuration(minutes)}
+                  {weekdayLong(date)} · {booking.service}
                 </span>
               </div>
             </div>
+            <KvRow className="xl:px-5 xl:py-3" k={ARRIVE_LABEL} v={ARRIVE_NOTE} />
             <KvRow className="xl:px-5 xl:py-3" k="Урьдчилгаа" v={`${formatMnt(booking.bookingFee)} төлсөн`} tone="ok" />
             <KvRow className="xl:px-5 xl:py-3" k="Газар дээр" v="Үлдэгдлийг төлнө" />
           </div>

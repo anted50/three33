@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addMonths, dayTitle, formatDuration, isEvening, monthGrid, monthTitle, slotTime, todayUb, weekdayShort } from './calendar'
+import { addDays, addMonths, dayTitle, formatDuration, isEvening, monthGrid, monthTitle, slotTime, todayUb, weekdayShort, weekRows } from './calendar'
 
 describe('booking calendar', () => {
   it('reads a slot in Ulaanbaatar time, whatever the instant says', () => {
@@ -35,6 +35,24 @@ describe('booking calendar', () => {
     expect(grid.slice(0, 4)).toEqual([null, null, null, '2026-10-01'])
     expect(grid.at(-1)).toBe('2026-10-31')
     expect(grid).toHaveLength(34)
+  })
+
+  it('cuts the phone row into Monday-to-Sunday weeks whatever day it starts on', () => {
+    // 2026-12-17 is a Thursday: the first row goes back to Monday the 14th.
+    const dates = Array.from({ length: 10 }, (_, i) => addDays('2026-12-17', i))
+    const rows = weekRows(dates)
+    expect(rows).toHaveLength(2)
+    expect(rows[0]![0]).toBe('2026-12-14')
+    expect(rows[0]![6]).toBe('2026-12-20')
+    expect(rows[1]![0]).toBe('2026-12-21')
+    expect(rows[1]![6]).toBe('2026-12-27')
+    expect(rows.flat().map(weekdayShort).slice(0, 7)).toEqual(['Да', 'Мя', 'Лх', 'Пү', 'Ба', 'Бя', 'Ня'])
+  })
+
+  it('keeps a row that starts on Monday as it is, and has no rows for no dates', () => {
+    expect(weekRows(['2026-12-14'])).toEqual([Array.from({ length: 7 }, (_, i) => addDays('2026-12-14', i))])
+    expect(weekRows(['2026-12-20'])[0]![0]).toBe('2026-12-14')
+    expect(weekRows([])).toEqual([])
   })
 
   it('steps months across a year end', () => {

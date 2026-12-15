@@ -98,7 +98,7 @@ export function SummaryCard({
         </div>
         <OrderRows {...order} className="px-4.5 py-3" />
         <div className="flex items-baseline justify-between border-t px-4.5 pt-5 pb-4 text-2xs text-muted-foreground">
-          <span>Одоо төлөх урьдчилгаа</span>
+          <span>Урьдчилгаа</span>
           <b className="text-2xl font-semibold text-ink">{formatMnt(fee)}</b>
         </div>
         <div data-density="compact" className="px-4.5">

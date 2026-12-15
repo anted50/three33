@@ -5,8 +5,9 @@ import { cn } from '~/lib/utils'
 const PARTS: DayPart[] = ['morning', 'day', 'evening']
 
 /**
- * Free start times in three groups — "ӨГЛӨӨ", "ӨДӨР", "ОРОЙ" — each headed
- * with its first and last time, as plain bordered boxes; the picked one black.
+ * Free start times in three groups — "ӨГЛӨӨ", "ӨДӨР", "ОРОЙ" — as plain
+ * bordered boxes; the picked one black. A group is headed by its name alone:
+ * a "10:00 — 11:45" beside it read as a window to arrive in (see ARRIVE_NOTE).
  */
 export function TimeGrid({ slots, selected, onSelect }: { slots: string[]; selected: string | null; onSelect: (slot: string) => void }) {
   const picked = selected === null ? null : new Date(selected).getTime()
@@ -17,12 +18,7 @@ export function TimeGrid({ slots, selected, onSelect }: { slots: string[]; selec
         if (inPart.length === 0) return null
         return (
           <div key={part} className="flex flex-col gap-2.5">
-            <div className="flex justify-between text-2xs tracking-caps text-muted-foreground uppercase">
-              <span>{DAY_PART_LABEL[part]}</span>
-              <span>
-                {slotTime(inPart[0]!)} — {slotTime(inPart.at(-1)!)}
-              </span>
-            </div>
+            <div className="text-2xs tracking-caps text-muted-foreground uppercase">{DAY_PART_LABEL[part]}</div>
             <div className="grid grid-cols-4 gap-2 xl:flex xl:flex-wrap xl:gap-1.5">
               {inPart.map((slot) => {
                 const on = new Date(slot).getTime() === picked

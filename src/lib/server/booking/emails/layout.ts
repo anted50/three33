@@ -1,3 +1,5 @@
+import { assert } from '~/lib/assert'
+import { localDateOf, longDay, slotTime, weekdayEnglish } from '~/lib/booking/calendar'
 import { logoAttachment, logoImgTag } from '../../email/logo'
 import { sendEmail } from '../../email/resend'
 import { emailDocument, INK, INK_FAINT, INK_SOFT, PANEL, PAPER, RULE } from '../../email/shell'
@@ -27,9 +29,16 @@ export function localStamp(instant: Date): string {
   return `${local.slice(0, 4)}.${local.slice(5, 7)}.${local.slice(8, 10)} ${local.slice(11, 16)}`
 }
 
-/** 11:00 – 11:45, the local time span of a booking. */
-export function localSpan(startsAt: Date, endsAt: Date): string {
-  return `${localStamp(startsAt)} – ${localStamp(endsAt).slice(11)}`
+/**
+ * "2026.12.16 Лхагва (Wednesday) 11:00" — a booking's time in the table, with
+ * the weekday so nobody has to work it out, and in English for those who
+ * don't read Mongolian. The headline and subject keep the short localStamp.
+ */
+export function localStampWithDay(instant: Date): string {
+  const date = localDateOf(instant)
+  const stamp = `${longDay(date)} (${weekdayEnglish(date)}) ${slotTime(instant)}`
+  assert(stamp.startsWith(localStamp(instant).slice(0, 10)), 'the dated stamp agrees with localStamp on the day')
+  return stamp
 }
 
 /** Sends it. False when mail is not configured (RESEND_API_KEY unset). */

@@ -25,13 +25,13 @@ import { Input, inputVariants } from '~/components/ui/input'
 import { Textarea } from '~/components/ui/textarea'
 import { cn } from '~/lib/utils'
 import { PhoneCopy } from '~/components/phone-copy'
-import { ClockIcon, InfoIcon, ScissorsIcon } from '~/components/booking/icons'
+import { InfoIcon, ScissorsIcon } from '~/components/booking/icons'
 import { DayPicker } from '~/components/booking/day-picker'
 import { TimeGrid } from '~/components/booking/time-grid'
-import { OrderCard, SummaryCard, dayOf, timeRange } from '~/components/booking/summary'
+import { OrderCard, SummaryCard, dayOf } from '~/components/booking/summary'
 import { BookingApiError, bookingApi, loadFailureHint } from '~/lib/booking/api'
 import type { BookableService, SlotDays } from '~/lib/booking/api'
-import { formatDuration, shortDay, slotTime, todayUb } from '~/lib/booking/calendar'
+import { ARRIVE_LABEL, ARRIVE_NOTE, shortDay, slotTime, todayUb } from '~/lib/booking/calendar'
 import { heldBooking, rememberBooking } from '~/lib/booking/held'
 import { assert } from '~/lib/assert'
 import { formatMnt } from '~/lib/money'
@@ -119,7 +119,6 @@ function selectionOf(services: BookableService[], days: Slots, search: Search) {
   // Compared as instants: the URL may spell the time differently.
   const wanted = search.time ? new Date(search.time).getTime() : null
   const time = service && wanted !== null ? (daySlots.find((s) => new Date(s).getTime() === wanted) ?? null) : null
-  const endsAt = time && service ? new Date(new Date(time).getTime() + service.durationMinutes * 60_000).toISOString() : null
 
   // Details need a time, and a time needs a service: fall back to the step that is missing.
   const requested: Step = search.step ?? (service ? 'time' : 'service')
@@ -129,14 +128,14 @@ function selectionOf(services: BookableService[], days: Slots, search: Search) {
   if (step === 'details') assert(time !== null, 'the details step is reached only with a free time')
   if (time !== null) assert(daySlots.includes(time), 'a picked time is one of the day\'s free slots')
 
-  return { service, open, date, daySlots, time, endsAt, step }
+  return { service, open, date, daySlots, time, step }
 }
 
 function OpenBookingFlow({ services, fee, days }: { services: BookableService[]; fee: number; days: Slots }) {
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
   const desktop = useIsDesktop()
-  const { service, open, date, daySlots, time, endsAt, step } = selectionOf(services, days, search)
+  const { service, open, date, daySlots, time, step } = selectionOf(services, days, search)
 
   /** Choices within a step replace the history entry; moving between steps pushes one. */
   const go = (patch: Partial<Search>, replace = false) =>
@@ -157,12 +156,11 @@ function OpenBookingFlow({ services, fee, days }: { services: BookableService[];
           <Steps current={current} />
         </div>
         <div>
-          {step === 'details' && service && time && endsAt ? (
+          {step === 'details' && service && time ? (
             <DetailsStep
               booking={booking}
               service={service}
               time={time}
-              endsAt={endsAt}
               onBack={() => void go({ step: 'time' })}
             />
           ) : (
@@ -186,12 +184,10 @@ function OpenBookingFlow({ services, fee, days }: { services: BookableService[];
 
         <SummaryCard
           service={service?.name ?? null}
-          durationMinutes={service?.durationMinutes ?? null}
           startsAt={time}
-          endsAt={endsAt}
           price={service?.price ?? null}
           fee={fee}
-          dock={<StepDock step={step} service={service} time={time} endsAt={endsAt} fee={fee} />}
+          dock={<StepDock step={step} service={service} time={time} fee={fee} />}
         >
           <StepBar
             step={step}
@@ -292,13 +288,11 @@ function DetailsStep({
   booking,
   service,
   time,
-  endsAt,
   onBack,
 }: {
   booking: BookingForm
   service: BookableService
   time: string
-  endsAt: string
   onBack: () => void
 }) {
   const { form, update, errors, problem } = booking
@@ -324,9 +318,7 @@ function DetailsStep({
       <div className="xl:hidden">
         <OrderCard
           service={service.name}
-          durationMinutes={service.durationMinutes}
           startsAt={time}
-          endsAt={endsAt}
           price={null}
           action={edit}
         />
@@ -432,10 +424,6 @@ function ServiceSection({
                 <span className="flex min-w-0 flex-1 flex-col gap-1">
                   <span className="text-base font-semibold">{s.name}</span>
                   {s.description && <span className="text-xs text-muted-foreground">{s.description}</span>}
-                  <span className="inline-flex items-center gap-1.5 pt-1 text-xs text-muted-foreground">
-                    <ClockIcon size={16} />
-                    {formatDuration(s.durationMinutes)}
-                  </span>
                 </span>
                 {s.price !== null && <span className="shrink-0 font-semibold">{formatMnt(s.price)}</span>}
               </button>
@@ -477,9 +465,8 @@ function TimeSection({
       </BookingTitle>
       {service && (
         <span className="inline-flex items-center gap-2 self-start border px-3 py-2 text-xs xl:hidden [&_svg]:text-muted-foreground">
-          <ClockIcon size={20} />
+          <ScissorsIcon size={20} />
           <b>{service.name}</b>
-          <span className="text-muted-foreground">· {formatDuration(service.durationMinutes)}</span>
         </span>
       )}
       <SectionHead n={2} title="Огноо, цаг" hint="Улаанбаатарын цагаар" />
@@ -526,13 +513,11 @@ function StepDock({
   step,
   service,
   time,
-  endsAt,
   fee,
 }: {
   step: Step
   service: BookableService | null
   time: string | null
-  endsAt: string | null
   fee: number
 }) {
   if (step === 'details') {
@@ -545,16 +530,16 @@ function StepDock({
       </div>
     )
   }
-  if (step === 'time' && service && time && endsAt) {
+  if (step === 'time' && service && time) {
     return (
       <div className={DOCK_ROW}>
         <div className={DOCK_CELL}>
           <small className={DOCK_LABEL}>{dayOf(time)}</small>
-          <b className={DOCK_VALUE}>{timeRange(time, endsAt)}</b>
+          <b className={DOCK_VALUE}>{slotTime(time)}</b>
         </div>
         <div className={cn(DOCK_CELL, 'items-end text-right')}>
-          <small className={DOCK_LABEL}>{service.name}</small>
-          <b className={DOCK_VALUE}>{formatDuration(service.durationMinutes)}</b>
+          <small className={DOCK_LABEL}>{ARRIVE_LABEL}</small>
+          <b className={DOCK_VALUE}>{ARRIVE_NOTE}</b>
         </div>
       </div>
     )

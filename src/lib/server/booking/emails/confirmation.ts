@@ -2,8 +2,10 @@ import { and, eq, isNull } from 'drizzle-orm'
 import { db } from '~/db'
 import { type Appointment, appointments } from '~/db/schema'
 import { assert } from '~/lib/assert'
+import { ARRIVE_LABEL, ARRIVE_NOTE } from '~/lib/booking/calendar'
+import { SHOP } from '~/lib/booking/shop'
 import { formatMnt } from '~/lib/money'
-import { localSpan, localStamp, sendBookingEmail } from './layout'
+import { localStamp, localStampWithDay, sendBookingEmail } from './layout'
 
 /**
  * The booking confirmation. Sent once when a booking is confirmed — its fee
@@ -63,12 +65,17 @@ async function releaseConfirmation(appointmentId: string): Promise<void> {
   await db.update(appointments).set({ confirmationSentAt: null }).where(eq(appointments.id, appointmentId))
 }
 
+/** Where to come, the way the booking page says it. */
+export const SHOP_ADDRESS = `${SHOP.address}, ${SHOP.district}`
+
 export function confirmationEmail(appointment: Appointment, email: string) {
   const when = localStamp(appointment.startsAt)
   const rows: Array<[string, string]> = [
     ['Захиалгын дугаар', appointment.bookingNo],
     ['Үйлчилгээ', appointment.serviceName],
-    ['Цаг', localSpan(appointment.startsAt, appointment.endsAt)],
+    ['Цаг', localStampWithDay(appointment.startsAt)],
+    [ARRIVE_LABEL, ARRIVE_NOTE],
+    ['Хаяг', SHOP_ADDRESS],
   ]
   // An admin-entered booking has no fee, so there is nothing paid to show.
   if (appointment.bookingFee > 0) rows.push(['Урьдчилгаа төлсөн', formatMnt(appointment.bookingFee)])
@@ -78,6 +85,7 @@ export function confirmationEmail(appointment: Appointment, email: string) {
     heading: 'Цаг захиалга баталгаажлаа',
     headline: when,
     rows,
-    footnote: 'Цагаа өөрчлөх эсвэл цуцлах бол бидэнтэй холбогдоно уу.',
+    // Changes go through a phone call, so the email carries the number.
+    footnote: `Цагаа өөрчлөх эсвэл цуцлах бол бидэнтэй холбогдоно уу: ${SHOP.phone}`,
   }
 }

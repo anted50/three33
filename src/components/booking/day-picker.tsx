@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { addMonths, dayOfMonth, monthGrid, monthOf, monthShort, todayUb, weekdayShort } from '~/lib/booking/calendar'
+import { assert } from '~/lib/assert'
+import { addMonths, dayOfMonth, monthGrid, monthOf, monthShort, todayUb, weekdayShort, weekRows } from '~/lib/booking/calendar'
 import type { IsoDate } from '~/lib/booking/calendar'
 import { cn } from '~/lib/utils'
 import { ChevronLeft, ChevronRight } from './icons'
@@ -19,13 +20,10 @@ const MONTH = 'text-xs font-semibold tracking-widest uppercase'
 const NAV = 'flex gap-1.5'
 const NAV_BUTTON = 'flex size-7.5 items-center justify-center border bg-white disabled:opacity-35'
 
-/** Day squares in the phone's row; the arrows page a week at a time. */
-const ROW_DAYS = 7
-
 /**
- * Phone: "2026 · 10-р сар" with ‹ › arrows over a row of seven day squares,
- * the weekday above each and a green dot under the open ones. Desktop: the
- * month calendar. The breakpoint shows one or the other.
+ * Phone: "2026 · 10-р сар" with ‹ › arrows over one Monday-to-Sunday week of
+ * day squares, the weekday above each and a green dot under the open ones.
+ * Desktop: the month calendar. The breakpoint shows one or the other.
  */
 export function DayPicker(props: PickerProps) {
   return (
@@ -40,16 +38,21 @@ export function DayPicker(props: PickerProps) {
 
 function DayRow(props: PickerProps) {
   const { dates, selected } = props
+  // Whole weeks, so the row always reads Да … Ня; the arrows page a week at a time.
+  const weeks = weekRows(dates)
   // Start on the week that holds the chosen day, so it is never off screen.
-  const selectedIndex = selected ? dates.indexOf(selected) : -1
-  const [page, setPage] = useState(() => Math.max(0, Math.floor(selectedIndex / ROW_DAYS)))
-  const lastPage = Math.max(0, Math.ceil(dates.length / ROW_DAYS) - 1)
-  const row = dates.slice(page * ROW_DAYS, (page + 1) * ROW_DAYS)
+  const selectedWeek = selected ? weeks.findIndex((week) => week.includes(selected)) : -1
+  const [page, setPage] = useState(() => Math.max(0, selectedWeek))
+  const lastPage = Math.max(0, weeks.length - 1)
+  const week = weeks[Math.min(page, lastPage)] ?? []
+  const known = new Set(dates)
+  // Name the month of the first bookable day: a week can start in the month before.
+  const shown = week.find((date) => known.has(date)) ?? todayUb()
 
   return (
     <div className="xl:hidden">
       <div className={HEAD}>
-        <span className={MONTH}>{monthShort(row[0] ?? todayUb())}</span>
+        <span className={MONTH}>{monthShort(shown)}</span>
         <div className={NAV}>
           <button type="button" className={NAV_BUTTON} aria-label="Өмнөх 7 хоног" disabled={page === 0} onClick={() => setPage(page - 1)}>
             <ChevronLeft size={16} />
@@ -66,17 +69,29 @@ function DayRow(props: PickerProps) {
         </div>
       </div>
       <div className="grid grid-cols-7 gap-1.5">
-        {row.map((date) => (
-          <DaySquare key={date} date={date} {...props} />
+        {week.map((date) => (
+          <DaySquare key={date} date={date} inRange={known.has(date)} {...props} />
         ))}
       </div>
     </div>
   )
 }
 
-function DaySquare({ date, open, selected, onSelect }: { date: IsoDate } & Omit<PickerProps, 'dates'>) {
+/**
+ * One day of the phone row. A day outside the dates we have slots for (gone
+ * by, or past the booking horizon) is a grey number with no box: it only
+ * fills the week. A day in range but with no free time is struck through.
+ */
+function DaySquare({
+  date,
+  inRange,
+  open,
+  selected,
+  onSelect,
+}: { date: IsoDate; inRange: boolean } & Omit<PickerProps, 'dates'>) {
   const isOpen = open.has(date)
   const isSelected = date === selected
+  if (isOpen) assert(inRange, 'an open day is one we have slots for')
   return (
     <button
       type="button"
@@ -88,14 +103,20 @@ function DaySquare({ date, open, selected, onSelect }: { date: IsoDate } & Omit<
       aria-pressed={isSelected}
       aria-label={`${weekdayShort(date)} ${dayOfMonth(date)}${isOpen ? '' : ', сул цаггүй'}`}
     >
-      <span className="text-2xs tracking-wider text-muted-foreground uppercase group-data-[selected=true]:font-semibold group-data-[selected=true]:text-ink">
+      {/* Two letters are too few for a browser translator: it turns Да into "Yes". */}
+      <span
+        translate="no"
+        className="text-2xs tracking-wider text-muted-foreground uppercase group-data-[selected=true]:font-semibold group-data-[selected=true]:text-ink"
+      >
         {weekdayShort(date)}
       </span>
       {/* A closed day is struck through and flat; the picked one is black. */}
       <span
         className={cn(
           'flex aspect-square w-full max-w-11.5 items-center justify-center border text-md font-semibold',
-          'group-disabled:border-transparent group-disabled:bg-surface-2 group-disabled:text-line-strong group-disabled:line-through',
+          inRange
+            ? 'group-disabled:border-transparent group-disabled:bg-surface-2 group-disabled:text-line-strong group-disabled:line-through'
+            : 'border-transparent text-line-strong',
           'group-data-[selected=true]:border-ink group-data-[selected=true]:bg-ink group-data-[selected=true]:text-white',
         )}
       >
@@ -139,7 +160,7 @@ export function MonthCalendar({ dates, open, selected, onSelect }: PickerProps) 
       </div>
       <div className="grid grid-cols-7 gap-0.5 text-center" role="grid">
         {['Да', 'Мя', 'Лх', 'Пү', 'Ба', 'Бя', 'Ня'].map((w) => (
-          <span key={w} className="pt-1 pb-2.5 text-3xs tracking-wider text-muted-foreground uppercase">
+          <span key={w} translate="no" className="pt-1 pb-2.5 text-3xs tracking-wider text-muted-foreground uppercase">
             {w}
           </span>
         ))}

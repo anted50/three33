@@ -14,6 +14,8 @@ export { addDays, isoWeekday, localDateOf }
 
 const WEEKDAY = ['Даваа', 'Мягмар', 'Лхагва', 'Пүрэв', 'Баасан', 'Бямба', 'Ням']
 const WEEKDAY_SHORT = ['Да', 'Мя', 'Лх', 'Пү', 'Ба', 'Бя', 'Ня']
+/** A helper for readers without Mongolian, shown in brackets after the Mongolian name. */
+const WEEKDAY_ENGLISH = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 
 /** Today in Ulaanbaatar. */
 export function todayUb(now = new Date()): IsoDate {
@@ -59,6 +61,11 @@ export function weekdayLong(date: IsoDate): string {
   return WEEKDAY[isoWeekday(date) - 1] ?? ''
 }
 
+/** "Tuesday" */
+export function weekdayEnglish(date: IsoDate): string {
+  return WEEKDAY_ENGLISH[isoWeekday(date) - 1] ?? ''
+}
+
 /** "10.27 Мягмар" — the V1 designs' short date. */
 export function shortDay(date: IsoDate): string {
   return `${date.slice(5, 7)}.${date.slice(8, 10)} ${weekdayLong(date)}`
@@ -84,6 +91,17 @@ export function dayPart(instant: string | Date): DayPart {
   if (hour < 12) return 'morning'
   return hour < 18 ? 'day' : 'evening'
 }
+
+/**
+ * Customers are told when their time starts and to come a little early, never
+ * when it ends: "11:00 — 11:45" read as a window they could arrive in. How
+ * long a service takes is the barber's business; the end time only blocks
+ * the chair (and the calendar file).
+ */
+export const ARRIVE_EARLY_MINUTES = 10
+export const ARRIVE_LABEL = 'Ирэх'
+/** Shown next to the start time, so "before" needs no "before what". */
+export const ARRIVE_NOTE = `${ARRIVE_EARLY_MINUTES} минутын өмнө`
 
 /** "45 мин", "1 цаг", "1 цаг 15 мин" */
 export function formatDuration(minutes: number): string {
@@ -115,4 +133,27 @@ export function monthGrid(month: string): (IsoDate | null)[] {
   for (let d = first; monthOf(d) === month; d = addDays(d, 1)) cells.push(d)
   assert(cells.length <= 6 * 7, 'a month fits a six-week grid')
   return cells
+}
+
+/**
+ * The phone's day rows: whole Monday-to-Sunday weeks covering `dates`. The
+ * first week starts on the Monday on or before the first date and the last
+ * ends on the Sunday on or after the last one, so every row reads Да … Ня
+ * whatever weekday today is. The days outside `dates` fill the edges.
+ */
+export function weekRows(dates: IsoDate[]): IsoDate[][] {
+  const first = dates[0]
+  const last = dates.at(-1)
+  if (first === undefined || last === undefined) return []
+  assert(first <= last, 'dates are in ascending order')
+
+  const rowsMax = Math.ceil(dates.length / 7) + 1
+  const rows: IsoDate[][] = []
+  for (let monday = addDays(first, 1 - isoWeekday(first)); monday <= last; monday = addDays(monday, 7)) {
+    assert(rows.length < rowsMax, 'dates span no more weeks than they could fill')
+    rows.push(Array.from({ length: 7 }, (_, i) => addDays(monday, i)))
+  }
+  assert(isoWeekday(rows[0]![0]!) === 1, 'a row starts on Monday')
+  assert(rows.at(-1)!.at(-1)! >= last, 'the rows reach the last date')
+  return rows
 }

@@ -1,7 +1,10 @@
 import { eq } from 'drizzle-orm'
 import { db } from '~/db'
 import { appointments } from '~/db/schema'
-import { localSpan, localStamp, sendBookingEmail } from './layout'
+import { ARRIVE_LABEL, ARRIVE_NOTE } from '~/lib/booking/calendar'
+import { SHOP } from '~/lib/booking/shop'
+import { SHOP_ADDRESS } from './confirmation'
+import { localStamp, localStampWithDay, sendBookingEmail } from './layout'
 
 /**
  * Telling the customer an admin changed their booking. Sent automatically
@@ -26,10 +29,12 @@ export async function sendRescheduled(appointmentId: string, previous: { startsA
     rows: [
       ['Захиалгын дугаар', appointment.bookingNo],
       ['Үйлчилгээ', appointment.serviceName],
-      ['Шинэ цаг', localSpan(appointment.startsAt, appointment.endsAt)],
-      ['Өмнөх цаг', localStamp(previous.startsAt)],
+      ['Шинэ цаг', localStampWithDay(appointment.startsAt)],
+      [ARRIVE_LABEL, ARRIVE_NOTE],
+      ['Өмнөх цаг', localStampWithDay(previous.startsAt)],
+      ['Хаяг', SHOP_ADDRESS],
     ],
-    footnote: 'Шинэ цаг тохирохгүй бол бидэнтэй холбогдоно уу.',
+    footnote: `Шинэ цаг тохирохгүй бол бидэнтэй холбогдоно уу: ${SHOP.phone}`,
   })
   return sent ? 'sent' : 'mail_disabled'
 }
@@ -48,9 +53,9 @@ export async function sendCancelled(appointmentId: string): Promise<ChangeOutcom
     rows: [
       ['Захиалгын дугаар', appointment.bookingNo],
       ['Үйлчилгээ', appointment.serviceName],
-      ['Цаг', localSpan(appointment.startsAt, appointment.endsAt)],
+      ['Цаг', localStampWithDay(appointment.startsAt)],
     ],
-    footnote: 'Асуух зүйл байвал бидэнтэй холбогдоно уу.',
+    footnote: `Асуух зүйл байвал бидэнтэй холбогдоно уу: ${SHOP.phone}`,
   })
   return sent ? 'sent' : 'mail_disabled'
 }

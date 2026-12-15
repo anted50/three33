@@ -92,10 +92,8 @@ function validate(form: Form): FormErrors {
   const errors: FormErrors = {}
   if (!form.name.trim()) errors.name = 'Нэрээ оруулна уу'
   if (!/^\d{8}$/.test(form.phone.replace(/\s/g, ''))) errors.phone = '8 оронтой дугаар оруулна уу'
-  // Required: the confirmation goes there. Empty and malformed get different words.
-  const email = form.email.trim()
-  if (email === '') errors.email = 'И-мэйлээ оруулна уу'
-  else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.email = 'И-мэйл хаяг буруу байна'
+  // Required: the confirmation goes there. Shown as a red field, not words (see the email field).
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) errors.email = 'И-мэйл хаяг буруу байна'
   return errors
 }
 
@@ -356,13 +354,16 @@ function DetailsStep({
             />
           </span>
         </BookingField>
-        <BookingField label="И-мэйл" error={errors.email} wide>
+        {/* No error text: the placeholder shows the shape, and a wrong one just glows red until it is right. */}
+        <BookingField label="И-мэйл" wide>
           <Input
             variant="sharp"
             inputSize="md"
+            className="aria-invalid:ring-1 aria-invalid:ring-brand aria-invalid:ring-inset"
             aria-invalid={Boolean(errors.email)}
             required
             type="email"
+            placeholder="name@example.com"
             value={form.email}
             onChange={(e) => update('email', e.target.value)}
             autoComplete="email"

@@ -222,9 +222,10 @@ why product search matches in JS — see `src/lib/server/products/queries.ts`.
 
 ## Limits worth knowing
 
-- **Bundle size.** The Worker uploads at ~0.9 MB gzipped (`wrangler deploy
-  --dry-run` shows it); the free plan allows 3 MB, paid 10 MB. Most of it is
-  exceljs, loaded only for the admin's order export.
+- **Bundle size.** The Worker uploads at ~0.77 MB gzipped (`wrangler deploy
+  --dry-run` shows it); the free plan allows 3 MB, paid 10 MB. The admin's
+  order export writes .xlsx itself (`src/lib/server/admin/xlsx.ts`) with only
+  fflate for the zipping, rather than carrying a spreadsheet library.
 - **Request time.** A request has no wall-clock limit while it is waiting on
   I/O, but CPU time is capped (30 s by default on paid). The jobs are I/O-bound
   and well inside it.

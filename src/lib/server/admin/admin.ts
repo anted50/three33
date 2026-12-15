@@ -45,6 +45,7 @@ import { munguToTugrik } from '~/lib/money'
 import type { InvoiceMethod } from '~/lib/payment-methods'
 import { sanitizeRichText } from '~/lib/rich-text'
 import { STATUS_LABEL } from '~/lib/order-status'
+import { writeXlsx } from './xlsx'
 
 /**
  * Admin's public surface. Routes import from HERE only.
@@ -79,50 +80,38 @@ export const exportOrdersInput = z.object({
 /**
  * The date filter and status chip apply; pagination doesn't — the point of
  * an export is everything that matches, not just the page on screen.
- *
- * exceljs is dynamically imported so it never ends up in a client bundle —
- * same reasoning as the dynamic settings import in cart/cart.ts.
  */
 export const exportOrders = createServerFn({ method: 'POST' })
   .validator(exportOrdersInput)
   .handler(async ({ data }) => {
     await assertAdmin()
 
-    const rows = await listOrdersForExport(data)
+    const exportRows = await listOrdersForExport(data)
+    const bytes = writeXlsx({
+      sheetName: 'Захиалга',
+      columns: [
+        { header: 'Дугаар', width: 20 },
+        { header: 'Огноо', width: 12 },
+        { header: 'Утас', width: 14 },
+        { header: 'Хаяг', width: 40 },
+        { header: 'Ширхэг', width: 10 },
+        { header: 'Дүн (₮)', width: 14 },
+        { header: 'Төлөв', width: 18 },
+      ],
+      rows: exportRows.map((order) => [
+        order.orderNo,
+        formatDate(order.createdAt),
+        order.phone,
+        order.address ? formatAddress(order.address) : '—',
+        order.items,
+        munguToTugrik(order.total),
+        STATUS_LABEL[order.status],
+      ]),
+    })
 
-    const ExcelJS = (await import('exceljs')).default
-    const workbook = new ExcelJS.Workbook()
-    const sheet = workbook.addWorksheet('Захиалга')
-
-    sheet.columns = [
-      { header: 'Дугаар', key: 'orderNo', width: 20 },
-      { header: 'Огноо', key: 'date', width: 12 },
-      { header: 'Утас', key: 'phone', width: 14 },
-      { header: 'Хаяг', key: 'address', width: 40 },
-      { header: 'Ширхэг', key: 'items', width: 10 },
-      { header: 'Дүн (₮)', key: 'total', width: 14 },
-      { header: 'Төлөв', key: 'status', width: 18 },
-    ]
-    sheet.getRow(1).font = { bold: true }
-
-    for (const row of rows) {
-      sheet.addRow({
-        orderNo: row.orderNo,
-        date: formatDate(row.createdAt),
-        phone: row.phone,
-        address: row.address ? formatAddress(row.address) : '—',
-        items: row.items,
-        total: munguToTugrik(row.total),
-        status: STATUS_LABEL[row.status],
-      })
-    }
-    // The header row plus one per order.
-    assert(sheet.rowCount === rows.length + 1, 'one sheet row per exported order')
-
-    const buffer = await workbook.xlsx.writeBuffer()
     return {
       filename: `zahialga-${new Date().toISOString().slice(0, 10)}.xlsx`,
-      base64: Buffer.from(buffer).toString('base64'),
+      base64: Buffer.from(bytes).toString('base64'),
     }
   })
 

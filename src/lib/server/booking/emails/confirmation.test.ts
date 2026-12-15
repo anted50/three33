@@ -20,6 +20,20 @@ describe('booking confirmation email', () => {
     expect(rows.flat().join(' ')).not.toContain('10:45')
   })
 
+  // The booking page does not dwell on refunds; the receipt says it in writing.
+  it('tells a paid booking that the fee is not refunded', () => {
+    const appointment = {
+      bookingNo: 'B123',
+      serviceName: 'Үс засалт',
+      customerName: 'Бат',
+      startsAt: new Date('2030-01-04T02:00:00Z'),
+      endsAt: new Date('2030-01-04T02:45:00Z'),
+      bookingFee: 1_000_000, // мөнгө: 10,000₮
+    } as Appointment
+    expect(confirmationEmail(appointment, 'a@b.c').footnote).toMatch(/^Урьдчилгаа буцаагдахгүй\. /)
+    expect(confirmationEmail({ ...appointment, bookingFee: 0 }, 'a@b.c').footnote).not.toContain('буцаагдахгүй')
+  })
+
   it('says where to come and the number to call', () => {
     const appointment = {
       bookingNo: 'B123',

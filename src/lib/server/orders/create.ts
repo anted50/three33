@@ -53,6 +53,8 @@ export const checkoutInput = z.object({
    * customer lives; the courier reads the address either way.
    */
   address: z.string().trim().min(5).max(500),
+  /** Anything else for the shop (a gift, a delivery time); empty means none. Shown on the admin order. */
+  note: z.string().trim().max(500).optional(),
   /** Which payment provider to invoice through. Defaults to the original,
    * always-available option so existing integrations (and tests) that don't
    * send this keep working unchanged. */
@@ -344,7 +346,7 @@ async function saveOrder(order: {
         shippingFee: totals.shippingFee,
         total: totals.total,
         contactPhone: data.phone,
-        note: null,
+        note: data.note || null,
         expiresAt: order.expiresAt,
         accessTokenHash: order.accessTokenHash,
         shippingAddressSnapshot: { name: null, phone: data.phone, email: data.email || null, address: data.address },

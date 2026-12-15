@@ -534,6 +534,12 @@ function CheckoutForm({
         />
       </Field>
 
+      <Field>
+        <FieldLabel>Тэмдэглэл</FieldLabel>
+        <Textarea name="note" rows={2} maxLength={500} />
+        <FieldDescription>Заавал биш</FieldDescription>
+      </Field>
+
       {methods.length > 1 && (
         <PaymentMethodChoice
           methods={methods}
@@ -580,6 +586,7 @@ function useCreateOrder(onLeave: () => void) {
           phone: String(form.get('phone') ?? ''),
           email: String(form.get('email') ?? ''),
           address: String(form.get('address') ?? ''),
+          note: String(form.get('note') ?? ''),
           method: chosenMethod,
         },
       })

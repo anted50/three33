@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { FormEvent } from 'react'
+import type { FormEvent, ReactNode } from 'react'
 import { createFileRoute, Link, useRouter } from '@tanstack/react-router'
 import { z } from 'zod'
 import {
@@ -22,7 +22,6 @@ import { Alert } from '~/components/ui/alert'
 import { Button } from '~/components/ui/button'
 import { Field, FieldError } from '~/components/ui/field'
 import { Input, inputVariants } from '~/components/ui/input'
-import { Textarea } from '~/components/ui/textarea'
 import { cn } from '~/lib/utils'
 import { PhoneCopy } from '~/components/phone-copy'
 import { InfoIcon, ScissorsIcon } from '~/components/booking/icons'
@@ -82,7 +81,6 @@ interface Form {
   name: string
   phone: string
   email: string
-  note: string
 }
 
 type FormErrors = Partial<Record<keyof Form, string>>
@@ -226,7 +224,7 @@ function failureOf(error: unknown): CreateFailure {
 function useCreateBooking(go: Go) {
   const navigate = Route.useNavigate()
   const router = useRouter()
-  const [form, setForm] = useState<Form>({ name: '', phone: '', email: '', note: '' })
+  const [form, setForm] = useState<Form>({ name: '', phone: '', email: '' })
   const [errors, setErrors] = useState<FormErrors>({})
   const [problem, setProblem] = useState<'hold' | 'failed' | null>(null)
   const [submitting, setSubmitting] = useState(false)
@@ -246,7 +244,6 @@ function useCreateBooking(go: Go) {
         customerName: form.name.trim(),
         customerPhone: form.phone.replace(/\s/g, ''),
         customerEmail: form.email.trim(),
-        note: form.note.trim() || null,
       })
       rememberBooking({ bookingNo: created.bookingNo, token: created.token, email: form.email.trim().toLowerCase() })
       await navigate({ to: '/booking/$bookingNo', params: { bookingNo: created.bookingNo }, search: { t: created.token } })
@@ -366,17 +363,6 @@ function DetailsStep({
             onChange={(e) => update('email', e.target.value)}
             autoComplete="email"
             maxLength={255}
-          />
-        </BookingField>
-        <BookingField label="Тэмдэглэл" hint="Заавал биш" wide>
-          <Textarea
-            variant="sharp"
-            className="min-h-17 resize-y"
-            value={form.note}
-            onChange={(e) => update('note', e.target.value)}
-            placeholder="Тэмдэглэл"
-            maxLength={500}
-            rows={2}
           />
         </BookingField>
       </div>
@@ -546,15 +532,22 @@ function StepDock({
   }
   if (step === 'service') {
     return (
-      <p className="flex gap-2.5 bg-surface px-3 py-2.5 text-xs leading-normal text-ink-soft [&_b]:text-ink [&_svg]:shrink-0 [&_svg]:text-muted-foreground">
-        <InfoIcon />
-        <span>
-          Урьдчилгаа <b>{formatMnt(fee)}</b> төлнө.
-        </span>
-      </p>
+      <FeeLine>
+        Урьдчилгаа <b>{formatMnt(fee)}</b> төлнө.
+      </FeeLine>
     )
   }
   return null
+}
+
+/** A grey line with an info mark: what the fee is, on the first step. */
+function FeeLine({ children }: { children: ReactNode }) {
+  return (
+    <p className="flex gap-2.5 bg-surface px-3 py-2.5 text-xs leading-normal text-ink-soft [&_b]:text-ink [&_svg]:shrink-0 [&_svg]:text-muted-foreground">
+      <InfoIcon />
+      <span>{children}</span>
+    </p>
+  )
 }
 
 /** The button: submit on details, otherwise on to the next step. */

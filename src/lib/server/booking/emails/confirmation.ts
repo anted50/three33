@@ -78,14 +78,18 @@ export function confirmationEmail(appointment: Appointment, email: string) {
     ['Хаяг', SHOP_ADDRESS],
   ]
   // An admin-entered booking has no fee, so there is nothing paid to show.
-  if (appointment.bookingFee > 0) rows.push(['Урьдчилгаа төлсөн', formatMnt(appointment.bookingFee)])
+  const paid = appointment.bookingFee > 0
+  if (paid) rows.push(['Урьдчилгаа төлсөн', formatMnt(appointment.bookingFee)])
+  // Changes go through a phone call, so the email carries the number. A paid
+  // booking is also told, in writing, that the fee is not refunded: the
+  // booking page keeps that out of the way of paying.
+  const contact = `Цагаа өөрчлөх эсвэл цуцлах бол бидэнтэй холбогдоно уу: ${SHOP.phone}`
   return {
     to: { email, name: appointment.customerName },
     subject: `Цаг баталгаажлаа — ${when}`,
     heading: 'Цаг захиалга баталгаажлаа',
     headline: when,
     rows,
-    // Changes go through a phone call, so the email carries the number.
-    footnote: `Цагаа өөрчлөх эсвэл цуцлах бол бидэнтэй холбогдоно уу: ${SHOP.phone}`,
+    footnote: paid ? `Урьдчилгаа буцаагдахгүй. ${contact}` : contact,
   }
 }

@@ -67,7 +67,8 @@ const TILE =
 /**
  * The site menu: a burger in the header that opens a panel from the left.
  * Big rows for where to go (the catalogue, which opens in place onto its
- * categories; booking; the link page), then the shop's two ways to reach it.
+ * categories; booking; the staff's way in to admin), then the shop's two
+ * ways to reach it.
  * Radix (through Sheet) gives it the focus trap, Esc, the scroll lock and
  * focus back on the burger when it closes.
  */
@@ -110,8 +111,9 @@ export function NavDrawer() {
             <NavRow to="/booking" icon={<ScissorsIcon size={20} strokeWidth={1.8} />}>
               Цаг захиалах
             </NavRow>
-            <NavRow to="/" icon={<HomeIcon />}>
-              Нүүр
+            {/* The barbers' way in to admin, where the reference has "Log in". */}
+            <NavRow to="/admin/login" icon={<PersonIcon />}>
+              Нэвтрэх
             </NavRow>
           </nav>
 
@@ -159,7 +161,7 @@ function MenuPhoto() {
 }
 
 /** A plain row: a link that also closes the menu. */
-function NavRow({ to, icon, children }: { to: '/' | '/booking'; icon: ReactNode; children: ReactNode }) {
+function NavRow({ to, icon, children }: { to: '/booking' | '/admin/login'; icon: ReactNode; children: ReactNode }) {
   return (
     <SheetClose asChild>
       <Link to={to} className={ROW} activeOptions={{ exact: true }}>
@@ -273,11 +275,12 @@ function CloseIcon() {
   )
 }
 
-/** The link page: a house, in the rows' line weight. */
-function HomeIcon() {
+/** Sign-in: a head and shoulders, in the rows' line weight. */
+function PersonIcon() {
   return (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="square" aria-hidden>
-      <path d="M4 10.5 12 4l8 6.5V20h-5.5v-6h-5v6H4z" />
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" />
     </svg>
   )
 }

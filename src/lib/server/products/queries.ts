@@ -6,9 +6,9 @@ import {
   categories,
   orderItems,
   orders,
-  productImages,
+  productComparisons,
   productContent,
-  productMedia,
+  productImages,
   productVariants,
   products,
 } from '~/db/schema'
@@ -50,11 +50,11 @@ const CATALOGUE_ROWS_MAX = 1_000
 
 /**
  * Per-product bounds for the product page. Far above what the admin forms
- * create (20 variants, 10 images); a product past them shows the first ones.
+ * create (20 variants, 24 gallery items); a product past them shows the first ones.
  */
 const PRODUCT_VARIANTS_MAX = 100
 const PRODUCT_IMAGES_MAX = 50
-/** The richest brand page today has 23 media and 15 content rows. */
+/** Per-product cap for content blocks and before/after comparisons. */
 const PORTFOLIO_ROWS_MAX = 200
 
 /** How many products the empty cart suggests. */
@@ -80,7 +80,7 @@ export interface ProductCard {
   totalStock: number
   variantCount: number
   imageUrl: string | null
-  /** The brand's card hover (hairstyle tile or swatch), from product_media; null for most non-stylers. */
+  /** The card hover image (e.g. hairstyle tile or swatch), from products.hover_image_url. */
   hoverImageUrl: string | null
 }
 
@@ -105,28 +105,16 @@ function selectCategories() {
 }
 
 /**
- * A product's first image. A correlated subquery rather than another join:
- * product_images would multiply the rows a listing's GROUP BY (or its
- * one-row-per-variant select) is already working over.
+ * A product's first still image. Uses the poster when the first gallery item
+ * is a video. A correlated subquery rather than another join: product_images
+ * would multiply the rows a listing's GROUP BY (or its one-row-per-variant
+ * select) is already working over.
  */
 const firstImageUrl = sql<string | null>`(
-  select ${productImages.url}
+  select coalesce(${productImages.posterUrl}, ${productImages.url})
   from ${productImages}
   where ${productImages.productId} = ${products.id}
   order by ${productImages.sortOrder}
-  limit 1
-)`
-
-/**
- * The image a card fades to under the pointer, imported from the brand with
- * the rest of the portfolio. A subquery for the same reason as firstImageUrl.
- */
-const hoverImageUrl = sql<string | null>`(
-  select ${productMedia.url}
-  from ${productMedia}
-  where ${productMedia.productId} = ${products.id}
-    and ${productMedia.role} = 'hover'
-  order by ${productMedia.sortOrder}
   limit 1
 )`
 
@@ -147,7 +135,7 @@ function selectListingRows(options: { categorySlug: string | null; newestFirst: 
       variantCount: sql<number>`count(${productVariants.id})`,
       size: sql<string | null>`min(${productVariants.size})`,
       imageUrl: firstImageUrl,
-      hoverImageUrl,
+      hoverImageUrl: products.hoverImageUrl,
     })
     .from(products)
     .innerJoin(
@@ -167,7 +155,7 @@ function selectListingRows(options: { categorySlug: string | null; newestFirst: 
       ),
     )
     // categories.slug does not split a product: it has at most one category.
-    .groupBy(products.id, products.slug, products.nameMn, products.createdAt, categories.slug)
+    .groupBy(products.id, products.slug, products.nameMn, products.hoverImageUrl, products.createdAt, categories.slug)
     .orderBy(options.newestFirst ? desc(products.createdAt) : asc(products.createdAt))
     .limit(CATALOGUE_ROWS_MAX)
 }
@@ -468,7 +456,7 @@ export const getProduct = createServerFn({ method: 'GET' })
     if (!product) return null
     assert(product.slug === data.slug, 'the product read is the one asked for')
 
-    const [variants, images, media, content] = await Promise.all([
+    const [variants, images, comparisons, content] = await Promise.all([
       db
         .select({
           id: productVariants.id,
@@ -488,47 +476,48 @@ export const getProduct = createServerFn({ method: 'GET' })
         .orderBy(asc(productVariants.price))
         .limit(PRODUCT_VARIANTS_MAX),
       db
-        .select({ url: productImages.url, alt: productImages.alt })
+        .select({
+          kind: productImages.kind,
+          url: productImages.url,
+          posterUrl: productImages.posterUrl,
+          alt: productImages.alt,
+        })
         .from(productImages)
         .where(eq(productImages.productId, product.id))
         .orderBy(asc(productImages.sortOrder))
         .limit(PRODUCT_IMAGES_MAX),
       db
         .select({
-          id: productMedia.id,
-          role: productMedia.role,
-          kind: productMedia.kind,
-          url: productMedia.url,
-          posterUrl: productMedia.posterUrl,
-          alt: productMedia.alt,
-          width: productMedia.width,
-          height: productMedia.height,
-          viewport: productMedia.viewport,
-          sortOrder: productMedia.sortOrder,
+          beforeUrl: productComparisons.beforeUrl,
+          afterUrl: productComparisons.afterUrl,
+          alt: productComparisons.alt,
+          sortOrder: productComparisons.sortOrder,
         })
-        .from(productMedia)
-        .where(eq(productMedia.productId, product.id))
+        .from(productComparisons)
+        .where(eq(productComparisons.productId, product.id))
+        .orderBy(asc(productComparisons.sortOrder))
         .limit(PORTFOLIO_ROWS_MAX),
       db
         .select({
           kind: productContent.kind,
+          locale: productContent.locale,
           title: productContent.title,
           bodyHtml: productContent.bodyHtml,
           iconSvg: productContent.iconSvg,
-          mediaId: productContent.mediaId,
+          imageUrl: productContent.imageUrl,
           linkUrl: productContent.linkUrl,
           sortOrder: productContent.sortOrder,
         })
         .from(productContent)
-        // English only until a translation is imported beside it.
-        .where(and(eq(productContent.productId, product.id), eq(productContent.locale, 'en')))
+        .where(eq(productContent.productId, product.id))
+        .orderBy(asc(productContent.sortOrder))
         .limit(PORTFOLIO_ROWS_MAX),
     ])
-    if (media.length === PORTFOLIO_ROWS_MAX || content.length === PORTFOLIO_ROWS_MAX) {
+    if (comparisons.length === PORTFOLIO_ROWS_MAX || content.length === PORTFOLIO_ROWS_MAX) {
       console.error(`[products] ${product.slug} hit PORTFOLIO_ROWS_MAX (${PORTFOLIO_ROWS_MAX}); its portfolio is cut short`)
     }
 
     // The id is internal; the browser gets slugs and variant ids only.
     const { id: _id, ...rest } = product
-    return { ...rest, variants, images, portfolio: toPortfolio(media, content) }
+    return { ...rest, variants, images, portfolio: toPortfolio(comparisons, content) }
   })

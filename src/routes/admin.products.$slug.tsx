@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { usePostHog } from '@posthog/react'
 import { createFileRoute, Link, useRouter } from '@tanstack/react-router'
+import { AdminPortfolioEditor } from '~/components/admin-portfolio-editor'
 import { ConfirmDialog } from '~/components/confirm-dialog'
-import { ImageUrlEditor, type ImageEntry } from '~/components/image-url-editor'
+import { ImageUrlEditor, IMAGE_URL, type ImageEntry } from '~/components/image-url-editor'
 import { COLS, ICON_BTN, ICON_BTN_DANGER, MONO, MUTED } from '~/components/admin-bits'
 import {
   actionsCellClass,
@@ -124,6 +125,7 @@ function ProductEditor({
         descriptionMn: values.descriptionMn || undefined,
         categoryId: values.categoryId || undefined,
         brandLine: values.brandLine || undefined,
+        hoverImageUrl: values.hoverImageUrl || undefined,
         status: values.status,
       },
     })
@@ -153,6 +155,7 @@ function ProductEditor({
           slug: product.slug,
           categoryId: product.categoryId ?? '',
           brandLine: product.brandLine ?? '',
+          hoverImageUrl: product.hoverImageUrl ?? '',
           descriptionMn: product.descriptionMn ?? '',
           status: product.status,
         }}
@@ -163,6 +166,8 @@ function ProductEditor({
       />
 
       <ProductImages slug={product.slug} initial={product.images} />
+
+      <AdminPortfolioEditor slug={product.slug} initial={product.portfolio} />
 
       <VariantsSection product={product} />
     </>
@@ -567,13 +572,25 @@ function ProductImages({
   const router = useRouter()
   // A draft: edits stay here until "Зураг хадгалах" sends the whole list.
   const [images, setImages] = useState<ImageEntry[]>(() =>
-    initial.map((image) => ({ url: image.url, alt: image.alt ?? '' })),
+    initial.map((image) => ({
+      kind: image.kind,
+      url: image.url,
+      posterUrl: image.posterUrl ?? '',
+      alt: image.alt ?? '',
+    })),
   )
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   async function save() {
     if (busy) return
+    const badVideo = images.find(
+      (image) => image.kind === 'video' && !IMAGE_URL.test(image.posterUrl.trim()),
+    )
+    if (badVideo) {
+      setError('Видео бүрд нүүр зураг (poster URL) заавал оруулна уу')
+      return
+    }
     setBusy(true)
     setError(null)
     try {
@@ -581,7 +598,9 @@ function ProductImages({
         data: {
           slug,
           images: images.map((image) => ({
+            kind: image.kind,
             url: image.url,
+            posterUrl: image.kind === 'video' ? image.posterUrl.trim() : undefined,
             alt: image.alt || undefined,
           })),
         },

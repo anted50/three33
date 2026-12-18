@@ -73,34 +73,19 @@ export const productStatus = sqliteEnum([
   'archived',
 ])
 
-/**
- * What a brand asset is for, on our pages. See product_media.
- *
- *   gallery  the brand's product-page gallery, photos and videos, in order
- *   hover    the image a product card fades to under the pointer
- *   before   one half of a before/after pair; its partner shares sort_order
- *   after
- *   style    the photo on a "Styled using …" card; product_content points at it
- */
-export const productMediaRole = sqliteEnum(['gallery', 'hover', 'before', 'after', 'style'])
-export const productMediaKind = sqliteEnum(['image', 'video'])
+export const productImageKind = sqliteEnum(['image', 'video'])
 
-/**
- * Screen sizes an asset is meant for. The brand's theme sometimes hides an
- * image below or above its 768px breakpoint, or swaps it with a
- * <source media>; `all` is the usual case.
- */
-export const mediaViewport = sqliteEnum(['all', 'mobile', 'desktop'])
+export const productContentLocale = sqliteEnum(['en', 'mn'])
 
 /**
  * A block of product copy. See product_content.
  *
- *   description  the brand's product description
+ *   description  the product description tab
  *   details      hold, finish, hair type, size
  *   how_to_use
  *   ingredients
- *   explainer    "What is Styling Powder?"
- *   feature      one of the icon blocks ("Flexible hold" + a sentence)
+ *   explainer    an explainer section ("What is …?")
+ *   feature      one of the icon blocks (icon + heading + body)
  *   style        one "Styled using …" card: a hairstyle, its blurb, its photo
  */
 export const productContentKind = sqliteEnum([
@@ -325,7 +310,9 @@ export const products = sqliteTable(
     categoryId: text('category_id').references(() => categories.id, {
       onDelete: 'set null',
     }),
-    brandLine: text('brand_line'), // e.g. "Deluxe Pomade", "Featherweight"
+    brandLine: text('brand_line'),
+    /** The image a product card fades to under the pointer. */
+    hoverImageUrl: text('hover_image_url'),
     status: productStatus('status').notNull().default('draft'),
     createdAt: createdAt(),
   },
@@ -362,6 +349,11 @@ export const productVariants = sqliteTable(
   ],
 )
 
+/**
+ * A product's gallery items (photos and videos), in display order. The first
+ * item is the packshot shown on cards and in the cart; videos carry a still
+ * frame in `poster_url` so the page loads no video until picked.
+ */
 export const productImages = sqliteTable(
   'product_images',
   {
@@ -369,65 +361,46 @@ export const productImages = sqliteTable(
     productId: text('product_id')
       .notNull()
       .references(() => products.id, { onDelete: 'cascade' }),
-    url: text('url').notNull(),
-    alt: text('alt'),
-    sortOrder: integer('sort_order').notNull().default(0),
-  },
-  (t) => [index('product_images_product_id_idx').on(t.productId)],
-)
-
-/**
- * The brand's own assets for a product, hotlinked from their Shopify CDN:
- * gallery photos and videos, the card hover, before/after pairs, and the
- * photos on "Styled using" cards.
- *
- * Separate from product_images on purpose. product_images is ours, edited in
- * the admin, and its first row is the packshot everywhere. This table is
- * replaced wholesale by `npm run portfolio:import` from
- * data/product-portfolio.json, so nothing here should be edited by hand.
- */
-export const productMedia = sqliteTable(
-  'product_media',
-  {
-    id: id(),
-    productId: text('product_id')
-      .notNull()
-      .references(() => products.id, { onDelete: 'cascade' }),
-    role: productMediaRole('role').notNull(),
-    kind: productMediaKind('kind').notNull().default('image'),
+    kind: productImageKind('kind').notNull().default('image'),
     /** The image, or for a video its MP4. */
     url: text('url').notNull(),
     /** A video's still frame; null for images. */
     posterUrl: text('poster_url'),
     alt: text('alt'),
-    width: integer('width'),
-    height: integer('height'),
-    viewport: mediaViewport('viewport').notNull().default('all'),
     sortOrder: integer('sort_order').notNull().default(0),
-    /** The brand page it was taken from, so a broken URL can be traced. */
-    sourceUrl: text('source_url').notNull(),
   },
   (t) => [
-    index('product_media_product_role_idx').on(t.productId, t.role, t.sortOrder),
-    check('product_media_role_check', oneOf(t.role, productMediaRole.enumValues)),
-    check('product_media_kind_check', oneOf(t.kind, productMediaKind.enumValues)),
-    check('product_media_viewport_check', oneOf(t.viewport, mediaViewport.enumValues)),
-    check('product_media_poster_check', sql`${t.kind} = 'video' or ${t.posterUrl} is null`),
+    index('product_images_product_id_idx').on(t.productId),
+    check('product_images_kind_check', oneOf(t.kind, productImageKind.enumValues)),
+    check('product_images_poster_check', sql`${t.kind} = 'video' or ${t.posterUrl} is null`),
   ],
 )
 
 /**
- * The brand's copy for a product: description, details, how to use,
- * ingredients, the "What is …?" explainer, the feature icons and the
- * "Styled using" cards. Replaced wholesale by the portfolio import, like
- * product_media.
+ * Before/after photo pairs shown on a product page as a wipe slider, edited in
+ * the admin product panel.
+ */
+export const productComparisons = sqliteTable(
+  'product_comparisons',
+  {
+    id: id(),
+    productId: text('product_id')
+      .notNull()
+      .references(() => products.id, { onDelete: 'cascade' }),
+    beforeUrl: text('before_url').notNull(),
+    afterUrl: text('after_url').notNull(),
+    alt: text('alt'),
+    sortOrder: integer('sort_order').notNull().default(0),
+  },
+  (t) => [index('product_comparisons_product_sort_idx').on(t.productId, t.sortOrder)],
+)
+
+/**
+ * Product page copy blocks: description, details, how to use, ingredients,
+ * explainers, feature icon cards, and "Styled using" cards. Managed in the
+ * admin product panel; each block carries its own language (`en` or `mn`).
  *
- * `locale` is there so a Mongolian translation can sit beside the brand's
- * English without a schema change; the import writes only 'en'.
- *
- * `bodyHtml` was reduced at extraction to p, br, strong, em, ul, ol, li and
- * h3 with no attributes. Render it as HTML, but treat it as data you check:
- * it came from someone else's site.
+ * `bodyHtml` is sanitised through lib/rich-text on save and again on read.
  */
 export const productContent = sqliteTable(
   'product_content',
@@ -437,21 +410,21 @@ export const productContent = sqliteTable(
       .notNull()
       .references(() => products.id, { onDelete: 'cascade' }),
     kind: productContentKind('kind').notNull(),
-    locale: text('locale').notNull().default('en'),
+    locale: productContentLocale('locale').notNull().default('en'),
     title: text('title'),
     bodyHtml: text('body_html'),
-    /** A feature's icon, as SVG reduced to its shapes. */
+    /** A feature's icon, as SVG markup rendered via CSS mask. */
     iconSvg: text('icon_svg'),
-    /** A style card's photo. */
-    mediaId: text('media_id').references(() => productMedia.id, { onDelete: 'set null' }),
-    /** A style card's "How to style" guide on the brand's blog. */
+    /** A style card's photo URL. */
+    imageUrl: text('image_url'),
+    /** A style card's optional external guide URL. */
     linkUrl: text('link_url'),
     sortOrder: integer('sort_order').notNull().default(0),
-    sourceUrl: text('source_url').notNull(),
   },
   (t) => [
     index('product_content_product_kind_idx').on(t.productId, t.kind, t.sortOrder),
     check('product_content_kind_check', oneOf(t.kind, productContentKind.enumValues)),
+    check('product_content_locale_check', oneOf(t.locale, productContentLocale.enumValues)),
   ],
 )
 
@@ -924,3 +897,6 @@ export type Appointment = typeof appointments.$inferSelect
 
 export type OrderStatus = (typeof orderStatus.enumValues)[number]
 export type AppointmentStatus = (typeof appointmentStatus.enumValues)[number]
+export type ProductImageKind = (typeof productImageKind.enumValues)[number]
+export type ProductContentKind = (typeof productContentKind.enumValues)[number]
+export type ProductContentLocale = (typeof productContentLocale.enumValues)[number]

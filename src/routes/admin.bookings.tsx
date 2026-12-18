@@ -131,7 +131,8 @@ function Bookings() {
   const [adding, setAdding] = useState(false)
 
   const selected = appointments.find((a) => a.id === search.id) ?? null
-  const { fresh, dismiss } = useNewBookings(appointments, `${from}|${to}|${show}`)
+  const reloading = Route.useMatch({ select: (match) => match.isFetching !== false })
+  const { fresh, dismiss } = useNewBookings(appointments, `${from}|${to}|${show}`, reloading)
 
   const setRange = (range: DateRange) => navigate({ search: (prev) => ({ ...prev, ...range, id: undefined }) })
   const setShow = (key: Show) => navigate({ search: (prev) => ({ ...prev, show: key === 'booked' ? undefined : key, id: undefined }) })

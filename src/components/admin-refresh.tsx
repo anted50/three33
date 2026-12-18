@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { useRouter, useRouterState } from '@tanstack/react-router'
+import type { RouterState } from '@tanstack/react-router'
 import { assert } from '~/lib/assert'
 import {
   REFRESH_CONTROL_ATTR,
@@ -57,6 +58,16 @@ function useAdminRefresh(): AdminRefresh {
  */
 const SPIN_MIN_MS = 600
 
+/**
+ * Whether the router is loading anything. invalidate() resolves once the old
+ * data is re-committed; the loaders finish in the background after, so the
+ * router's own state is what says the data is in, for a refresh and for a
+ * navigation alike.
+ */
+function routerLoading(state: Pick<RouterState, 'status' | 'matches'>): boolean {
+  return state.status === 'pending' || state.matches.some((match) => match.isFetching !== false)
+}
+
 export function AdminRefreshProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter()
   const [interval, setIntervalState] = useState<RefreshInterval>(REFRESH_INTERVAL_DEFAULT)
@@ -69,18 +80,14 @@ export function AdminRefreshProvider({ children }: { children: React.ReactNode }
   const [spinning, setSpinning] = useState(false)
   const spinTimer = useRef(0)
   const visible = usePageVisible()
-  // Hidden since the last automatic refresh was planned: refresh on return.
+  // The tab was hidden while auto-refresh was on: refresh on return. Cleared
+  // by the refresh itself, so a return refresh that has to wait (mid-edit,
+  // offline) is not lost if the timer is planned again meanwhile.
   const missed = useRef(false)
 
-  // invalidate() resolves once the old data is re-committed; the loaders
-  // finish in the background after. The router's own state is what says the
-  // data is in, for a refresh and for a navigation alike.
-  const loading = useRouterState({
-    select: (state) => state.status === 'pending' || state.matches.some((match) => match.isFetching !== false),
-  })
+  const loading = useRouterState({ select: routerLoading })
   // A failed load is not fresh data: the time stays at the last one that came.
   const loadFailed = useRouterState({ select: (state) => state.matches.some((match) => match.status === 'error') })
-  const loadingRef = useRef(loading)
 
   useEffect(() => {
     // The server renders the default; this device's choice is read here.
@@ -90,12 +97,14 @@ export function AdminRefreshProvider({ children }: { children: React.ReactNode }
   }, [])
 
   useEffect(() => {
-    loadingRef.current = loading
     if (!loading && !loadFailed) setLastRefreshedAt(Date.now())
   }, [loading, loadFailed])
 
   const refresh = useCallback(() => {
-    setLastAskedAt(Date.now())
+    missed.current = false
+    // Always a new value, even within the same millisecond, so the timer
+    // effect is planned again after every refresh.
+    setLastAskedAt((previous) => Math.max(Date.now(), (previous ?? 0) + 1))
     setSpinning(true)
     window.clearTimeout(spinTimer.current)
     spinTimer.current = window.setTimeout(() => setSpinning(false), SPIN_MIN_MS)
@@ -127,7 +136,8 @@ export function AdminRefreshProvider({ children }: { children: React.ReactNode }
     const tick = () => {
       // Offline, a refresh would only swap the page for a load error; while
       // a load is running, it would pile a second one on top.
-      if (!navigator.onLine || loadingRef.current || isMidEdit(document)) {
+      // Read now, not from the last render: a load may have just begun.
+      if (!navigator.onLine || routerLoading(router.state) || isMidEdit(document)) {
         timer = window.setTimeout(tick, REFRESH_RETRY_MS)
         return
       }
@@ -135,10 +145,9 @@ export function AdminRefreshProvider({ children }: { children: React.ReactNode }
     }
     const since = Math.max(lastAskedAt, lastRefreshedAt ?? 0)
     const delay = missed.current ? 0 : refreshDelay(interval, since, Date.now())
-    missed.current = false
     timer = window.setTimeout(tick, delay)
     return () => window.clearTimeout(timer)
-  }, [interval, lastAskedAt, lastRefreshedAt, refresh, visible])
+  }, [interval, lastAskedAt, lastRefreshedAt, refresh, router, visible])
 
   return (
     <AdminRefreshContext.Provider

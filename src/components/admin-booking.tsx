@@ -452,8 +452,17 @@ export function RescheduleDialog({
  * brought in that the page had not shown before, for the same range and
  * filter. A new range or filter starts over, since everything in it is new to
  * the screen, not to the shop. Counted by booking number.
+ *
+ * `reloading` is the route's loader running in the background: a view the
+ * router has cached shows its old data first and the fresh data after, so
+ * what a new view has seen is taken from the fresh data, or everything that
+ * came in meanwhile would read as just arrived.
  */
-export function useNewBookings(appointments: Appointment[], viewKey: string): { fresh: Appointment[]; dismiss: () => void } {
+export function useNewBookings(
+  appointments: Appointment[],
+  viewKey: string,
+  reloading: boolean,
+): { fresh: Appointment[]; dismiss: () => void } {
   const seen = useRef<{ viewKey: string; bookingNos: Set<string> } | null>(null)
   const [freshNos, setFreshNos] = useState<string[]>([])
 
@@ -461,7 +470,7 @@ export function useNewBookings(appointments: Appointment[], viewKey: string): { 
     const previous = seen.current
     const present = new Set(appointments.map((a) => a.bookingNo))
     if (!previous || previous.viewKey !== viewKey) {
-      seen.current = { viewKey, bookingNos: present }
+      seen.current = reloading ? null : { viewKey, bookingNos: present }
       setFreshNos([])
       return
     }
@@ -469,13 +478,15 @@ export function useNewBookings(appointments: Appointment[], viewKey: string): { 
     // Kept, not replaced: one that drops out of the list and comes back
     // (moved out of the range and back) is not news.
     for (const no of present) previous.bookingNos.add(no)
-    // Added to the ones not yet dismissed; one that has left the list goes.
+    // Added to the ones not yet dismissed; one that has left the list, or
+    // has been cancelled, goes.
+    const standing = new Set(appointments.filter((a) => a.status !== 'cancelled').map((a) => a.bookingNo))
     setFreshNos((shown) => {
-      const kept = shown.filter((no) => present.has(no))
+      const kept = shown.filter((no) => standing.has(no))
       if (found.length === 0 && kept.length === shown.length) return shown
       return [...kept, ...found]
     })
-  }, [appointments, viewKey])
+  }, [appointments, viewKey, reloading])
 
   // A booking of several slots shows its first one still standing.
   const fresh = freshNos.flatMap((no) => appointments.find((a) => a.bookingNo === no && a.status !== 'cancelled') ?? [])

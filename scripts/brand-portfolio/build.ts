@@ -13,6 +13,7 @@
  *  - which brand page backs each of our products (PLAN),
  *  - which image is the card hover: the hairstyle tile, or a swatch, or none,
  *  - what a product without its own page borrows (Matte Pomade Midi),
+ *  - what a brand page says that is wrong for our tin size (Easy Hold),
  *  - how a screen size changes an asset (see mediaRowsOfGallery).
  *
  * It fails rather than guesses: a new kind of section, an unknown tab, a
@@ -51,10 +52,16 @@ type ProductPlan = {
   hover: HoverChoice
   /**
    * For a product with no page of its own: the page whose copy, features,
-   * before/after and styles describe it too. `skip` drops what would be
-   * wrong for it, such as a details tab giving the other tin's size.
+   * before/after and styles describe it too.
    */
-  borrow?: { handle: string; skip: ContentKind[] }
+  borrow?: { handle: string }
+  /**
+   * What the brand's page has that is wrong for ours, because the brand
+   * shows another size of tin: `content` drops tabs (the details tab gives
+   * the size), and `tinPhotos` drops gallery photos of the tin itself while
+   * keeping the people (hairstyle tile, headshots) and the videos.
+   */
+  omit?: { content?: ContentKind[]; tinPhotos?: boolean }
 }
 
 /**
@@ -68,7 +75,14 @@ const PLAN: Record<string, ProductPlan> = {
   clay: { store: 'us', handle: 'clay', hover: { kind: 'tile' } },
   'texture-cream': { store: 'us', handle: 'texture-cream', hover: { kind: 'tile' } },
   'styling-powder': { store: 'us', handle: 'styling-powder', hover: { kind: 'tile' } },
-  'easy-hold': { store: 'us', handle: 'easy-hold', hover: { kind: 'tile' } },
+  // Ours is the 30g tin and the brand sells only the 90g, with no Midi page:
+  // its hairstyles, videos and copy fit, its size and tin photos do not.
+  'easy-hold': {
+    store: 'us',
+    handle: 'easy-hold',
+    hover: { kind: 'tile' },
+    omit: { content: ['details'], tinPhotos: true },
+  },
   'salt-spray': { store: 'us', handle: 'salt-spray', hover: { kind: 'tile' } },
   'foam-tonic': { store: 'us', handle: 'foam-tonic', hover: { kind: 'tile' } },
   'control-cream': { store: 'us', handle: 'control-cream', hover: { kind: 'tile' } },
@@ -82,7 +96,8 @@ const PLAN: Record<string, ProductPlan> = {
     store: 'us',
     handle: null,
     hover: { kind: 'tile', from: 'matte-pomade' },
-    borrow: { handle: 'matte-pomade', skip: ['details'] },
+    borrow: { handle: 'matte-pomade' },
+    omit: { content: ['details'] },
   },
   'strength-restore-shampoo': { store: 'us', handle: 'strength-and-restore-shampoo', hover: { kind: 'none' } },
   'strength-restore-conditioner': { store: 'us', handle: 'strength-and-restore-conditioner', hover: { kind: 'none' } },
@@ -245,9 +260,16 @@ function pageOf(snapshots: Record<Store, Snapshot>, store: Store, handle: string
  * becomes two rows at the same position: the video for desktop and its
  * poster, as an image, for mobile.
  */
-function mediaRowsOfGallery(page: Page, store: Store): MediaRow[] {
+function mediaRowsOfGallery(page: Page, store: Store, options: { tinPhotos: 'keep' | 'omit' }): MediaRow[] {
   const rows: MediaRow[] = []
+  let omittedCount = 0
   page.gallery.forEach((item, index) => {
+    // Position 0, the brand's packshot, always stays: the product page
+    // relies on it being first, and leaves it out when we have our own.
+    if (options.tinPhotos === 'omit' && index > 0 && isTinPhoto(item)) {
+      omittedCount += 1
+      return
+    }
     const base = { role: 'gallery' as const, alt: item.alt, width: item.width, height: item.height, sortOrder: index }
     if (item.kind === 'image') {
       rows.push({ ...base, key: `gallery-${index}`, kind: 'image', url: cdnUrl(item.url, store), posterUrl: null, viewport: 'all' })
@@ -258,7 +280,15 @@ function mediaRowsOfGallery(page: Page, store: Store): MediaRow[] {
       rows.push({ ...base, key: `gallery-${index}-poster`, kind: 'image', url: posterUrl, posterUrl: null, viewport: 'mobile' })
     }
   })
+  // A rename on the brand's side must not quietly bring the tin photos back.
+  if (options.tinPhotos === 'omit') assert(omittedCount > 0, `${page.handle}: tinPhotos omitted, but no tin photo was found`)
   return rows
+}
+
+/** A photo of the product itself, not of a person or a video. */
+function isTinPhoto(item: GalleryItem): boolean {
+  if (item.kind !== 'image') return false
+  return !/Product-Image-Tiles|ProductHeadshots/.test(fileNameOf(item.url))
 }
 
 /**
@@ -400,13 +430,14 @@ function buildProduct(slug: string, plan: ProductPlan, snapshots: Record<Store, 
   const own = plan.handle === null ? null : pageOf(snapshots, plan.store, plan.handle)
   const copySource = own ?? (plan.borrow ? pageOf(snapshots, plan.store, plan.borrow.handle) : null)
   assert(copySource !== null, `${slug}: no page and nothing to borrow`)
-  const skip = own === null ? (plan.borrow?.skip ?? []) : []
+  const skip = plan.omit?.content ?? []
+  const tinPhotos = plan.omit?.tinPhotos === true ? 'omit' : 'keep'
   const icons = snapshots[plan.store].icons
 
   const styles = styleRows(copySource, plan.store)
   const hover = hoverRow(plan, own, snapshots)
   const media = [
-    ...(own === null ? [] : mediaRowsOfGallery(own, plan.store)),
+    ...(own === null ? [] : mediaRowsOfGallery(own, plan.store, { tinPhotos })),
     ...(hover === null ? [] : [hover]),
     ...comparisonRows(copySource, plan.store),
     ...styles.media,

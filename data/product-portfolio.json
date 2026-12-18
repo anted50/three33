@@ -2259,42 +2259,6 @@
           "viewport": "mobile"
         },
         {
-          "role": "gallery",
-          "alt": null,
-          "width": 1000,
-          "height": 1000,
-          "sortOrder": 6,
-          "key": "gallery-6",
-          "kind": "image",
-          "url": "https://cdn.shopify.com/s/files/1/0353/7879/0540/products/EH-O1.jpg?v=1588653885",
-          "posterUrl": null,
-          "viewport": "all"
-        },
-        {
-          "role": "gallery",
-          "alt": null,
-          "width": 1000,
-          "height": 1000,
-          "sortOrder": 7,
-          "key": "gallery-7",
-          "kind": "image",
-          "url": "https://cdn.shopify.com/s/files/1/0353/7879/0540/products/EH-S.jpg?v=1694679648",
-          "posterUrl": null,
-          "viewport": "all"
-        },
-        {
-          "role": "gallery",
-          "alt": null,
-          "width": 800,
-          "height": 800,
-          "sortOrder": 8,
-          "key": "gallery-8",
-          "kind": "image",
-          "url": "https://cdn.shopify.com/s/files/1/0353/7879/0540/products/8-EH.jpg?v=1694679648",
-          "posterUrl": null,
-          "viewport": "all"
-        },
-        {
           "key": "hover",
           "role": "hover",
           "kind": "image",
@@ -2376,15 +2340,6 @@
           "mediaKey": null,
           "linkUrl": null,
           "sortOrder": 0
-        },
-        {
-          "kind": "details",
-          "title": "Product Details",
-          "bodyHtml": "<p><strong>Hold</strong>: Light</p><p><strong>Finish</strong>: Natural and Matte</p><p><strong>Style guide</strong>: Perfect for loose, textured styles where a natural finish is desired</p><p><strong>Hair type</strong>: Suitable for all hair types and length</p><p><strong>Fragrance:&nbsp;</strong>Woody Tobacco</p><p><strong>Size</strong>: 90g</p><p><strong>Base</strong>: Water based</p>",
-          "iconSvg": null,
-          "mediaKey": null,
-          "linkUrl": null,
-          "sortOrder": 1
         },
         {
           "kind": "how_to_use",

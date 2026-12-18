@@ -1,8 +1,8 @@
 /** Glyphs more than one part of the storefront draws. Inline SVG, stroked with currentColor. */
 
 /**
- * Four tiles: the catalogue. The link page's "Үсний бүтээгдэхүүн" row and
- * the site menu's "Бүтээгдэхүүн" row show it in front of the words.
+ * Four tiles: the catalogue. The link page's "Үсний бүтээгдэхүүн" row shows
+ * it in front of the words.
  */
 export function ProductsIcon({ className }: { className?: string }) {
   return (

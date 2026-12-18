@@ -1,8 +1,8 @@
 import { useEffect, useId, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link } from '@tanstack/react-router'
-import { ChevronDown, PhoneIcon, ScissorsIcon } from './booking/icons'
-import { InstagramIcon, ProductsIcon } from './site-icons'
+import { ChevronDown, PhoneIcon } from './booking/icons'
+import { InstagramIcon } from './site-icons'
 import { Logo } from './logo'
 import { CopiedIcon, CopyIcon, usePhoneCopy } from './phone-copy'
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from './ui/sheet'
@@ -48,17 +48,26 @@ function useCategories(open: boolean): Category[] | null | 'failed' {
 }
 
 /**
- * A top-level row: tall condensed caps, a hairline under it. Indented by
- * the gutter on both sides, as the reference has it, so the rules stop short
- * of the panel's edges. The page the visitor is on turns red (TanStack marks
- * its link data-status="active").
+ * Every label in the menu, top rows and categories alike, as Uppercut's
+ * menu sets them: tall condensed caps at their regular weight, not bold.
+ * The page the visitor is on turns red (TanStack marks its link
+ * data-status="active").
  */
-const ROW =
-  'flex min-h-14 w-full items-center gap-3 border-b border-border py-2 text-left font-display text-3xl leading-tight font-medium tracking-wide text-ink uppercase transition-colors hover:text-ink-soft data-[status=active]:text-brand'
+const LABEL =
+  'font-display text-2xl leading-tight font-normal tracking-wide text-ink uppercase transition-colors hover:text-ink-soft data-[status=active]:text-brand'
 
-/** A category under "Бүтээгдэхүүн": the site's own mono, smaller, indented. */
-const SUB_ROW =
-  'flex min-h-11 items-center pl-8 text-md text-ink-soft transition-colors hover:text-ink data-[status=active]:font-semibold data-[status=active]:text-brand'
+/**
+ * A top-level row, a hairline under it. Indented by the gutter on both
+ * sides, as the reference has it, so the rules stop short of the panel's
+ * edges.
+ */
+const ROW = cn(LABEL, 'flex min-h-14 w-full items-center gap-3 border-b border-border py-2 text-left')
+
+/**
+ * A category under "Бүтээгдэхүүн": the same caps, indented past a thin ink
+ * rule that runs down the open list's left edge (the list draws it).
+ */
+const SUB_ROW = cn(LABEL, 'flex min-h-10 items-center py-1')
 
 /** A contact tile: icon over a small caption, framed by the grid's hairlines. */
 const TILE =
@@ -108,10 +117,9 @@ export function NavDrawer() {
           <MenuPhoto />
           <nav aria-label="Үндсэн цэс" className="px-(--gutter) pt-4">
             <ProductsRow categories={categories} />
-            <NavRow to="/booking" icon={<ScissorsIcon size={20} strokeWidth={1.8} />}>
-              Цаг захиалах
-            </NavRow>
-            {/* The barbers' way in to admin, where the reference has "Log in". */}
+            <NavRow to="/booking">Цаг захиалах</NavRow>
+            {/* The barbers' way in to admin, where the reference has "Log in",
+                and like it the one row with a glyph. */}
             <NavRow to="/admin/login" icon={<PersonIcon />}>
               Нэвтрэх
             </NavRow>
@@ -161,11 +169,11 @@ function MenuPhoto() {
 }
 
 /** A plain row: a link that also closes the menu. */
-function NavRow({ to, icon, children }: { to: '/booking' | '/admin/login'; icon: ReactNode; children: ReactNode }) {
+function NavRow({ to, icon, children }: { to: '/booking' | '/admin/login'; icon?: ReactNode; children: ReactNode }) {
   return (
     <SheetClose asChild>
       <Link to={to} className={ROW} activeOptions={{ exact: true }}>
-        <span className="flex w-5 flex-none justify-center">{icon}</span>
+        {icon && <span className="flex w-5 flex-none justify-center">{icon}</span>}
         {children}
       </Link>
     </SheetClose>
@@ -174,16 +182,16 @@ function NavRow({ to, icon, children }: { to: '/booking' | '/admin/login'; icon:
 
 /**
  * The catalogue's row opens in place, as the reference's rows with children
- * do: the chevron turns over and the categories drop under it, the whole
- * catalogue first. A button, not a link: the first entry under it is the
- * link to the catalogue.
+ * do: the chevron in its ring turns over and the categories drop under it,
+ * the whole catalogue first. A button, not a link: the first entry under it
+ * is the link to the catalogue.
  */
 function ProductsRow({ categories }: { categories: Category[] | null | 'failed' }) {
   const [expanded, setExpanded] = useState(false)
   const listId = useId()
 
   return (
-    <div className={cn('border-b border-border', expanded && 'pb-3')}>
+    <div className={cn('border-b border-border', expanded && 'pb-4')}>
       <button
         type="button"
         className={cn(ROW, 'border-b-0')}
@@ -191,15 +199,14 @@ function ProductsRow({ categories }: { categories: Category[] | null | 'failed' 
         aria-controls={listId}
         onClick={() => setExpanded((was) => !was)}
       >
-        <span className="flex w-5 flex-none justify-center">
-          <ProductsIcon />
-        </span>
         <span className="flex-1">Бүтээгдэхүүн</span>
-        <span className="transition-transform duration-200 in-aria-expanded:rotate-180 motion-reduce:transition-none">
-          <ChevronDown size={22} strokeWidth={1.8} />
+        <span className="flex size-11 flex-none items-center justify-center rounded-full border border-border text-ink">
+          <span className="flex transition-transform duration-200 in-aria-expanded:rotate-180 motion-reduce:transition-none">
+            <ChevronDown size={20} strokeWidth={2} />
+          </span>
         </span>
       </button>
-      <ul id={listId} hidden={!expanded} className="m-0 list-none p-0">
+      <ul id={listId} hidden={!expanded} className="m-0 ml-0.5 list-none border-l border-ink py-0 pr-0 pl-7">
         <li>
           <SheetClose asChild>
             <Link to="/products" search={{}} className={SUB_ROW} activeOptions={{ exact: true, includeSearch: true }}>

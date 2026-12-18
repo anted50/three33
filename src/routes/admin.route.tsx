@@ -9,6 +9,7 @@ import {
   useRouterState,
 } from '@tanstack/react-router'
 import { usePageScrollLock } from '~/lib/scroll-lock'
+import { ConfirmDialog } from '~/components/confirm-dialog'
 import { adminLogout, checkAdminSession } from '~/lib/server/admin/auth'
 import {
   BoxIcon,
@@ -481,6 +482,9 @@ function SignOutButton({
   const posthog = usePostHog()
   const router = useRouter()
   const [busy, setBusy] = useState(false)
+  // Asked first: the button sits by the refresh control and the burger, and a
+  // stray tap would mean waiting for a new code by email to get back in.
+  const [confirming, setConfirming] = useState(false)
 
   async function signOut() {
     if (busy) return
@@ -490,6 +494,7 @@ function SignOutButton({
     } catch (error) {
       console.error('Admin sign-out failed', error)
       setBusy(false)
+      setConfirming(false)
       // Loud on purpose: a sign-out that quietly did nothing leaves the admin
       // walking away from a shared computer still signed in. The top bar has
       // no room for an inline message, and this failure is rare.
@@ -502,17 +507,32 @@ function SignOutButton({
   }
 
   return (
-    <button
-      type="button"
-      className={className}
-      title={adminName ? `Гарах (${adminName})` : 'Гарах'}
-      aria-label="Гарах"
-      disabled={busy}
-      onClick={() => void signOut()}
-    >
-      <SignOutIcon />
-      {label}
-    </button>
+    <>
+      <button
+        type="button"
+        className={className}
+        title={adminName ? `Гарах (${adminName})` : 'Гарах'}
+        aria-label="Гарах"
+        aria-haspopup="dialog"
+        disabled={busy}
+        onClick={() => setConfirming(true)}
+      >
+        <SignOutIcon />
+        {label}
+      </button>
+
+      {/* Focus starts on "Цуцлах", so a second stray tap or Enter stays in. */}
+      {confirming && (
+        <ConfirmDialog
+          title="Гарах уу?"
+          message="Энэ төхөөрөмжөөс гарна. Дахин нэвтрэхэд и-мэйлээр код ирнэ."
+          confirmLabel="Гарах"
+          busy={busy}
+          onCancel={() => setConfirming(false)}
+          onConfirm={() => void signOut()}
+        />
+      )}
+    </>
   )
 }
 

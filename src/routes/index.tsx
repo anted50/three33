@@ -73,8 +73,8 @@ function BoardPhoto() {
 }
 
 /**
- * Booking first and the only white row: it is what most visitors come for.
- * The rest stand back in the band's own dark.
+ * Every row alike, a white frame on the band's dark: booking leads by being
+ * first, as it is what most visitors come for.
  */
 function Links() {
   return (
@@ -82,7 +82,7 @@ function Links() {
       aria-label="Холбоосууд"
       className="mx-auto flex w-full max-w-130 flex-col gap-2.5 px-(--gutter) pt-6 pb-[calc(--spacing(6)+var(--safe-bottom))] split:max-w-150 split:justify-center split:pr-8 split:pl-0 split:lg:px-12"
     >
-      <Button asChild variant="light" size="tile">
+      <Button asChild variant="dark" size="tile">
         <Link to="/booking">
           <TileContent icon={<ScissorsIcon size={20} strokeWidth={1.8} />} label="Цаг захиалах" end={<ArrowRight />} />
         </Link>

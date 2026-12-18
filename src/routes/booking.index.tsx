@@ -335,7 +335,7 @@ function DetailsStep({
           />
         </BookingField>
         <BookingField label="Утас" hint="8 оронтой" error={errors.phone}>
-          {/* "+976 | 9914 1630": the prefix and the input share one frame. */}
+          {/* "+976 | 9980 8503": the prefix and the input share one frame. */}
           <span
             className={cn(
               inputVariants({ variant: 'sharp', inputSize: 'md' }),

@@ -183,7 +183,7 @@ only on devices that can hover. `motion-reduce:` replaces the
 
 | Component | Replaces | Notes |
 |---|---|---|
-| `Button` | `.btn`, `.btn--ghost`, `.btn--danger`, `.btn--sm`, `.bk-bar` | variants `default` (ink), `outline` (ghost), `outline-destructive`, `destructive`, `brand` (red), `light`, `dark` (the quiet action on a dark band), `link`; sizes `default` (48px, full width), `sm` (36px, auto), `bar` (52px, square, uppercase; 46px inside `data-density="compact"`), `tile` (64px row, left-aligned: the link page), `icon`. `asChild` for links. |
+| `Button` | `.btn`, `.btn--ghost`, `.btn--danger`, `.btn--sm`, `.bk-bar` | variants `default` (ink), `outline` (ghost), `outline-destructive`, `destructive`, `brand` (red), `light`, `dark` (white frame and type on a dark band: the link page's rows), `link`; sizes `default` (48px, full width), `sm` (36px, auto), `bar` (52px, square, uppercase; 46px inside `data-density="compact"`), `tile` (64px row, left-aligned: the link page), `icon`. `asChild` for links. |
 | `Input`, `Textarea` | `.field input/textarea` | variants `default` (rounded, brand focus ring), `sharp` (booking square frame, ink focus border, `aria-invalid` brand border); `inputSize`: `default` (48px), `md` (46px), `sm` (36px), `xs` (32px) — leaving native HTML `size` intact. |
 | `NativeSelect` | `.field select` | native `<select>`: keeps the phone picker. |
 | `Field`, `FieldLabel`, `FieldDescription`, `FieldError` | `.field`, `.field > span`, `.field small` | `Field` is the `<label>`: caption, control, hint, inline error. |

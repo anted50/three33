@@ -34,11 +34,16 @@ import {
   removeCategory,
   removeVariant,
   replaceProductImages,
+  replaceProductPortfolio,
   splitVariantIntoProduct,
   updateCategoryNames,
   updateCategorySortOrder,
   updateProductRow,
+  type AdminPortfolioData,
+  type AdminTabKind,
 } from './internal'
+
+export type { AdminPortfolioData, AdminTabKind }
 import { formatAddress } from '~/lib/address'
 import { assert } from '~/lib/assert'
 import { munguToTugrik } from '~/lib/money'
@@ -380,9 +385,9 @@ export const setCategorySortOrder = createServerFn({ method: 'POST' })
   })
 
 /**
- * An http(s) URL — images are hosted elsewhere (Shopify's CDN today). A
- * site-relative path is also accepted: the packshots seeded into public/ are
- * stored that way, and rejecting them would make their products unsaveable.
+ * An http(s) URL — images are hosted elsewhere (CDN links). A site-relative
+ * path is also accepted: the packshots seeded into public/ are stored that
+ * way, and rejecting them would make their products unsaveable.
  */
 const imageUrl = z
   .string()
@@ -393,10 +398,55 @@ const imageUrl = z
     'Зургийн хаяг http://, https:// эсвэл / -ээр эхлэх ёстой',
   )
 
-export const productImageInput = z.object({
-  url: imageUrl,
-  alt: z.string().max(200).optional(),
-})
+const optionalImageUrl = z.union([z.literal(''), imageUrl]).optional()
+
+const httpUrl = z
+  .string()
+  .trim()
+  .max(1000)
+  .regex(/^https?:\/\/\S+$/i, 'Холбоос http:// эсвэл https:// -ээр эхлэх ёстой')
+
+const optionalHttpUrl = z.union([z.literal(''), httpUrl]).optional()
+
+const PRODUCT_IMAGES_MAX = 24
+const PORTFOLIO_ITEMS_MAX = 12
+const ICON_SVG_MAX = 20_000
+
+const contentLocale = z.enum(['en', 'mn'])
+
+const optionalIconSvg = z
+  .string()
+  .trim()
+  .max(ICON_SVG_MAX)
+  .refine(
+    (value) => value === '' || value.startsWith('<svg'),
+    'Icon SVG нь <svg -ээр эхлэх ёстой',
+  )
+  .optional()
+
+export const productImageInput = z
+  .object({
+    kind: z.enum(['image', 'video']).default('image'),
+    url: imageUrl,
+    posterUrl: imageUrl.optional(),
+    alt: z.string().max(200).optional(),
+  })
+  .superRefine((item, ctx) => {
+    if (item.kind === 'video' && !item.posterUrl) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['posterUrl'],
+        message: 'Видеоны нүүр зураг (poster URL) заавал шаардлагатай',
+      })
+    }
+    if (item.kind === 'image' && item.posterUrl) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['posterUrl'],
+        message: 'Зурагт poster URL байх ёсгүй',
+      })
+    }
+  })
 
 export const productVariantInput = z.object({
   sku: z.string().trim().min(1).max(64),
@@ -430,9 +480,10 @@ export const createProductInput = z.object({
   descriptionMn: descriptionHtml,
   categoryId: z.uuid().optional(),
   brandLine: z.string().max(200).optional(),
+  hoverImageUrl: optionalImageUrl,
   status: z.enum(['draft', 'active', 'archived']),
   variants: z.array(productVariantInput).min(1).max(20),
-  images: z.array(productImageInput).max(10),
+  images: z.array(productImageInput).max(PRODUCT_IMAGES_MAX),
 })
 
 /**
@@ -458,6 +509,7 @@ export const createProduct = createServerFn({ method: 'POST' })
         descriptionMn: data.descriptionMn || null,
         categoryId: data.categoryId ?? null,
         brandLine: data.brandLine ?? null,
+        hoverImageUrl: data.hoverImageUrl || null,
         status: data.status,
         variants: data.variants.map((variant) => ({
           sku: variant.sku,
@@ -465,7 +517,12 @@ export const createProduct = createServerFn({ method: 'POST' })
           price: variant.price,
           stockQty: variant.stockQty,
         })),
-        images: data.images.map((image) => ({ url: image.url, alt: image.alt || null })),
+        images: data.images.map((image) => ({
+          kind: image.kind,
+          url: image.url,
+          posterUrl: image.kind === 'video' ? (image.posterUrl ?? null) : null,
+          alt: image.alt || null,
+        })),
       })
     } catch (err) {
       if (isUniqueViolation(err, 'products.slug') || isUniqueViolation(err, 'product_variants.sku')) {
@@ -534,6 +591,7 @@ export const updateProductInput = z.object({
   descriptionMn: descriptionHtml,
   categoryId: z.uuid().optional(),
   brandLine: z.string().max(200).optional(),
+  hoverImageUrl: optionalImageUrl,
   status: z.enum(['draft', 'active', 'archived']),
 })
 
@@ -549,13 +607,14 @@ export const updateProduct = createServerFn({ method: 'POST' })
       descriptionMn: data.descriptionMn || null,
       categoryId: data.categoryId ?? null,
       brandLine: data.brandLine ?? null,
+      hoverImageUrl: data.hoverImageUrl || null,
       status: data.status,
     })
   })
 
 export const setProductImagesInput = z.object({
   slug: z.string().min(1).max(128),
-  images: z.array(productImageInput).max(10),
+  images: z.array(productImageInput).max(PRODUCT_IMAGES_MAX),
 })
 
 export const setProductImages = createServerFn({ method: 'POST' })
@@ -565,8 +624,98 @@ export const setProductImages = createServerFn({ method: 'POST' })
 
     return replaceProductImages(
       data.slug,
-      data.images.map((image) => ({ url: image.url, alt: image.alt || null })),
+      data.images.map((image) => ({
+        kind: image.kind,
+        url: image.url,
+        posterUrl: image.kind === 'video' ? (image.posterUrl ?? null) : null,
+        alt: image.alt || null,
+      })),
     )
+  })
+
+const portfolioTabInput = z.object({
+  kind: z.enum(['details', 'how_to_use', 'ingredients', 'description']),
+  locale: contentLocale,
+  bodyHtml: descriptionHtml,
+})
+
+const portfolioExplainerInput = z.object({
+  locale: contentLocale,
+  title: z.string().trim().max(200).optional(),
+  bodyHtml: descriptionHtml,
+})
+
+const portfolioFeatureInput = z.object({
+  locale: contentLocale,
+  title: z.string().trim().max(200).optional(),
+  bodyHtml: descriptionHtml,
+  iconSvg: optionalIconSvg,
+})
+
+const portfolioStyleInput = z.object({
+  locale: contentLocale,
+  title: z.string().trim().max(200).optional(),
+  bodyHtml: descriptionHtml,
+  imageUrl: optionalImageUrl,
+  linkUrl: optionalHttpUrl,
+})
+
+const portfolioComparisonInput = z.object({
+  beforeUrl: imageUrl,
+  afterUrl: imageUrl,
+  alt: z.string().trim().max(200).optional(),
+})
+
+export const setProductPortfolioInput = z.object({
+  slug: z.string().min(1).max(128),
+  tabs: z
+    .array(portfolioTabInput)
+    .max(4)
+    .refine(
+      (tabs) => new Set(tabs.map((tab) => tab.kind)).size === tabs.length,
+      'Табын төрөл давхардсан байна',
+    ),
+  explainers: z.array(portfolioExplainerInput).max(PORTFOLIO_ITEMS_MAX),
+  features: z.array(portfolioFeatureInput).max(PORTFOLIO_ITEMS_MAX),
+  styles: z.array(portfolioStyleInput).max(PORTFOLIO_ITEMS_MAX),
+  comparisons: z.array(portfolioComparisonInput).max(PORTFOLIO_ITEMS_MAX),
+})
+
+export const setProductPortfolio = createServerFn({ method: 'POST' })
+  .validator(setProductPortfolioInput)
+  .handler(async ({ data }) => {
+    await assertAdmin()
+
+    return replaceProductPortfolio(data.slug, {
+      tabs: data.tabs.map((tab) => ({
+        kind: tab.kind,
+        locale: tab.locale,
+        bodyHtml: tab.bodyHtml ?? '',
+      })),
+      explainers: data.explainers.map((item) => ({
+        locale: item.locale,
+        title: item.title || null,
+        bodyHtml: item.bodyHtml || null,
+      })),
+      features: data.features.map((item) => ({
+        locale: item.locale,
+        title: item.title || null,
+        bodyHtml: item.bodyHtml || null,
+        iconSvg: item.iconSvg || null,
+      })),
+      styles: data.styles.map((item) => ({
+        locale: item.locale,
+        title: item.title || null,
+        bodyHtml: item.bodyHtml || null,
+        imageUrl: item.imageUrl || null,
+        linkUrl: item.linkUrl || null,
+      })),
+      comparisons: data.comparisons.map((item) => ({
+        beforeUrl: item.beforeUrl,
+        afterUrl: item.afterUrl,
+        alt: item.alt || null,
+      })),
+    })
   })
 
 export const getVariants = createServerFn({ method: 'GET' }).handler(() =>

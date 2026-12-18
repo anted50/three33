@@ -22,7 +22,6 @@ import { Alert } from '~/components/ui/alert'
 import { Button } from '~/components/ui/button'
 import { PortfolioSections, PortfolioTabs, sectionTitleClass } from '~/components/product-portfolio'
 import { cdnImageUrl, cdnSrcSet } from '~/lib/cdn-image'
-import { type GalleryItem, mergeGallery } from '~/lib/product-gallery'
 import { cn } from '~/lib/utils'
 import { formatMnt } from '~/lib/money'
 import { toDescriptionHtml } from '~/lib/product-description'
@@ -191,22 +190,16 @@ function ProductCrumbs({ product }: { product: Product }) {
   )
 }
 
-/** Our photos, then the brand's, without repeats: see lib/product-gallery. */
-function galleryItemsOf(product: Product): GalleryItem[] {
-  const ours: GalleryItem[] = product.images.map((image) => ({ kind: 'image', url: image.url, alt: image.alt }))
-  return mergeGallery(ours, product.portfolio.gallery)
-}
-
 /** The main photo is at most half of a 1280px page, so 1400px covers 2x screens. */
 const GALLERY_WIDTHS_PX = [600, 1000, 1400] as const
 const GALLERY_THUMB_WIDTH_PX = 160
 
 /**
- * The gallery is product-wide: every image is browsable, and picking a size
- * never swaps the photo out from under you.
+ * The gallery is product-wide: every image or video is browsable, and picking
+ * a size never swaps the photo out from under you.
  */
 function ProductGallery({ product }: { product: Product }) {
-  const items = galleryItemsOf(product)
+  const items = product.images
   const [itemIndex, setItemIndex] = useState(0)
   const active = items[itemIndex] ?? items[0]
 
@@ -221,7 +214,7 @@ function ProductGallery({ product }: { product: Product }) {
           <video
             key={active.url}
             src={active.url}
-            poster={cdnImageUrl(active.posterUrl, 1000)}
+            poster={active.posterUrl ? cdnImageUrl(active.posterUrl, 1000) : undefined}
             aria-label={active.alt ?? product.name}
             controls
             autoPlay
@@ -260,7 +253,10 @@ function ProductGallery({ product }: { product: Product }) {
               onClick={() => setItemIndex(index)}
             >
               <img
-                src={cdnImageUrl(item.kind === 'video' ? item.posterUrl : item.url, GALLERY_THUMB_WIDTH_PX)}
+                src={cdnImageUrl(
+                  item.kind === 'video' && item.posterUrl ? item.posterUrl : item.url,
+                  GALLERY_THUMB_WIDTH_PX,
+                )}
                 alt=""
                 loading="lazy"
                 className={cn('size-full', item.kind === 'video' ? 'object-cover' : 'object-contain')}

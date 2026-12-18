@@ -21,12 +21,16 @@ import {
   orderItems,
   orders,
   payments,
+  productComparisons,
+  productContent,
   productImages,
   productVariants,
   products,
   categories,
   appointments,
   type OrderStatus,
+  type ProductContentLocale,
+  type ProductImageKind,
 } from '~/db/schema'
 import { assertAdminSession } from './auth-internal'
 import { slugify } from '~/lib/slugify'
@@ -76,9 +80,10 @@ const PRODUCT_LIST_ROWS_MAX = 2_000
 const VARIANT_LIST_ROWS_MAX = 5_000
 const CATEGORY_LIST_ROWS_MAX = 500
 
-/** Per product. Images are capped at 10 on save, but imported ones are not. */
+/** Per product. Gallery items are capped at 24 on save. */
 const PRODUCT_VARIANTS_MAX = 500
 const PRODUCT_IMAGES_MAX = 100
+const PORTFOLIO_ROWS_MAX = 200
 
 /** Both ways an order gets lines are capped: the cart and the admin invoice. */
 const ORDER_ITEMS_MAX = Math.max(MAX_CART_LINES, INVOICE_LINES_MAX)
@@ -510,6 +515,7 @@ export async function productDetail(slug: string) {
       categoryId: products.categoryId,
       status: products.status,
       brandLine: products.brandLine,
+      hoverImageUrl: products.hoverImageUrl,
     })
     .from(products)
     .where(eq(products.slug, slug))
@@ -517,8 +523,8 @@ export async function productDetail(slug: string) {
 
   if (!product) return null
 
-  // The variants and images in one round trip.
-  const [variants, images] = await db.batch([
+  // The variants, images and portfolio rows in one round trip.
+  const [variants, images, contentRows, comparisonRows] = await db.batch([
     db
       .select({
         id: productVariants.id,
@@ -533,17 +539,110 @@ export async function productDetail(slug: string) {
       .orderBy(asc(productVariants.price))
       .limit(PRODUCT_VARIANTS_MAX + 1),
     db
-      .select({ url: productImages.url, alt: productImages.alt })
+      .select({
+        kind: productImages.kind,
+        url: productImages.url,
+        posterUrl: productImages.posterUrl,
+        alt: productImages.alt,
+      })
       .from(productImages)
       .where(eq(productImages.productId, product.id))
       .orderBy(asc(productImages.sortOrder))
       .limit(PRODUCT_IMAGES_MAX + 1),
+    db
+      .select({
+        kind: productContent.kind,
+        locale: productContent.locale,
+        title: productContent.title,
+        bodyHtml: productContent.bodyHtml,
+        iconSvg: productContent.iconSvg,
+        imageUrl: productContent.imageUrl,
+        linkUrl: productContent.linkUrl,
+        sortOrder: productContent.sortOrder,
+      })
+      .from(productContent)
+      .where(eq(productContent.productId, product.id))
+      .orderBy(asc(productContent.sortOrder))
+      .limit(PORTFOLIO_ROWS_MAX + 1),
+    db
+      .select({
+        beforeUrl: productComparisons.beforeUrl,
+        afterUrl: productComparisons.afterUrl,
+        alt: productComparisons.alt,
+      })
+      .from(productComparisons)
+      .where(eq(productComparisons.productId, product.id))
+      .orderBy(asc(productComparisons.sortOrder))
+      .limit(PORTFOLIO_ROWS_MAX + 1),
   ])
   enforceListCap(variants, PRODUCT_VARIANTS_MAX, 'Хувилбар')
   enforceListCap(images, PRODUCT_IMAGES_MAX, 'Зураг')
+  enforceListCap(contentRows, PORTFOLIO_ROWS_MAX, 'Агуулга')
+  enforceListCap(comparisonRows, PORTFOLIO_ROWS_MAX, 'Харьцуулалт')
 
   const { id: _id, ...rest } = product
-  return { ...rest, variants, images }
+  return {
+    ...rest,
+    variants,
+    images,
+    portfolio: groupPortfolioRows(contentRows, comparisonRows),
+  }
+}
+
+export type AdminTabKind = 'details' | 'how_to_use' | 'ingredients' | 'description'
+
+export interface AdminPortfolioData {
+  tabs: Array<{ kind: AdminTabKind; locale: ProductContentLocale; bodyHtml: string }>
+  explainers: Array<{ locale: ProductContentLocale; title: string | null; bodyHtml: string | null }>
+  features: Array<{ locale: ProductContentLocale; title: string | null; bodyHtml: string | null; iconSvg: string | null }>
+  styles: Array<{
+    locale: ProductContentLocale
+    title: string | null
+    bodyHtml: string | null
+    imageUrl: string | null
+    linkUrl: string | null
+  }>
+  comparisons: Array<{ beforeUrl: string; afterUrl: string; alt: string | null }>
+}
+
+const ADMIN_TAB_KINDS = new Set<string>(['details', 'how_to_use', 'ingredients', 'description'])
+
+function groupPortfolioRows(
+  contentRows: Array<{
+    kind: string
+    locale: ProductContentLocale
+    title: string | null
+    bodyHtml: string | null
+    iconSvg: string | null
+    imageUrl: string | null
+    linkUrl: string | null
+  }>,
+  comparisonRows: Array<{ beforeUrl: string; afterUrl: string; alt: string | null }>,
+): AdminPortfolioData {
+  const tabs: AdminPortfolioData['tabs'] = []
+  const explainers: AdminPortfolioData['explainers'] = []
+  const features: AdminPortfolioData['features'] = []
+  const styles: AdminPortfolioData['styles'] = []
+
+  for (const row of contentRows) {
+    if (ADMIN_TAB_KINDS.has(row.kind)) {
+      tabs.push({ kind: row.kind as AdminTabKind, locale: row.locale, bodyHtml: row.bodyHtml ?? '' })
+    } else if (row.kind === 'explainer') {
+      explainers.push({ locale: row.locale, title: row.title, bodyHtml: row.bodyHtml })
+    } else if (row.kind === 'feature') {
+      features.push({ locale: row.locale, title: row.title, bodyHtml: row.bodyHtml, iconSvg: row.iconSvg })
+    } else if (row.kind === 'style') {
+      styles.push({
+        locale: row.locale,
+        title: row.title,
+        bodyHtml: row.bodyHtml,
+        imageUrl: row.imageUrl,
+        linkUrl: row.linkUrl,
+      })
+    }
+  }
+
+  return { tabs, explainers, features, styles, comparisons: comparisonRows }
 }
 
 /**
@@ -700,6 +799,13 @@ export async function removeCategory(categoryId: string) {
   return { ok: true as const }
 }
 
+export interface ProductImageRowInput {
+  kind: ProductImageKind
+  url: string
+  posterUrl: string | null
+  alt: string | null
+}
+
 export interface NewProductInput {
   slug: string
   nameMn: string
@@ -707,6 +813,7 @@ export interface NewProductInput {
   descriptionMn: string | null
   categoryId: string | null
   brandLine: string | null
+  hoverImageUrl: string | null
   status: 'draft' | 'active' | 'archived'
   variants: Array<{
     sku: string
@@ -714,7 +821,7 @@ export interface NewProductInput {
     price: number
     stockQty: number
   }>
-  images: Array<{ url: string; alt: string | null }>
+  images: ProductImageRowInput[]
 }
 
 /**
@@ -737,6 +844,7 @@ export async function insertProduct(input: NewProductInput) {
       descriptionMn: input.descriptionMn,
       categoryId: input.categoryId,
       brandLine: input.brandLine,
+      hoverImageUrl: input.hoverImageUrl,
       status: input.status,
     }),
     ...insertRows(
@@ -888,7 +996,9 @@ export async function splitVariantIntoProduct(variantId: string) {
 
   const images = await db
     .select({
+      kind: productImages.kind,
       url: productImages.url,
+      posterUrl: productImages.posterUrl,
       alt: productImages.alt,
       sortOrder: productImages.sortOrder,
     })
@@ -914,6 +1024,7 @@ export async function splitVariantIntoProduct(variantId: string) {
         descriptionEn: parent.descriptionEn,
         categoryId: parent.categoryId,
         brandLine: parent.brandLine,
+        hoverImageUrl: parent.hoverImageUrl,
         status: parent.status,
       }),
       ...insertImages(productId, images),
@@ -961,6 +1072,7 @@ async function readSplitSource(variantId: string) {
         descriptionEn: products.descriptionEn,
         categoryId: products.categoryId,
         brandLine: products.brandLine,
+        hoverImageUrl: products.hoverImageUrl,
         status: products.status,
       })
       .from(products)
@@ -998,13 +1110,13 @@ async function uniqueProductSlug(base: string): Promise<string> {
 }
 
 /**
- * Replaces a product's image list wholesale. Images are ordered by position in
- * the array — the first one is what the catalogue and cart show — so a reorder
- * and a removal are the same operation and cannot half-apply.
+ * Replaces a product's image/video list wholesale. Entries are ordered by
+ * position in the array — the first one is what the catalogue and cart show —
+ * so a reorder and a removal are the same operation and cannot half-apply.
  */
 export async function replaceProductImages(
   slug: string,
-  images: Array<{ url: string; alt: string | null }>,
+  images: ReadonlyArray<ProductImageRowInput>,
 ) {
   await assertAdmin()
 
@@ -1022,13 +1134,124 @@ export async function replaceProductImages(
   ])
 }
 
-/** A product's images in list order: the first is what the catalogue shows. */
-function insertImages(productId: string, images: ReadonlyArray<{ url: string; alt: string | null }>) {
+/** A product's gallery entries in list order: the first is what the catalogue shows. */
+function insertImages(productId: string, images: ReadonlyArray<ProductImageRowInput>) {
   if (images.length === 0) return []
   return insertRows(
     productImages,
-    images.map((image, index) => ({ productId, url: image.url, alt: image.alt, sortOrder: index })),
+    images.map((image, index) => ({
+      productId,
+      kind: image.kind,
+      url: image.url,
+      posterUrl: image.kind === 'video' ? image.posterUrl : null,
+      alt: image.alt,
+      sortOrder: index,
+    })),
   )
+}
+
+/**
+ * Replaces a product's copy blocks (product_content) and before/after pairs
+ * (product_comparisons) wholesale in one atomic batch. Empty tabs and blank
+ * blocks are dropped rather than stored as empty rows.
+ */
+export async function replaceProductPortfolio(slug: string, data: AdminPortfolioData) {
+  await assertAdmin()
+
+  const [product] = await db
+    .select({ id: products.id })
+    .from(products)
+    .where(eq(products.slug, slug))
+    .limit(1)
+
+  if (!product) throw new Error('Бүтээгдэхүүн олдсонгүй')
+
+  const contentRows = buildContentRows(product.id, data)
+  const comparisonRows = data.comparisons.map((comparison, index) => ({
+    productId: product.id,
+    beforeUrl: comparison.beforeUrl,
+    afterUrl: comparison.afterUrl,
+    alt: comparison.alt,
+    sortOrder: index,
+  }))
+
+  await atomic([
+    db.delete(productContent).where(eq(productContent.productId, product.id)),
+    db.delete(productComparisons).where(eq(productComparisons.productId, product.id)),
+    ...(contentRows.length > 0 ? insertRows(productContent, contentRows) : []),
+    ...(comparisonRows.length > 0 ? insertRows(productComparisons, comparisonRows) : []),
+  ])
+
+  return { ok: true as const }
+}
+
+function buildContentRows(productId: string, data: AdminPortfolioData) {
+  const rows: Array<typeof productContent.$inferInsert> = []
+
+  for (const tab of data.tabs) {
+    if (tab.bodyHtml === '') continue
+    rows.push({
+      productId,
+      kind: tab.kind,
+      locale: tab.locale,
+      title: null,
+      bodyHtml: tab.bodyHtml,
+      iconSvg: null,
+      imageUrl: null,
+      linkUrl: null,
+      sortOrder: 0,
+    })
+  }
+
+  let explainerOrder = 0
+  for (const item of data.explainers) {
+    if (!item.title && !item.bodyHtml) continue
+    rows.push({
+      productId,
+      kind: 'explainer',
+      locale: item.locale,
+      title: item.title,
+      bodyHtml: item.bodyHtml,
+      iconSvg: null,
+      imageUrl: null,
+      linkUrl: null,
+      sortOrder: explainerOrder++,
+    })
+  }
+
+  let featureOrder = 0
+  for (const item of data.features) {
+    if (!item.title && !item.bodyHtml && !item.iconSvg) continue
+    rows.push({
+      productId,
+      kind: 'feature',
+      locale: item.locale,
+      title: item.title,
+      bodyHtml: item.bodyHtml,
+      iconSvg: item.iconSvg,
+      imageUrl: null,
+      linkUrl: null,
+      sortOrder: featureOrder++,
+    })
+  }
+
+  let styleOrder = 0
+  for (const item of data.styles) {
+    if (!item.title && !item.bodyHtml && !item.imageUrl && !item.linkUrl) continue
+    rows.push({
+      productId,
+      kind: 'style',
+      locale: item.locale,
+      title: item.title,
+      bodyHtml: item.bodyHtml,
+      iconSvg: null,
+      imageUrl: item.imageUrl,
+      linkUrl: item.linkUrl,
+      sortOrder: styleOrder++,
+    })
+  }
+
+  return rows
 }
 
 export interface ProductUpdate {
@@ -1038,6 +1261,7 @@ export interface ProductUpdate {
   descriptionMn: string | null
   categoryId: string | null
   brandLine: string | null
+  hoverImageUrl: string | null
   status: 'draft' | 'active' | 'archived'
 }
 
@@ -1054,6 +1278,7 @@ export async function updateProductRow(input: ProductUpdate) {
       descriptionMn: input.descriptionMn,
       categoryId: input.categoryId,
       brandLine: input.brandLine,
+      hoverImageUrl: input.hoverImageUrl,
       status: input.status,
     })
     .where(eq(products.slug, input.slug))

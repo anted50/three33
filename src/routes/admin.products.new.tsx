@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { usePostHog } from '@posthog/react'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { COLS, MUTED } from '~/components/admin-bits'
-import { ImageUrlEditor, type ImageEntry } from '~/components/image-url-editor'
+import { ImageUrlEditor, IMAGE_URL, type ImageEntry } from '~/components/image-url-editor'
 import {
   groupBoxClass,
   ProductForm,
@@ -46,6 +46,7 @@ const emptyProduct: ProductFormValues = {
   slug: '',
   categoryId: '',
   brandLine: '',
+  hoverImageUrl: '',
   descriptionMn: '',
   status: 'draft',
 }
@@ -123,6 +124,12 @@ function NewProduct() {
 
   async function create(values: ProductFormValues) {
     const parsed = parseVariants(variants, values.nameEn)
+    const badVideo = images.find(
+      (image) => image.kind === 'video' && !IMAGE_URL.test(image.posterUrl.trim()),
+    )
+    if (badVideo) {
+      throw new Error('Видео бүрд нүүр зураг (poster URL) заавал оруулна уу')
+    }
 
     const result = await createProduct({
       data: {
@@ -132,10 +139,13 @@ function NewProduct() {
         descriptionMn: values.descriptionMn || undefined,
         categoryId: values.categoryId || undefined,
         brandLine: values.brandLine || undefined,
+        hoverImageUrl: values.hoverImageUrl || undefined,
         status: values.status,
         variants: parsed,
         images: images.map((image) => ({
+          kind: image.kind,
           url: image.url,
+          posterUrl: image.kind === 'video' ? image.posterUrl.trim() : undefined,
           alt: image.alt || undefined,
         })),
       },

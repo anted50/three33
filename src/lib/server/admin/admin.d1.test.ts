@@ -1,17 +1,35 @@
 import { describe, expect, it, vi } from 'vitest'
+import type { z } from 'zod'
 import { atomic, insertRows } from '~/db/atomic'
 import { db } from '~/db'
 import { appointments, orderItems, orders, payments, productImages, productVariants, products, services } from '~/db/schema'
 
 /**
- * The admin read paths on a real local D1: that the queries the admin pages
- * are built from return the rows, counts and order the pages show. The
- * session check is faked; what is under test is the SQL.
+ * The admin read and write paths on a real local D1: that the queries and
+ * mutations the admin pages are built from return and persist the rows, counts
+ * and order the pages show. The session check is faked; what is under test is
+ * the SQL and server-function validation.
  */
 
 vi.mock('./auth-internal', () => ({ assertAdminSession: vi.fn(async () => ({ id: 'admin' })) }))
+vi.mock('@tanstack/react-start', () => ({
+  createServerFn: () => {
+    let schema: z.ZodType | null = null
+    const builder = {
+      validator(input: z.ZodType) {
+        schema = input
+        return builder
+      },
+      handler(run: (options: { data: unknown }) => unknown) {
+        return (options?: { data?: unknown }) => run({ data: schema === null ? undefined : schema.parse(options?.data) })
+      },
+    }
+    return builder
+  },
+}))
 
 const { dashboard, listOrders, orderDetail, productDetail, removeVariant } = await import('./internal')
+const { setProductImages, setProductPortfolio, updateProduct } = await import('./admin')
 
 let sequence = 0
 
@@ -170,5 +188,180 @@ describe('productDetail and removeVariant', () => {
     await removeVariant(variantIds[0]!)
     await expect(removeVariant(variantIds[1]!)).rejects.toThrow('ядаж нэг хувилбар')
     expect((await productDetail(slug))?.variants).toHaveLength(1)
+  })
+})
+
+describe('setProductImages and hoverImageUrl', () => {
+  it('stores images and videos with required posterUrl and rejects invalid pairs', async () => {
+    const { slug } = await productWithVariants(1)
+
+    await setProductImages({
+      data: {
+        slug,
+        images: [
+          { kind: 'image', url: '/packshot.webp', alt: 'Pack' },
+          {
+            kind: 'video',
+            url: 'https://cdn.example/demo.mp4',
+            posterUrl: 'https://cdn.example/demo.jpg',
+            alt: 'Demo',
+          },
+        ],
+      },
+    })
+
+    const detail = await productDetail(slug)
+    expect(detail?.images).toEqual([
+      { kind: 'image', url: '/packshot.webp', posterUrl: null, alt: 'Pack' },
+      { kind: 'video', url: 'https://cdn.example/demo.mp4', posterUrl: 'https://cdn.example/demo.jpg', alt: 'Demo' },
+    ])
+
+    // Video without poster is rejected by zod.
+    expect(() =>
+      setProductImages({
+        data: { slug, images: [{ kind: 'video', url: 'https://cdn.example/no-poster.mp4' }] },
+      }),
+    ).toThrow()
+
+    // Image with poster is rejected by zod.
+    expect(() =>
+      setProductImages({
+        data: {
+          slug,
+          images: [{ kind: 'image', url: '/a.jpg', posterUrl: '/p.jpg' }],
+        },
+      }),
+    ).toThrow()
+  })
+
+  it('updates hoverImageUrl and converts empty string to null', async () => {
+    const { slug } = await productWithVariants(1)
+
+    await updateProduct({
+      data: {
+        slug,
+        nameMn: 'p',
+        nameEn: 'p',
+        hoverImageUrl: 'https://cdn.example/hover.webp',
+        status: 'active',
+      },
+    })
+    expect((await productDetail(slug))?.hoverImageUrl).toBe('https://cdn.example/hover.webp')
+
+    await updateProduct({
+      data: {
+        slug,
+        nameMn: 'p',
+        nameEn: 'p',
+        hoverImageUrl: '',
+        status: 'active',
+      },
+    })
+    expect((await productDetail(slug))?.hoverImageUrl).toBeNull()
+  })
+})
+
+describe('setProductPortfolio', () => {
+  it('replaces portfolio rows atomically, sanitises HTML, and drops empty tabs', async () => {
+    const { slug } = await productWithVariants(1)
+
+    await setProductPortfolio({
+      data: {
+        slug,
+        tabs: [
+          { kind: 'details', locale: 'mn', bodyHtml: '<p><strong>Барилт</strong></p><script>alert(1)</script>' },
+          { kind: 'how_to_use', locale: 'en', bodyHtml: '   ' },
+          { kind: 'ingredients', locale: 'en', bodyHtml: '<p onclick="bad()">AQUA</p>' },
+          { kind: 'description', locale: 'en', bodyHtml: '' },
+        ],
+        explainers: [
+          { locale: 'en', title: 'What is it?', bodyHtml: '<p>Great<img src=x onerror=alert(1)></p>' },
+        ],
+        features: [
+          {
+            locale: 'mn',
+            title: 'Хүчтэй',
+            bodyHtml: '<p>Өдөржин</p>',
+            iconSvg: '<svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/></svg>',
+          },
+        ],
+        styles: [
+          {
+            locale: 'en',
+            title: 'Slick Back',
+            bodyHtml: '<p>Smooth</p>',
+            imageUrl: 'https://cdn.example/style.jpg',
+            linkUrl: 'https://brand.example/guide',
+          },
+        ],
+        comparisons: [
+          { beforeUrl: 'https://cdn.example/b.jpg', afterUrl: 'https://cdn.example/a.jpg', alt: 'Pair 1' },
+        ],
+      },
+    })
+
+    const first = (await productDetail(slug))?.portfolio
+    expect(first).toEqual({
+      tabs: [
+        { kind: 'details', locale: 'mn', bodyHtml: '<p><strong>Барилт</strong></p>' },
+        { kind: 'ingredients', locale: 'en', bodyHtml: '<p>AQUA</p>' },
+      ],
+      explainers: [{ locale: 'en', title: 'What is it?', bodyHtml: '<p>Great</p>' }],
+      features: [
+        {
+          locale: 'mn',
+          title: 'Хүчтэй',
+          bodyHtml: '<p>Өдөржин</p>',
+          iconSvg: '<svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/></svg>',
+        },
+      ],
+      styles: [
+        {
+          locale: 'en',
+          title: 'Slick Back',
+          bodyHtml: '<p>Smooth</p>',
+          imageUrl: 'https://cdn.example/style.jpg',
+          linkUrl: 'https://brand.example/guide',
+        },
+      ],
+      comparisons: [
+        { beforeUrl: 'https://cdn.example/b.jpg', afterUrl: 'https://cdn.example/a.jpg', alt: 'Pair 1' },
+      ],
+    })
+
+    // Replace-all semantics: saving a smaller set removes previous rows cleanly.
+    await setProductPortfolio({
+      data: {
+        slug,
+        tabs: [{ kind: 'details', locale: 'en', bodyHtml: '<p>Updated</p>' }],
+        explainers: [],
+        features: [],
+        styles: [],
+        comparisons: [],
+      },
+    })
+
+    const second = (await productDetail(slug))?.portfolio
+    expect(second).toEqual({
+      tabs: [{ kind: 'details', locale: 'en', bodyHtml: '<p>Updated</p>' }],
+      explainers: [],
+      features: [],
+      styles: [],
+      comparisons: [],
+    })
+
+    // Invalid iconSvg (not starting with <svg) is rejected.
+    expect(() =>
+      setProductPortfolio({
+        data: {
+          slug,
+          tabs: [],
+          explainers: [],
+          features: [{ locale: 'en', title: 'Bad', iconSvg: '<div>nope</div>' }],
+          styles: [],
+          comparisons: [],
+        },
+      }),
+    ).toThrow()
   })
 })

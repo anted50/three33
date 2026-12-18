@@ -43,6 +43,13 @@
       "when": 1797588863224,
       "tag": "0005_product_portfolio",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1797594288889,
+      "tag": "0006_portfolio_in_admin",
+      "breakpoints": true
     }
   ]
 }

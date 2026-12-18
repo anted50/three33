@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
+import { BoardPhoto } from '~/components/board-photo'
 import { ArrowRight, PhoneIcon, ScissorsIcon } from '~/components/booking/icons'
-import { ProductsIcon } from '~/components/layout'
+import { InstagramIcon, ProductsIcon } from '~/components/site-icons'
 import { Logo } from '~/components/logo'
 import { CopiedIcon, CopyIcon, usePhoneCopy } from '~/components/phone-copy'
 import { Button } from '~/components/ui/button'
@@ -38,37 +39,6 @@ function LinkHome() {
       </div>
       <Links />
     </main>
-  )
-}
-
-/**
- * The shop's "ROAD TO BARBER" board, kept at its own 4:3 at every width so the
- * lettering is never cropped: here it is the headline, not a backdrop darkened
- * to set copy on.
- *
- * The edges fade into the page's ink, the foot always and the right side once
- * the links sit beside it, so the photo has no visible frame.
- */
-const BOARD_FADE =
-  'after:absolute after:inset-0 after:bg-linear-to-b after:from-night/10 after:via-transparent after:via-45% after:to-ink ' +
-  'split:before:absolute split:before:inset-0 split:before:z-10 split:before:bg-linear-to-r split:before:from-transparent split:before:from-80% split:before:to-ink'
-
-/** Decorative: the name under it says what the picture does. The page's LCP, so fetched first. */
-function BoardPhoto() {
-  return (
-    <div className={`relative aspect-4/3 w-full overflow-hidden split:absolute split:inset-x-0 split:top-0 ${BOARD_FADE}`} aria-hidden="true">
-      <img
-        src="/hero-road-to-barber-1200.webp"
-        srcSet="/hero-road-to-barber-760.webp 760w, /hero-road-to-barber-1200.webp 1200w, /hero-road-to-barber-1920.webp 1920w"
-        sizes="(min-width: 900px) 60vw, (min-width: 640px) and (orientation: landscape) 60vw, 100vw"
-        width={1200}
-        height={900}
-        alt=""
-        className="block size-full object-cover brightness-125 contrast-106"
-        decoding="async"
-        fetchPriority="high"
-      />
-    </div>
   )
 }
 
@@ -129,17 +99,6 @@ function TileContent({ icon, label, detail, end }: { icon: ReactNode; label: Rea
       </span>
       <span className="flex-none opacity-70">{end}</span>
     </>
-  )
-}
-
-/** Drawn here because lucide no longer ships brand marks. */
-function InstagramIcon() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-      <rect x="3.5" y="3.5" width="17" height="17" rx="4.5" />
-      <circle cx="12" cy="12" r="4" />
-      <circle cx="16.8" cy="7.2" r="0.6" fill="currentColor" />
-    </svg>
   )
 }
 

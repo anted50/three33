@@ -16,6 +16,9 @@ const inputVariants = cva('w-full min-w-0 border bg-background', {
       /* Booking flow: square frame, ink border on focus, red when invalid. */
       sharp:
         'rounded-none border-border text-ink outline-none placeholder:text-faint focus:border-ink aria-invalid:border-brand',
+      /* Dark band: translucent white frame, solid white on focus, brand-light when invalid. */
+      dark:
+        'rounded-md border-white/40 bg-transparent text-white caret-white outline-none placeholder:text-white/40 focus-visible:border-white aria-invalid:border-brand-light',
     },
     inputSize: {
       default: 'h-12 px-3 text-lg',

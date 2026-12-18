@@ -36,6 +36,7 @@
     "mail:preview": "tsx --import ./scripts/lib/register.mjs scripts/preview-email.ts"
   },
   "dependencies": {
+    "@fontsource-variable/oswald": "^5.3.1",
     "@posthog/react": "^1.11.3",
     "@tailwindcss/vite": "^4.3.5",
     "@tanstack/react-router": "^1.170.46",

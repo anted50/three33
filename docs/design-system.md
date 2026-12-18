@@ -79,7 +79,11 @@ rgba(18,18,18,a) → `ink/a`.
 ### Type
 
 One family, Noto Sans Mono (`font-sans` and `font-mono` are the same stack).
-The one exception is `font-system`, the cart count's digits.
+Two exceptions: `font-system`, the cart count's digits, and `font-display`,
+Oswald (tall condensed caps), for Latin display type only: the holiday
+banner's headline. Not for Mongolian, whose Ү and Ө read badly in it. Oswald
+is self-hosted through `@fontsource-variable/oswald`; a subset is downloaded
+only when text in it is drawn.
 Weights: `font-normal` 400, `font-medium` 500, `font-semibold` 600,
 `font-bold` 700, `font-extrabold` 800.
 
@@ -106,6 +110,7 @@ rule did.
 | `text-7xl` | 40 | 40 |
 | `text-8xl` | 48 | 44, 52 |
 | `text-9xl` | 64 | 64 |
+| `text-10xl` | 96 | display only (the holiday banner) |
 
 Half pixels round up (10.5 → 11, 11.5 → 12, 12.5 → 13); 17 → 18, 19 → 20.
 
@@ -168,7 +173,7 @@ Shadows: `shadow-card` and `shadow-card-hover` (product tiles), `shadow-panel`
 ring-brand` for the selected-tile edge. Transitions default to `ease` and
 150ms. Z-index: `z-10` booking phone dock, `z-15` buybar & search panel,
 `z-20` site header, `z-40/41` back-to-top & admin sidebar/menu, `z-45` cart
-drawer (`Sheet`), `z-50` dialogs (`Dialog`/`AlertDialog`).
+drawer and site menu (`Sheet`), `z-50` dialogs (`Dialog`/`AlertDialog`).
 
 ### Breakpoints
 
@@ -192,7 +197,7 @@ only on devices that can hover. `motion-reduce:` replaces the
 | `Table*` | `.adm__table` | phone scroller by default; `fit` keeps a real table, `wide` on a head/cell drops it below `md`; `stackBelow="md"\|"2xl"` turns a table of inputs into one form per row, captioned by each cell's `label`, `full` cells across the row. |
 | `Dialog*` | `.modal*` | Radix: focus trap, Esc, scroll lock. |
 | `AlertDialog*` | `ConfirmDialog` | uses `AlertDialogCancel`/`AlertDialogAction` so initial focus lands on Cancel. |
-| `Sheet*` | `.drawer` (cart) | slides from the right (`z-45`, `bg-night/45` scrim). |
+| `Sheet*` | `.drawer` (cart) | slides from the right (`z-45`, `bg-night/45` scrim); `side="left"` for the site menu (`nav-drawer.tsx`). `SheetTrigger` for a button that opens it. |
 | `Breadcrumb*` | `.breadcrumb` | |
 | `Alert` | `.error` | variants `destructive`, `brand`, `brand-sharp`, `neutral`. |
 | `Spinner` | `.spinner` | |

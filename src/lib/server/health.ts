@@ -6,7 +6,7 @@
  *
  * GET is 200 `ok`, HEAD is 200 with no body, anything else is 405. Both
  * paths are answered by src/server.ts before anything else sees the request:
- * no www redirect, no TanStack routing, no session, no rate limit. They touch
+ * no HTTPS or www redirect, no TanStack routing, no session, no rate limit. They touch
  * nothing either, no D1 and no outside call. If this code runs, the Worker
  * is up; a D1 outage shows as errors from the requests that do reach it.
  *

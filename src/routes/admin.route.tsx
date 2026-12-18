@@ -62,6 +62,10 @@ export const Route = createFileRoute('/admin')({
     if (!ok && !location.pathname.startsWith('/admin/login')) {
       throw redirect({ to: '/admin/login' })
     }
+    // A signed-in admin has no business on the sign-in page and would otherwise see it inside the shell.
+    if (ok && location.pathname.startsWith('/admin/login')) {
+      throw redirect({ to: '/admin', replace: true })
+    }
     return { isAdmin: ok, adminId: userId, adminEmail: email, adminName: name }
   },
   component: AdminShell,

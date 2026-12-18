@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { Link, useLoaderData } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { Logo } from "./logo";
-import { SearchBox } from "./search-box";
 import { useCartDrawer } from "./cart-drawer";
+import { NavDrawer } from "./nav-drawer";
 import { PhoneCopy } from "./phone-copy";
 import { SHOP } from "~/lib/booking/shop";
 import { cn } from "~/lib/utils";
@@ -24,13 +24,13 @@ const ICON_BTN =
   "relative inline-flex size-11 items-center justify-center rounded-md p-0 active:bg-surface";
 
 /**
- * Products and cart sit framed together (see Header), 38px tall inside their
- * 1px frame. In use is filled: the products link on a /products page
- * (data-status), the cart while its drawer is open (aria-expanded).
+ * The cart, in the thin frame the product cards use: a 40px square, the
+ * booking button's height beside it. Filled while its drawer is open
+ * (aria-expanded).
  */
-const SHOP_BTN = cn(
+const CART_BTN = cn(
   ICON_BTN,
-  "h-9.5 w-10 rounded-none text-ink transition-colors hover:bg-surface data-[status=active]:bg-surface aria-expanded:bg-surface",
+  "size-10 border border-border text-ink transition-colors hover:bg-surface aria-expanded:bg-surface",
 );
 
 /**
@@ -49,7 +49,18 @@ export function Header() {
 
   return (
     <header data-site-header className="sticky top-0 z-20 border-b border-border bg-white/92 backdrop-blur-sm backdrop-saturate-180">
-      <div className={cn(WRAP, "flex h-(--header-bar) items-center justify-between gap-3")}>
+      {/*
+        Three columns: the burger, the mark in the middle, booking and the
+        cart. The outer two share what is left equally, so the mark sits at
+        the true centre whatever their widths. The menu holds the catalogue
+        and its categories, so the header carries no products link of its
+        own, and search lives under the breadcrumbs: booking and the cart
+        stay, as the two things worth one tap from anywhere.
+      */}
+      <div className={cn(WRAP, "grid h-(--header-bar) grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3")}>
+        <div className="flex items-center">
+          <NavDrawer />
+        </div>
         {/*
           The mark carries no wordmark, so the shop's name has to come from the
           accessible name instead — without it the only link to the shop's home
@@ -60,21 +71,15 @@ export function Header() {
           {/* Height-driven: the mark is 1064x334, so width follows from the
               height. currentColor is what lets the same component sit on a
               white header and a dark band. */}
-          <Logo className="h-4.5 w-auto text-ink" />
+          <Logo className="h-4.5 w-auto text-ink lg:h-5.5" />
         </Link>
 
-        {/* Inline field, desktop only. Phones search from the products page. */}
-        <div className="hidden lg:mx-auto lg:block lg:max-w-95 lg:flex-1">
-          <SearchBox compact />
-        </div>
-
         {/*
-          Left to right: booking, the catalogue, the cart. Booking is the one
-          red control (a red outline), so it leads and the two plain
-          icons sit together after it. On a phone it is a square with
-          scissors; from 900px it spells out "Цаг захиалах" instead.
+          Left to right: booking, then the cart. Booking is the one red
+          control (a red outline), so it leads. On a phone it is a square
+          with scissors; from 900px it spells out "Цаг захиалах" instead.
         */}
-        <div className="flex items-center gap-1">
+        <div className="flex items-center justify-end gap-1">
           <Link
             to="/booking"
             className="mr-1 inline-flex min-h-10 w-10 items-center justify-center rounded-md border border-brand p-0 text-xs font-semibold tracking-wider whitespace-nowrap text-brand uppercase hover:bg-brand-tint data-[status=active]:bg-brand-tint lg:mr-2 lg:w-auto lg:px-3"
@@ -84,40 +89,30 @@ export function Header() {
             <span className="hidden lg:inline">Цаг захиалах</span>
           </Link>
           {/*
-            The shop's two controls, framed together in the thin line the
-            product cards use. Whichever is in use is filled: products on any
-            /products page (TanStack marks the link data-status="active"), the
-            cart while its drawer is open.
+            The cart in its frame. It opens a drawer, which is not a page,
+            so it stays out of the menu and here, one tap away.
           */}
-          <div className="flex rounded-md border border-border">
-            <Link to="/products" className={cn(SHOP_BTN, "group")} aria-label="Бүтээгдэхүүн">
-              {/* On a /products page the four tiles turn a quarter-diagonal,
-                  into a diamond, and shrink a touch so its points stay inside
-                  the button. */}
-              <ProductsIcon className="transition-transform duration-300 ease-spring group-data-[status=active]:scale-88 group-data-[status=active]:rotate-45 motion-reduce:transition-none" />
-            </Link>
-            <button
-              type="button"
-              className={cn(SHOP_BTN, "border-l border-border")}
-              aria-label="Сагс"
-              aria-expanded={cartOpen}
-              onClick={openCart}
-            >
-              <CartIcon />
-              {cartCount > 0 && (
-                /* The cart count, as a phone's notification badge: a red circle
-                   (a pill from two digits) with a white ring that cuts it out
-                   of the cart glyph. Keyed on the count, so it pops each time
-                   the count changes. */
-                <span
-                  key={cartCount}
-                  className="absolute top-0.75 right-0.5 flex h-4.5 min-w-4.5 animate-badge-pop items-center justify-center rounded-full bg-brand px-1 font-system text-2xs leading-none font-semibold text-white tabular-nums ring-2 ring-white motion-reduce:animate-none"
-                >
-                  {cartCount}
-                </span>
-              )}
-            </button>
-          </div>
+          <button
+            type="button"
+            className={CART_BTN}
+            aria-label="Сагс"
+            aria-expanded={cartOpen}
+            onClick={openCart}
+          >
+            <CartIcon />
+            {cartCount > 0 && (
+              /* The cart count, as a phone's notification badge: a red circle
+                 (a pill from two digits) with a white ring that cuts it out
+                 of the cart glyph. Keyed on the count, so it pops each time
+                 the count changes. */
+              <span
+                key={cartCount}
+                className="absolute top-0.75 right-0.5 flex h-4.5 min-w-4.5 animate-badge-pop items-center justify-center rounded-full bg-brand px-1 font-system text-2xs leading-none font-semibold text-white tabular-nums ring-2 ring-white motion-reduce:animate-none"
+              >
+                {cartCount}
+              </span>
+            )}
+          </button>
         </div>
       </div>
     </header>
@@ -387,31 +382,6 @@ export function BackToTop() {
  * truly inside its button. Width shrinks in proportion (17.5 = 20 × 21/24), so the glyphs render at
  * exactly the same size.
  */
-/**
- * Four tiles: the catalogue. Centred on its viewBox, so the turn into a
- * diamond (see Header) pivots on the middle of the glyph.
- *
- * Exported for the link page's "Үсний бүтээгдэхүүн" row, which shows it in
- * front of the words so the header's unlabelled icon gets its meaning.
- */
-export function ProductsIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      className={className}
-      width="17.5"
-      height="20"
-      viewBox="0 0 21 24"
-      fill="none"
-      aria-hidden
-    >
-      <rect x="3" y="4.5" width="6" height="6" rx="0.5" stroke="currentColor" strokeWidth="1.8" />
-      <rect x="12" y="4.5" width="6" height="6" rx="0.5" stroke="currentColor" strokeWidth="1.8" />
-      <rect x="3" y="13.5" width="6" height="6" rx="0.5" stroke="currentColor" strokeWidth="1.8" />
-      <rect x="12" y="13.5" width="6" height="6" rx="0.5" stroke="currentColor" strokeWidth="1.8" />
-    </svg>
-  );
-}
-
 /**
  * Booking's glyph: the scissors from the booking pages, in red inside the
  * red square. Hidden once the label shows.

@@ -34,9 +34,22 @@ export interface FeeInvoice {
   links: { name: string; description: string; logo: string; link: string }[]
 }
 
-export interface NewBooking {
+/** One time in the cart: a service at a free start from /slots. */
+export interface CartItem {
   serviceId: string
   startsAt: string
+}
+
+/** A booked time, as the server reports it. */
+export interface BookedItem {
+  service: string
+  startsAt: string
+  endsAt: string
+}
+
+export interface NewBooking {
+  /** 1 to BOOKING_ITEMS_MAX times, held and paid for together. */
+  items: CartItem[]
   customerName: string
   customerPhone: string
   customerEmail: string
@@ -47,9 +60,8 @@ export interface CreatedBooking {
   bookingNo: string
   token: string
   expiresAt: string
-  startsAt: string
-  endsAt: string
-  service: string
+  items: BookedItem[]
+  /** One fee per time, summed. */
   bookingFee: number
   invoice: FeeInvoice
 }
@@ -59,10 +71,10 @@ export type BookingState = 'holding' | 'confirmed' | 'cancelled'
 export interface BookingStatus {
   bookingNo: string
   state: BookingState
-  service: string
-  startsAt: string
-  endsAt: string
+  /** Earliest first. Confirmed: the times still booked; cancelled: all of them. */
+  items: BookedItem[]
   customerName: string
+  /** Every time's fee, summed. */
   bookingFee: number
   feePaid: boolean
   /** Only while holding. */
@@ -72,15 +84,26 @@ export interface BookingStatus {
   invoice?: FeeInvoice | null
 }
 
-/** A failed call. Branch on `code` (TIME_TAKEN, HOLD_EXISTS, …), never on message. */
+/**
+ * A failed call. Branch on `code` (TIME_TAKEN, HOLD_EXISTS, …), never on
+ * message. `details` is the API's own: for TIME_TAKEN and NOT_AVAILABLE,
+ * `{ startsAt: [ISO, …] }` names the times at fault.
+ */
 export class BookingApiError extends Error {
   constructor(
     readonly status: number,
     readonly code: string,
     message: string,
+    readonly details?: unknown,
   ) {
     super(message)
   }
+}
+
+/** The times a TIME_TAKEN / NOT_AVAILABLE error names, as ISO strings; empty if it names none. */
+export function faultedTimes(error: BookingApiError): string[] {
+  const startsAt = (error.details as { startsAt?: unknown } | undefined)?.startsAt
+  return Array.isArray(startsAt) ? startsAt.filter((value): value is string => typeof value === 'string') : []
 }
 
 /** One JSON call to /api/v1; errors become BookingApiError. Shared with admin-api.ts. */
@@ -98,8 +121,8 @@ export async function apiCall<T>(path: string, init?: RequestInit): Promise<T> {
   // 204 (a deleted window) has no body.
   const body: unknown = res.status === 204 ? null : await res.json().catch(() => null)
   if (!res.ok) {
-    const error = (body as { error?: { code?: string; message?: string } } | null)?.error
-    throw new BookingApiError(res.status, error?.code ?? 'UNKNOWN', error?.message ?? res.statusText)
+    const error = (body as { error?: { code?: string; message?: string; details?: unknown } } | null)?.error
+    throw new BookingApiError(res.status, error?.code ?? 'UNKNOWN', error?.message ?? res.statusText, error?.details)
   }
   return body as T
 }

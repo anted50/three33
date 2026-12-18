@@ -5,12 +5,13 @@ import { db } from '~/db'
 import { atomic, changed } from '~/db/atomic'
 import { appointments } from '~/db/schema'
 import { assert } from '~/lib/assert'
-import { badRequest, conflict, notFound } from '../api/errors'
+import { isGuardFailure } from '../api/db-errors'
+import { ApiError, badRequest, conflict, notFound } from '../api/errors'
 import { email, isoDate, phone } from '../api/input'
 import { inBackground } from '../background'
 import { sendCancelled, sendRescheduled } from './emails/changes'
 import { sendConfirmation } from './emails/confirmation'
-import { generateBookingNo } from './refs'
+import { BOOKING_NO_ATTEMPTS, BOOKING_NO_TAKEN, bookingNoUnused, generateBookingNo } from './refs'
 import { bookableService } from './services'
 import { MAX_SCHEDULE_DAYS } from './schedule-plan'
 import { addDays, addMinutes, atLocal, dayCount } from './time'
@@ -89,28 +90,55 @@ export async function createAdminBooking(input: z.infer<typeof adminBookingInput
   const endsAt = addMinutes(startsAt, service.durationMinutes)
   assert(endsAt > startsAt, 'a service has a positive length')
   const id = crypto.randomUUID()
-  await atomic([
-    db.insert(appointments).values({
-      id,
-      bookingNo: generateBookingNo(),
-      source: 'admin',
-      serviceId: service.id,
-      serviceName: service.name,
-      durationMinutes: service.durationMinutes,
-      status: 'booked',
-      startsAt,
-      endsAt,
-      customerName: input.customerName,
-      customerPhone: input.customerPhone,
-      customerEmail: input.customerEmail ?? null,
-      note: input.note ?? null,
-      bookingFee: 0,
-      // No customer link is handed out; the hash still guards a future one.
-      accessTokenHash: createHash('sha256').update(randomBytes(32)).digest('hex'),
-    }),
-  ])
-  if (input.customerEmail) inBackground(`booking confirmation ${id}`, sendConfirmation(id))
+  const row = { id, service, input, startsAt, endsAt }
+  let bookingNo: string | null = null
+  for (let attempt = 0; attempt < BOOKING_NO_ATTEMPTS && bookingNo === null; attempt++) {
+    bookingNo = await insertAdminBooking(generateBookingNo(), row)
+  }
+  if (bookingNo === null) throw new ApiError(503, 'TRY_AGAIN', 'Please try again')
+  if (input.customerEmail) inBackground(`booking confirmation ${bookingNo}`, sendConfirmation(bookingNo))
   return getAppointment(id)
+}
+
+/** Null when `bookingNo` turned out to be taken (refs.ts), so the caller draws another. */
+async function insertAdminBooking(
+  bookingNo: string,
+  row: {
+    id: string
+    service: Awaited<ReturnType<typeof bookableService>>
+    input: z.infer<typeof adminBookingInput>
+    startsAt: Date
+    endsAt: Date
+  },
+): Promise<string | null> {
+  const { id, service, input, startsAt, endsAt } = row
+  try {
+    await atomic([
+      bookingNoUnused(bookingNo),
+      db.insert(appointments).values({
+        id,
+        bookingNo,
+        source: 'admin',
+        serviceId: service.id,
+        serviceName: service.name,
+        durationMinutes: service.durationMinutes,
+        status: 'booked',
+        startsAt,
+        endsAt,
+        customerName: input.customerName,
+        customerPhone: input.customerPhone,
+        customerEmail: input.customerEmail ?? null,
+        note: input.note ?? null,
+        bookingFee: 0,
+        // No customer link is handed out; the hash still guards a future one.
+        accessTokenHash: createHash('sha256').update(randomBytes(32)).digest('hex'),
+      }),
+    ])
+  } catch (error) {
+    if (isGuardFailure(error, BOOKING_NO_TAKEN)) return null
+    throw error
+  }
+  return bookingNo
 }
 
 /**
@@ -159,5 +187,6 @@ export async function cancel(id: string) {
 export async function resendConfirmation(id: string) {
   const row = await getAppointment(id)
   if (row.status !== 'booked') throw conflict('NOT_BOOKED', `Booking is ${row.status}`)
-  return { outcome: await sendConfirmation(id, { force: true }) }
+  // Its whole booking: the times paid for together, as still booked.
+  return { outcome: await sendConfirmation(row.bookingNo, { force: true }) }
 }

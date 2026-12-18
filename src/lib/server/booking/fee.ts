@@ -3,6 +3,7 @@ import { db } from '~/db'
 import { atomic, changed } from '~/db/atomic'
 import { appointments } from '~/db/schema'
 import { assert } from '~/lib/assert'
+import { BOOKING_ITEMS_MAX } from '~/lib/booking/cart'
 import { isGuardFailure } from '../api/db-errors'
 import { notFound } from '../api/errors'
 import { inBackground } from '../background'
@@ -15,30 +16,40 @@ import { notifyNewBooking } from './notifications'
  * becomes confirmed. Called by the customer's page polling, by QPay's
  * callback, and by the sweep; the status guard lets exactly one of them win,
  * and the confirmation email goes out after it.
+ *
+ * A booking is every row with its booking number (a cart of times, book.ts):
+ * they share one invoice, so one payment of their summed fee confirms them
+ * all in one statement.
  */
+
 
 /** A poll or callback asks QPay at most this often per booking. */
 const CHECK_INTERVAL_MS = 3_000
 
-export async function checkBookingFee(appointmentId: string) {
-  const [appointment] = await db
+export async function checkBookingFee(bookingNo: string) {
+  const rows = await db
     .select({ status: appointments.status, invoiceId: appointments.qpayInvoiceId, fee: appointments.bookingFee })
     .from(appointments)
-    .where(eq(appointments.id, appointmentId))
-    .limit(1)
-  if (!appointment) throw notFound('Booking')
-  if (appointment.status !== 'pending') return { status: appointment.status, checked: false }
+    .where(eq(appointments.bookingNo, bookingNo))
+    .limit(BOOKING_ITEMS_MAX + 1)
+  if (rows.length === 0) throw notFound('Booking')
+  assert(rows.length <= BOOKING_ITEMS_MAX, 'a booking holds at most BOOKING_ITEMS_MAX times')
+  const [first] = rows
+  assert(first, 'a found booking has a row')
+  // Held, confirmed and swept together, so the rows never disagree while pending.
+  if (first.status !== 'pending') return { status: first.status, checked: false }
+  assert(rows.every((row) => row.status === 'pending' && row.invoiceId === first.invoiceId), 'a held booking\'s rows move together')
   // No invoice yet: the hold is still being written (book.ts), nothing to ask.
-  if (!appointment.invoiceId) return { status: appointment.status, checked: false }
-  assert(Number.isInteger(appointment.fee), 'a booking fee is whole mungu')
-  assert(appointment.fee > 0, 'an online hold always carries a fee')
+  if (!first.invoiceId) return { status: first.status, checked: false }
+  const fee = rows.reduce((sum, row) => sum + row.fee, 0)
+  assert(Number.isInteger(fee), 'a booking fee is whole mungu')
+  assert(fee > 0, 'an online hold always carries a fee')
 
-  const claimed = await claimCheck(appointmentId)
-  if (!claimed) return { status: appointment.status, checked: false }
+  const claimed = await claimCheck(bookingNo)
+  if (!claimed) return { status: first.status, checked: false }
 
-  const result = await getQpayProvider().checkInvoice(appointment.invoiceId, appointment.fee)
-  if (result.outcome !== 'paid') return { status: appointment.status, checked: true, outcome: result.outcome }
-  // payments_payment_id_key needs it, and a paid check always names one.
+  const result = await getQpayProvider().checkInvoice(first.invoiceId, fee)
+  if (result.outcome !== 'paid') return { status: first.status, checked: true, outcome: result.outcome }
   assert(result.providerPaymentId, 'a paid QPay check carries its payment id')
 
   try {
@@ -46,7 +57,7 @@ export async function checkBookingFee(appointmentId: string) {
       db
         .update(appointments)
         .set({ status: 'booked', paidAt: new Date(), qpayPaymentId: result.providerPaymentId, expiresAt: null })
-        .where(and(eq(appointments.id, appointmentId), eq(appointments.status, 'pending'))),
+        .where(and(eq(appointments.bookingNo, bookingNo), eq(appointments.status, 'pending'))),
       changed('ALREADY_CONFIRMED'),
     ])
   } catch (error) {
@@ -55,28 +66,40 @@ export async function checkBookingFee(appointmentId: string) {
     throw error
   }
 
-  inBackground(`booking confirmation ${appointmentId}`, sendConfirmation(appointmentId))
+  inBackground(`booking confirmation ${bookingNo}`, sendConfirmation(bookingNo))
   // Only the one caller that confirmed it gets here, so the barber hears once.
-  inBackground(`new booking notification ${appointmentId}`, notifyNewBooking(appointmentId))
+  inBackground(`new booking notification ${bookingNo}`, notifyNewBooking(bookingNo))
   return { status: 'booked' as const, checked: true, outcome: result.outcome }
+}
+
+/** QPay's callback names one row (book.ts); this settles the booking it belongs to. */
+export async function checkBookingFeeOfAppointment(appointmentId: string) {
+  const [row] = await db
+    .select({ bookingNo: appointments.bookingNo })
+    .from(appointments)
+    .where(eq(appointments.id, appointmentId))
+    .limit(1)
+  if (!row) throw notFound('Booking')
+  return checkBookingFee(row.bookingNo)
 }
 
 /**
  * Takes the right to ask QPay now, at most once per CHECK_INTERVAL_MS per
- * booking. Claimed before the call, so concurrent polls can't all reach QPay.
+ * booking (all its rows). Claimed before the call, so concurrent polls can't all reach QPay.
  */
-async function claimCheck(appointmentId: string): Promise<boolean> {
+async function claimCheck(bookingNo: string): Promise<boolean> {
   const now = new Date()
   const claimed = await db
     .update(appointments)
     .set({ lastCheckedAt: now })
     .where(
       and(
-        eq(appointments.id, appointmentId),
+        eq(appointments.bookingNo, bookingNo),
         or(isNull(appointments.lastCheckedAt), lt(appointments.lastCheckedAt, new Date(now.getTime() - CHECK_INTERVAL_MS))),
       ),
     )
     .returning({ id: appointments.id })
-  assert(claimed.length <= 1, 'an appointment id matches one row')
-  return claimed.length === 1
+  // One statement stamps every row or none, so a booking is claimed whole.
+  assert(claimed.length <= BOOKING_ITEMS_MAX, 'a booking holds at most BOOKING_ITEMS_MAX times')
+  return claimed.length > 0
 }

@@ -7,7 +7,9 @@ import { QpayError } from '../payments/qpay/client'
 import { checkBookingFee } from './fee'
 
 /**
- * The booking sweep: retires unpaid holds past expires_at.
+ * The booking sweep: retires unpaid holds past expires_at. A hold is a whole
+ * booking — every time one customer put in one cart shares its number and
+ * invoice — so it is checked, cancelled and deleted as one.
  *
  * Unpaid holds are DELETED — "nothing a customer submits is kept unless
  * money arrives". QPay is asked one last time first (a last-second payment
@@ -90,6 +92,7 @@ function holdToRetire(retryAfterMs: number) {
 }
 
 async function anyHoldToRetire(retryAfterMs: number): Promise<boolean> {
+  // Any one row will do: a booking's rows expire and are tried together.
   const [row] = await db.select({ id: appointments.id }).from(appointments).where(holdToRetire(retryAfterMs)).limit(1)
   return row !== undefined
 }
@@ -97,8 +100,9 @@ async function anyHoldToRetire(retryAfterMs: number): Promise<boolean> {
 async function sweep(max: number, retryAfterMs: number): Promise<Tally> {
   assert(Number.isInteger(max) && max > 0, 'a sweep retires a positive number of holds')
   const tally = emptyTally()
+  // One entry per booking, not per time: its rows share number and invoice.
   const expired = await db
-    .select({ id: appointments.id, bookingNo: appointments.bookingNo, invoiceId: appointments.qpayInvoiceId })
+    .selectDistinct({ bookingNo: appointments.bookingNo, invoiceId: appointments.qpayInvoiceId })
     .from(appointments)
     .where(holdToRetire(retryAfterMs))
     .limit(max)
@@ -119,11 +123,11 @@ async function sweep(max: number, retryAfterMs: number): Promise<Tally> {
   return tally
 }
 
-async function retireHold(hold: { id: string; invoiceId: string | null }): Promise<HoldOutcome> {
+async function retireHold(hold: { bookingNo: string; invoiceId: string | null }): Promise<HoldOutcome> {
   if (hold.invoiceId) {
     // Last look, unthrottled: clear the poll throttle first.
-    await db.update(appointments).set({ lastCheckedAt: null }).where(eq(appointments.id, hold.id))
-    const checked = await checkBookingFee(hold.id)
+    await db.update(appointments).set({ lastCheckedAt: null }).where(eq(appointments.bookingNo, hold.bookingNo))
+    const checked = await checkBookingFee(hold.bookingNo)
     if (checked.status === 'booked') return 'holdsConfirmed'
     // A poll claimed the check first, so this sweep never heard QPay's answer.
     // Deleting now could delete a booking that poll is about to confirm.
@@ -131,7 +135,7 @@ async function retireHold(hold: { id: string; invoiceId: string | null }): Promi
     // Part of the fee arrived: deleting the hold would strand that money,
     // so it stays, for a person to confirm or refund.
     if (checked.outcome === 'underpaid') {
-      console.error(`booking sweep: hold ${hold.id} is UNDERPAID — needs a human`)
+      console.error(`booking sweep: hold ${hold.bookingNo} is UNDERPAID — needs a human`)
       return 'holdsKept'
     }
     try {
@@ -148,7 +152,7 @@ async function retireHold(hold: { id: string; invoiceId: string | null }): Promi
     }
   }
   // The status guard means a hold confirmed a moment ago is never deleted.
-  await db.delete(appointments).where(and(eq(appointments.id, hold.id), eq(appointments.status, 'pending')))
+  await db.delete(appointments).where(and(eq(appointments.bookingNo, hold.bookingNo), eq(appointments.status, 'pending')))
   return 'holdsDeleted'
 }
 

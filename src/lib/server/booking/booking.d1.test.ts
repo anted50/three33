@@ -58,10 +58,10 @@ const customer = () => {
 
 /** Books and pays: a confirmed booking. */
 async function confirmedBooking(serviceId: string, startsAt: string) {
-  const held = await createBooking({ serviceId, startsAt, ...customer() })
+  const held = await createBooking({ items: [{ serviceId, startsAt }], ...customer() })
   const [row] = await db.select().from(appointments).where(eq(appointments.bookingNo, held.bookingNo))
   qpay.checkInvoice.mockResolvedValueOnce({ outcome: 'paid', paidAmount: row!.bookingFee, providerPaymentId: `PAY-${row!.id}`, raw: {} })
-  await checkBookingFee(row!.id)
+  await checkBookingFee(row!.bookingNo)
   return { ...held, id: row!.id }
 }
 
@@ -82,7 +82,7 @@ describe('setup by the barber', () => {
     await applySchedule({ entries: [{ from: '2030-01-01', to: '2030-01-31', start: '10:00', end: '18:00' }] })
 
     expect((await bookingOptions()).bookingFee).toBeNull()
-    expect(await rejection(createBooking({ serviceId: haircut.id, startsAt: at(2, '10:00'), ...customer() }))).toMatchObject({
+    expect(await rejection(createBooking({ items: [{ serviceId: haircut.id, startsAt: at(2, '10:00') }], ...customer() }))).toMatchObject({
       code: 'BOOKING_OFF',
     })
 
@@ -158,7 +158,7 @@ describe('a customer booking', () => {
     await saveHoldMinutes(5)
     try {
       const before = Date.now()
-      const held = await createBooking({ serviceId: haircut.id, startsAt: at(25, '10:00'), ...customer() })
+      const held = await createBooking({ items: [{ serviceId: haircut.id, startsAt: at(25, '10:00') }], ...customer() })
       const length = new Date(held.expiresAt).getTime() - before
       expect(length).toBeGreaterThan(4.9 * 60_000)
       expect(length).toBeLessThanOrEqual(5 * 60_000 + 2000)
@@ -186,27 +186,27 @@ describe('a customer booking', () => {
   })
 
   it('holds the time, then confirms it when the fee is paid — once, with one email', async () => {
-    const held = await createBooking({ serviceId: haircut.id, startsAt: at(4, '10:00'), ...customer() })
+    const held = await createBooking({ items: [{ serviceId: haircut.id, startsAt: at(4, '10:00') }], ...customer() })
     expect(held.invoice.qrText).toBe('qr')
     expect((await bookingStatus(held.bookingNo, held.token)).state).toBe('holding')
 
     const [row] = await db.select().from(appointments).where(eq(appointments.bookingNo, held.bookingNo))
     qpay.checkInvoice.mockResolvedValue({ outcome: 'paid', paidAmount: 1_000_000, providerPaymentId: `PAY-${row!.id}`, raw: {} })
-    await Promise.all([checkBookingFee(row!.id), checkBookingFee(row!.id)])
+    await Promise.all([checkBookingFee(row!.bookingNo), checkBookingFee(row!.bookingNo)])
 
     const status = await bookingStatus(held.bookingNo, held.token)
-    expect(status).toMatchObject({ state: 'confirmed', feePaid: true, service: 'Haircut' })
+    expect(status).toMatchObject({ state: 'confirmed', feePaid: true, items: [{ service: 'Haircut' }] })
     expect(sendConfirmation).toHaveBeenCalledTimes(1)
     expect(await rejection(bookingStatus(held.bookingNo, 'wrong-token-1234'))).toMatchObject({ code: 'NOT_BOOKED' })
   })
 
   it('refuses times outside the windows, and a second unpaid hold', async () => {
-    expect(await rejection(createBooking({ serviceId: haircut.id, startsAt: at(5, '17:30'), ...customer() }))).toMatchObject({
+    expect(await rejection(createBooking({ items: [{ serviceId: haircut.id, startsAt: at(5, '17:30') }], ...customer() }))).toMatchObject({
       code: 'NOT_AVAILABLE',
     })
     const someone = customer()
-    await createBooking({ serviceId: haircut.id, startsAt: at(5, '10:00'), ...someone })
-    expect(await rejection(createBooking({ serviceId: haircut.id, startsAt: at(5, '14:00'), ...someone }))).toMatchObject({
+    await createBooking({ items: [{ serviceId: haircut.id, startsAt: at(5, '10:00') }], ...someone })
+    expect(await rejection(createBooking({ items: [{ serviceId: haircut.id, startsAt: at(5, '14:00') }], ...someone }))).toMatchObject({
       code: 'HOLD_EXISTS',
     })
   })
@@ -217,8 +217,8 @@ describe('a customer booking', () => {
     // must stop the second.
     const someone = customer()
     const results = await Promise.allSettled([
-      createBooking({ serviceId: haircut.id, startsAt: at(7, '10:00'), ...someone }),
-      createBooking({ serviceId: haircut.id, startsAt: at(7, '14:00'), ...someone }),
+      createBooking({ items: [{ serviceId: haircut.id, startsAt: at(7, '10:00') }], ...someone }),
+      createBooking({ items: [{ serviceId: haircut.id, startsAt: at(7, '14:00') }], ...someone }),
     ])
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
     const lost = results.find((r) => r.status === 'rejected') as PromiseRejectedResult
@@ -227,8 +227,8 @@ describe('a customer booking', () => {
 
   it('two customers racing for one time: one holds it, the other hears TIME_TAKEN', async () => {
     const results = await Promise.allSettled([
-      createBooking({ serviceId: haircut.id, startsAt: at(6, '12:00'), ...customer() }),
-      createBooking({ serviceId: haircut.id, startsAt: at(6, '12:15'), ...customer() }),
+      createBooking({ items: [{ serviceId: haircut.id, startsAt: at(6, '12:00') }], ...customer() }),
+      createBooking({ items: [{ serviceId: haircut.id, startsAt: at(6, '12:15') }], ...customer() }),
     ])
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
     const lost = results.find((r) => r.status === 'rejected') as PromiseRejectedResult
@@ -238,14 +238,14 @@ describe('a customer booking', () => {
   it('an inactive service cannot be booked', async () => {
     const beard = await createService({ name: 'Beard trim', durationMinutes: 20 })
     await updateService(beard.id, { isActive: false })
-    expect(await rejection(createBooking({ serviceId: beard.id, startsAt: at(7, '10:00'), ...customer() }))).toMatchObject({
+    expect(await rejection(createBooking({ items: [{ serviceId: beard.id, startsAt: at(7, '10:00') }], ...customer() }))).toMatchObject({
       code: 'NOT_FOUND',
     })
   })
 
   it('removes the hold again when QPay will not issue the invoice', async () => {
     qpay.createInvoice.mockRejectedValueOnce(new Error('QPay down'))
-    expect(await rejection(createBooking({ serviceId: haircut.id, startsAt: at(8, '10:00'), ...customer() }))).toMatchObject({
+    expect(await rejection(createBooking({ items: [{ serviceId: haircut.id, startsAt: at(8, '10:00') }], ...customer() }))).toMatchObject({
       code: 'QPAY_UNAVAILABLE',
     })
     const left = await db.select().from(appointments).where(eq(appointments.startsAt, new Date(at(8, '10:00'))))
@@ -253,9 +253,93 @@ describe('a customer booking', () => {
   })
 })
 
+describe('a cart of times', () => {
+  it('holds every time under one number and one invoice for all the fees; one payment confirms them all', async () => {
+    const held = await createBooking({
+      items: [
+        { serviceId: haircut.id, startsAt: at(16, '14:00') },
+        { serviceId: haircut.id, startsAt: at(15, '10:00') },
+      ],
+      ...customer(),
+    })
+    expect(held.bookingFee).toBe(2_000_000)
+    expect(held.items.map((item) => item.startsAt.toISOString())).toEqual([at(15, '10:00'), at(16, '14:00')])
+    expect(qpay.createInvoice).toHaveBeenLastCalledWith(expect.objectContaining({ amount: 2_000_000 }))
+
+    const rows = await db.select().from(appointments).where(eq(appointments.bookingNo, held.bookingNo))
+    expect(rows).toHaveLength(2)
+    expect(rows.every((row) => row.bookingFee === 1_000_000 && row.status === 'pending')).toBe(true)
+    expect(new Set(rows.map((row) => row.qpayInvoiceId)).size).toBe(1)
+
+    const status = await bookingStatus(held.bookingNo, held.token)
+    expect(status).toMatchObject({ state: 'holding', bookingFee: 2_000_000 })
+    expect(status.items).toHaveLength(2)
+
+    qpay.checkInvoice.mockResolvedValue({ outcome: 'paid', paidAmount: 2_000_000, providerPaymentId: 'PAY-cart', raw: {} })
+    await Promise.all([checkBookingFee(held.bookingNo), checkBookingFee(held.bookingNo)])
+    expect(qpay.checkInvoice).toHaveBeenCalledWith(rows[0]!.qpayInvoiceId, 2_000_000)
+    const paid = await db.select().from(appointments).where(eq(appointments.bookingNo, held.bookingNo))
+    expect(paid.every((row) => row.status === 'booked' && row.qpayPaymentId === 'PAY-cart')).toBe(true)
+    expect(sendConfirmation).toHaveBeenCalledTimes(1)
+    expect(sendConfirmation).toHaveBeenCalledWith(held.bookingNo)
+    expect(notifyAdmins).toHaveBeenCalledTimes(1)
+
+    // The admin cancels one time: the booking still stands with the other.
+    await cancel(paid.find((row) => row.startsAt.toISOString() === at(15, '10:00'))!.id)
+    const after = await bookingStatus(held.bookingNo, held.token)
+    expect(after.state).toBe('confirmed')
+    expect(after.items.map((item) => item.startsAt.toISOString())).toEqual([at(16, '14:00')])
+  })
+
+  it('refuses times that overlap each other, and names a taken time without holding the rest', async () => {
+    expect(
+      await rejection(
+        createBooking({
+          items: [
+            { serviceId: haircut.id, startsAt: at(17, '10:00') },
+            { serviceId: haircut.id, startsAt: at(17, '10:30') },
+          ],
+          ...customer(),
+        }),
+      ),
+    ).toMatchObject({ code: 'BAD_REQUEST' })
+
+    await confirmedBooking(haircut.id, at(17, '12:00'))
+    const someone = customer()
+    expect(
+      await rejection(
+        createBooking({
+          items: [
+            { serviceId: haircut.id, startsAt: at(17, '10:00') },
+            { serviceId: haircut.id, startsAt: at(17, '12:15') },
+          ],
+          ...someone,
+        }),
+      ),
+    ).toMatchObject({ code: 'TIME_TAKEN', details: { startsAt: [new Date(at(17, '12:15'))] } })
+    expect(await db.select().from(appointments).where(eq(appointments.customerPhone, someone.customerPhone))).toHaveLength(0)
+  })
+
+  it('the sweep lets the whole unpaid cart go at once', async () => {
+    const held = await createBooking({
+      items: [
+        { serviceId: haircut.id, startsAt: at(18, '10:00') },
+        { serviceId: haircut.id, startsAt: at(18, '11:00') },
+      ],
+      ...customer(),
+    })
+    await db.update(appointments).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(appointments.bookingNo, held.bookingNo))
+    qpay.checkInvoice.mockResolvedValue({ outcome: 'unpaid', paidAmount: 0, providerPaymentId: null, raw: {} })
+    const tally = await sweepBooking()
+    expect(tally).toMatchObject({ holdsDeleted: 1, errors: 0 })
+    expect(qpay.cancelInvoice).toHaveBeenCalledTimes(1)
+    expect(await db.select().from(appointments).where(eq(appointments.bookingNo, held.bookingNo))).toHaveLength(0)
+  })
+})
+
 describe('the admin', () => {
   it('sees bookings, not unpaid holds', async () => {
-    await createBooking({ serviceId: haircut.id, startsAt: at(9, '10:00'), ...customer() })
+    await createBooking({ items: [{ serviceId: haircut.id, startsAt: at(9, '10:00') }], ...customer() })
     const confirmed = await confirmedBooking(haircut.id, at(9, '12:00'))
     const listed = await listAppointments({ from: '2030-01-09', to: '2030-01-09' })
     expect(listed.map((a) => a.id)).toEqual([confirmed.id])
@@ -304,12 +388,13 @@ describe('the admin', () => {
       customerPhone: '99001133',
       customerEmail: 'walkin@example.com',
     })
-    expect(sendConfirmation).toHaveBeenCalledWith(walkIn.id)
+    expect(sendConfirmation).toHaveBeenCalledWith(walkIn.bookingNo)
 
     // It takes the time from online booking like any other booking.
-    expect(await rejection(createBooking({ serviceId: haircut.id, startsAt: at(13, '10:15'), ...customer() }))).toSatisfy(
-      (e: unknown) => apiErrorFromDb(e)?.code === 'TIME_TAKEN',
-    )
+    expect(await rejection(createBooking({ items: [{ serviceId: haircut.id, startsAt: at(13, '10:15') }], ...customer() }))).toMatchObject({
+      code: 'TIME_TAKEN',
+      details: { startsAt: [new Date(at(13, '10:15'))] },
+    })
     expect(apiErrorFromDb(await rejection(createAdminBooking({ serviceId: haircut.id, startsAt: at(13, '10:30'), customerName: 'X', customerPhone: '99001144' })))).toMatchObject({
       code: 'TIME_TAKEN',
     })
@@ -338,8 +423,8 @@ describe('the admin', () => {
 
 describe('the sweep', () => {
   it('deletes an unpaid hold past its time (cancelling the invoice), and confirms a late payment', async () => {
-    const unpaid = await createBooking({ serviceId: haircut.id, startsAt: at(12, '10:00'), ...customer() })
-    const latePaid = await createBooking({ serviceId: haircut.id, startsAt: at(12, '12:00'), ...customer() })
+    const unpaid = await createBooking({ items: [{ serviceId: haircut.id, startsAt: at(12, '10:00') }], ...customer() })
+    const latePaid = await createBooking({ items: [{ serviceId: haircut.id, startsAt: at(12, '12:00') }], ...customer() })
     await db.update(appointments).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(appointments.status, 'pending'))
 
     const [paidRow] = await db.select().from(appointments).where(eq(appointments.bookingNo, latePaid.bookingNo))
@@ -360,7 +445,7 @@ describe('the sweep', () => {
   const unpaidAnswer = { outcome: 'unpaid', paidAmount: 0, providerPaymentId: null, raw: {} }
 
   it('frees an expired hold\'s slot when someone next lists free times, with no job run', async () => {
-    const held = await createBooking({ serviceId: haircut.id, startsAt: at(27, '10:00'), ...customer() })
+    const held = await createBooking({ items: [{ serviceId: haircut.id, startsAt: at(27, '10:00') }], ...customer() })
     const daySlots = async () => (await availableSlots({ serviceId: haircut.id, from: '2030-01-27', days: 1 })).days[0]!.slots.map((s) => s.toISOString())
     expect(await daySlots()).not.toContain(at(27, '10:00'))
 
@@ -372,17 +457,17 @@ describe('the sweep', () => {
   })
 
   it('lets someone book a time whose hold just expired', async () => {
-    const first = await createBooking({ serviceId: haircut.id, startsAt: at(28, '10:00'), ...customer() })
+    const first = await createBooking({ items: [{ serviceId: haircut.id, startsAt: at(28, '10:00') }], ...customer() })
     await db.update(appointments).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(appointments.bookingNo, first.bookingNo))
     qpay.checkInvoice.mockResolvedValue(unpaidAnswer)
 
-    const second = await createBooking({ serviceId: haircut.id, startsAt: at(28, '10:00'), ...customer() })
+    const second = await createBooking({ items: [{ serviceId: haircut.id, startsAt: at(28, '10:00') }], ...customer() })
     expect(second.bookingNo).not.toBe(first.bookingNo)
     expect(await db.select().from(appointments).where(eq(appointments.bookingNo, first.bookingNo))).toHaveLength(0)
   })
 
   it('deletes a hold whose invoice QPay no longer has: nothing could be paid against it', async () => {
-    const held = await createBooking({ serviceId: haircut.id, startsAt: at(30, '10:00'), ...customer() })
+    const held = await createBooking({ items: [{ serviceId: haircut.id, startsAt: at(30, '10:00') }], ...customer() })
     await db.update(appointments).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(appointments.bookingNo, held.bookingNo))
     qpay.checkInvoice.mockResolvedValue(unpaidAnswer)
     qpay.cancelInvoice.mockRejectedValueOnce(new QpayError('not found', 422, 'INVOICE_NOTFOUND'))
@@ -392,7 +477,7 @@ describe('the sweep', () => {
   })
 
   it('does not ask QPay about a kept hold on every request, only once a minute', async () => {
-    const held = await createBooking({ serviceId: haircut.id, startsAt: at(30, '14:00'), ...customer() })
+    const held = await createBooking({ items: [{ serviceId: haircut.id, startsAt: at(30, '14:00') }], ...customer() })
     await db.update(appointments).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(appointments.bookingNo, held.bookingNo))
     // Part of the fee arrived: the sweep keeps the hold for a person to sort out.
     qpay.checkInvoice.mockResolvedValue({ outcome: 'underpaid', paidAmount: 100, providerPaymentId: null, raw: {} })
@@ -410,7 +495,7 @@ describe('the sweep', () => {
   })
 
   it('stands aside while another sweep holds the lease, and keeps the hold', async () => {
-    const held = await createBooking({ serviceId: haircut.id, startsAt: at(29, '10:00'), ...customer() })
+    const held = await createBooking({ items: [{ serviceId: haircut.id, startsAt: at(29, '10:00') }], ...customer() })
     await db.update(appointments).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(appointments.bookingNo, held.bookingNo))
     qpay.checkInvoice.mockResolvedValue(unpaidAnswer)
     const lease = String(Date.now() + 60_000)

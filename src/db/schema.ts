@@ -697,7 +697,9 @@ export const appointments = sqliteTable(
   'appointments',
   {
     id: id(),
-    /** Short and read aloud, like order_no; also QPay's sender_invoice_no. */
+    /** Short and read aloud, like order_no; also QPay's sender_invoice_no.
+     * Shared by the times one customer booked and paid for together (a
+     * "cart" of slots): one number, one invoice, one payment for them all. */
     bookingNo: text('booking_no').notNull(),
     serviceId: text('service_id').references(() => services.id, { onDelete: 'set null' }),
     source: appointmentSource('source').notNull().default('online'),
@@ -737,15 +739,17 @@ export const appointments = sqliteTable(
     createdAt: createdAt(),
   },
   (t) => [
-    uniqueIndex('appointments_booking_no_key').on(t.bookingNo),
+    // Not unique: every time in one cart carries the cart's number.
+    index('appointments_booking_no_idx').on(t.bookingNo),
     index('appointments_starts_idx').on(t.startsAt),
     // Drives the sweep that deletes unpaid holds.
     index('appointments_pending_expires_idx')
       .on(t.expiresAt)
       .where(sql`status = 'pending'`),
-    // One QPay payment confirms one booking, even if the callback, a poll and
-    // the sweep all race to confirm it.
-    uniqueIndex('appointments_qpay_payment_id_key')
+    // Not unique: one QPay payment confirms every time in its cart. A race
+    // between the callback, a poll and the sweep is settled by the status
+    // guard in fee.ts instead, which lets exactly one of them confirm.
+    index('appointments_qpay_payment_id_idx')
       .on(t.qpayPaymentId)
       .where(sql`qpay_payment_id is not null`),
     check('appointments_status_check', oneOf(t.status, appointmentStatus.enumValues)),

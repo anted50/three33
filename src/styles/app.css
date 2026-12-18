@@ -15,6 +15,8 @@
  */
 
 @import 'tailwindcss';
+/* The display face (--font-display): @font-face rules only, one per subset. */
+@import '@fontsource-variable/oswald';
 
 /* The admin remembers a collapsed sidebar on <html data-adm-side>, set
    before first paint (admin.route.tsx). */
@@ -44,6 +46,12 @@
   /* The cart count only: at 11px the system face's figures sit centred in
      the dot, where the mono face's look off. */
   --font-system: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  /* Tall condensed caps: the site menu's rows and the holiday banner's
+     headline, nothing else. Oswald covers Cyrillic, Ү and Ө included, and
+     is self-hosted (@fontsource-variable/oswald, imported below): a file is
+     fetched only when text in it is drawn, so pages without either never
+     download it. The fallbacks are condensed too, to keep the line short. */
+  --font-display: 'Oswald Variable', 'Arial Narrow', 'Roboto Condensed', sans-serif;
 
   /* The exact values the hand-written CSS used. Tailwind's own palette is
      OKLCH and close but not equal, so it is switched off. */
@@ -127,6 +135,8 @@
   --text-7xl: 2.5rem;
   --text-8xl: 3rem;
   --text-9xl: 4rem;
+  /* Display only: the holiday banner's headline on a wide screen. */
+  --text-10xl: 6rem;
 
   --leading-*: initial;
   --leading-none: 1;
@@ -186,6 +196,7 @@
   --animate-rise-in: rise-in 0.18s ease-out;
   --animate-fade-in: fade-in 0.18s ease;
   --animate-drawer-in: drawer-in 0.22s var(--ease-out-expo);
+  --animate-drawer-in-left: drawer-in-left 0.22s var(--ease-out-expo);
   --animate-badge-pop: badge-pop 0.32s var(--ease-spring);
   --animate-copy-pop: copy-pop 0.35s var(--ease-spring);
   --animate-copy-draw: copy-draw 0.3s ease-out 0.05s backwards;
@@ -209,6 +220,11 @@
   @keyframes drawer-in {
     from {
       transform: translateX(100%);
+    }
+  }
+  @keyframes drawer-in-left {
+    from {
+      transform: translateX(-100%);
     }
   }
   @keyframes badge-pop {

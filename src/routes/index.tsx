@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { ArrowRight, PhoneIcon, ScissorsIcon } from '~/components/booking/icons'
-import { ProductsIcon } from '~/components/layout'
+import { InstagramIcon, ProductsIcon } from '~/components/site-icons'
 import { Logo } from '~/components/logo'
 import { CopiedIcon, CopyIcon, usePhoneCopy } from '~/components/phone-copy'
 import { Button } from '~/components/ui/button'
@@ -129,17 +129,6 @@ function TileContent({ icon, label, detail, end }: { icon: ReactNode; label: Rea
       </span>
       <span className="flex-none opacity-70">{end}</span>
     </>
-  )
-}
-
-/** Drawn here because lucide no longer ships brand marks. */
-function InstagramIcon() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-      <rect x="3.5" y="3.5" width="17" height="17" rx="4.5" />
-      <circle cx="12" cy="12" r="4" />
-      <circle cx="16.8" cy="7.2" r="0.6" fill="currentColor" />
-    </svg>
   )
 }
 

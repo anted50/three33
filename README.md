@@ -216,7 +216,10 @@ how-to-use and ingredients tabs. They are in `product_media` and
    Which brand page backs which product is set in `PLAN` in `build.ts`.
 3. `npm run portfolio:import` (or with `-- --staging` / `-- --remote`)
    replaces those rows for every product in the file. It leaves
-   `product_images`, the admin's packshots, alone.
+   `product_images`, the admin's packshots, alone. For staging and
+   production without your own `wrangler login`, run the **Import brand
+   portfolio** workflow in GitHub Actions instead; it uses the deploy
+   token.
 
 When a brand URL stops working (they re-upload a photo), take a new
 snapshot and run steps 2 and 3 again.

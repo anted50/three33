@@ -3,7 +3,8 @@ import { Logo } from './logo'
 /**
  * Seasonal: the holiday banner at the top of /products. To take it down,
  * delete this file and its one <HolidayBanner /> in routes/products.index.tsx.
- * (--font-display in app.css stays: the site menu uses it too.)
+ * Its font goes with it if nothing else has taken up --font-display by
+ * then: drop the token and the @fontsource import in app.css, and the package.
  *
  * The photo is Uppercut Deluxe's own 2026 bundles banner, served from their
  * Shopify CDN as the shop asked, not copied here. Shopify resizes on the

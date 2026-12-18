@@ -27,10 +27,15 @@ function SheetTrigger(props: React.ComponentProps<typeof SheetPrimitive.Trigger>
   return <SheetPrimitive.Trigger data-slot="sheet-trigger" {...props} />
 }
 
-/** Which edge the panel is pinned to and slides in from. */
+/**
+ * Which edge the panel is pinned to and slides in from. The left one, the
+ * site menu, has no edge rule: its photo runs edge to edge, and a hairline
+ * down its side read as the photo being cut off. The scrim parts it from
+ * the page.
+ */
 const SHEET_SIDE = {
   right: 'right-0 animate-drawer-in border-l',
-  left: 'left-0 animate-drawer-in-left border-r',
+  left: 'left-0 animate-drawer-in-left',
 } as const
 
 function SheetContent({

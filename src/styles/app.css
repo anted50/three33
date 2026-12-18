@@ -46,10 +46,10 @@
   /* The cart count only: at 11px the system face's figures sit centred in
      the dot, where the mono face's look off. */
   --font-system: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
-  /* Tall condensed caps: the site menu's rows and the holiday banner's
-     headline, nothing else. Oswald covers Cyrillic, Ү and Ө included, and
-     is self-hosted (@fontsource-variable/oswald, imported below): a file is
-     fetched only when text in it is drawn, so pages without either never
+  /* Tall condensed caps for Latin display type: the holiday banner's
+     headline, nothing else. Not for Mongolian: its Cyrillic (Ү, Ө) reads
+     badly. Self-hosted (@fontsource-variable/oswald, imported below): a file
+     is fetched only when text in it is drawn, so pages without it never
      download it. The fallbacks are condensed too, to keep the line short. */
   --font-display: 'Oswald Variable', 'Arial Narrow', 'Roboto Condensed', sans-serif;
 

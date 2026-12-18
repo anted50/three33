@@ -48,30 +48,37 @@ function useCategories(open: boolean): Category[] | null | 'failed' {
 }
 
 /**
- * Every label in the menu, top rows and categories alike, as Uppercut's
- * menu sets them: tall condensed caps at their regular weight, not bold.
- * The page the visitor is on turns red (TanStack marks its link
- * data-status="active").
+ * Every label in the menu: caps in the site's own mono, as the header's
+ * booking button is set. A condensed display face was tried and dropped:
+ * its Mongolian Cyrillic (Ү, Ө) read badly. The page the visitor is on
+ * turns red (TanStack marks its link data-status="active").
  */
 const LABEL =
-  'font-display text-2xl leading-tight font-normal tracking-wide text-ink uppercase transition-colors hover:text-ink-soft data-[status=active]:text-brand'
+  'leading-snug tracking-wider text-ink uppercase transition-colors hover:text-ink-soft data-[status=active]:text-brand'
 
 /**
  * A top-level row, a hairline under it. Indented by the gutter on both
  * sides, as the reference has it, so the rules stop short of the panel's
  * edges.
  */
-const ROW = cn(LABEL, 'flex min-h-14 w-full items-center gap-3 border-b border-border py-2 text-left')
+const ROW = cn(LABEL, 'flex min-h-14 w-full items-center gap-3 border-b border-border py-2 text-left text-lg font-semibold')
 
 /**
- * A category under "Бүтээгдэхүүн": the same caps, indented past a thin ink
- * rule that runs down the open list's left edge (the list draws it).
+ * A category under "Бүтээгдэхүүн": the same caps, a size down, indented
+ * past a thin ink rule that runs down the open list's left edge (the list
+ * draws it). Greyed, so the one being viewed stands out in red and bold.
  */
-const SUB_ROW = cn(LABEL, 'flex min-h-10 items-center py-1')
+const SUB_ROW = cn(
+  LABEL,
+  'flex min-h-10 items-center py-1 text-md text-muted-foreground hover:text-ink data-[status=active]:font-semibold',
+)
 
-/** A contact tile: icon over a small caption, framed by the grid's hairlines. */
+/**
+ * A contact tile: icon over a small caption. Hairlines between and under
+ * the tiles only (the grid divides them), never along the panel's edge.
+ */
 const TILE =
-  'flex min-h-20 flex-col items-center justify-center gap-1.5 border-r border-b border-border p-2 text-ink transition-colors hover:bg-surface-2 active:bg-surface'
+  'flex min-h-20 flex-col items-center justify-center gap-1.5 border-b border-border p-2 text-ink transition-colors hover:bg-surface-2 active:bg-surface'
 
 /**
  * The site menu: a burger in the header that opens a panel from the left.
@@ -127,7 +134,7 @@ export function NavDrawer() {
 
           {/* The contact tiles, flush to the panel's edges as in the
               reference. Two, because the shop has two: no empty networks. */}
-          <div className="mt-8 grid grid-cols-2 border-t border-border">
+          <div className="mt-8 grid grid-cols-2 divide-x divide-border border-t border-border">
             <a className={TILE} href={SHOP.instagramUrl} target="_blank" rel="noreferrer">
               <InstagramIcon />
               <span className="text-xs text-muted-foreground">Instagram</span>

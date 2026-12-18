@@ -80,10 +80,10 @@ rgba(18,18,18,a) → `ink/a`.
 
 One family, Noto Sans Mono (`font-sans` and `font-mono` are the same stack).
 Two exceptions: `font-system`, the cart count's digits, and `font-display`,
-Oswald (tall condensed caps, Cyrillic included), for the site menu's rows and
-the holiday banner's headline only. Oswald is self-hosted through
-`@fontsource-variable/oswald`; a subset is downloaded only when text in it is
-drawn.
+Oswald (tall condensed caps), for Latin display type only: the holiday
+banner's headline. Not for Mongolian, whose Ү and Ө read badly in it. Oswald
+is self-hosted through `@fontsource-variable/oswald`; a subset is downloaded
+only when text in it is drawn.
 Weights: `font-normal` 400, `font-medium` 500, `font-semibold` 600,
 `font-bold` 700, `font-extrabold` 800.
 

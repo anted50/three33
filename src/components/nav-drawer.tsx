@@ -104,6 +104,7 @@ export function NavDrawer() {
         </SheetHeader>
 
         <div className="flex-auto overflow-y-auto overscroll-contain">
+          <MenuPhoto />
           <nav aria-label="Үндсэн цэс" className="px-(--gutter) pt-4">
             <ProductsRow categories={categories} />
             <NavRow to="/booking" icon={<ScissorsIcon size={20} strokeWidth={1.8} />}>
@@ -126,6 +127,34 @@ export function NavDrawer() {
         </div>
       </SheetContent>
     </Sheet>
+  )
+}
+
+/**
+ * Uppercut Deluxe's Deluxe and Matte Pomade tins on a car's dashboard,
+ * served from their Shopify CDN as the shop asked, not copied here. Shopify
+ * resizes on `width`; 1000px is the source's own size. Edge to edge under
+ * the menu's head, cut to 4:3 from the top, where the tins are, so the rows
+ * still start in the first screen of a phone. It scrolls away with them.
+ * Decorative, and fetched only once the menu is first opened (the panel is
+ * not in the page until then).
+ */
+const PHOTO = 'https://uppercutdeluxe.com/cdn/shop/files/Bundles-Gifting.jpg?v=1709266204'
+const PHOTO_WIDTHS = [480, 800, 1000] as const
+
+function MenuPhoto() {
+  return (
+    <img
+      src={`${PHOTO}&width=800`}
+      srcSet={PHOTO_WIDTHS.map((w) => `${PHOTO}&width=${w} ${w}w`).join(', ')}
+      sizes="(min-width: 480px) 400px, 84vw"
+      width={1000}
+      height={750}
+      alt=""
+      className="block aspect-4/3 w-full bg-night object-cover object-top"
+      decoding="async"
+      referrerPolicy="no-referrer"
+    />
   )
 }
 

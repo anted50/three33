@@ -25,8 +25,9 @@ const KEPT_ON_PHONE = 2;
  * `trail` holds the links, in order from the home page. `current` is the
  * page's own name.
  *
- * On a phone the catalogue search bar sits under the trail, and the trail
- * stays on one line: steps past KEPT_ON_PHONE fold into
+ * The catalogue search bar comes with it: under the trail on a phone,
+ * beside it at the right from 900px (the header has no field). On a phone
+ * the trail stays on one line: steps past KEPT_ON_PHONE fold into
  * "…" (as shadcn's collapsed breadcrumb does), and a long current name is
  * cut with an ellipsis.
  *
@@ -43,8 +44,8 @@ export function Breadcrumbs({
   const folds = trail.length > KEPT_ON_PHONE;
 
   return (
-    <>
-      <Breadcrumb className="pt-5 pb-6 max-sm:pt-3.5 max-sm:pb-4.5 lg:pt-7 lg:pb-9">
+    <div className="lg:flex lg:items-center lg:justify-between lg:gap-8">
+      <Breadcrumb className="pt-5 pb-6 max-sm:pt-3.5 max-sm:pb-4.5 lg:min-w-0 lg:pt-7 lg:pb-9">
         <BreadcrumbList>
           {trail.map((step, index) => {
             const folded = index >= KEPT_ON_PHONE;
@@ -74,11 +75,11 @@ export function Breadcrumbs({
           </BreadcrumbItem>
         </BreadcrumbList>
       </Breadcrumb>
-      {/* Phones only (the header has the field from 900px): search lives
-        under the trail, full width. */}
-      <div className="-mt-1 mb-5 lg:hidden">
+      {/* Under the trail, full width, on a phone; from 900px in the
+        trail's row, at the right, so it costs no row of its own. */}
+      <div className="-mt-1 mb-5 lg:my-0 lg:w-95 lg:flex-none">
         <SearchBox />
       </div>
-    </>
+    </div>
   );
 }

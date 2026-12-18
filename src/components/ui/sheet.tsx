@@ -31,11 +31,17 @@ function SheetTrigger(props: React.ComponentProps<typeof SheetPrimitive.Trigger>
  * Which edge the panel is pinned to and slides in from. The left one, the
  * site menu, has no edge rule: its photo runs edge to edge, and a hairline
  * down its side read as the photo being cut off. The scrim parts it from
- * the page.
+ * the page. It also slides back out and its scrim fades on closing (Radix
+ * holds it in the page until the animation ends); the cart still closes at
+ * once.
  */
 const SHEET_SIDE = {
-  right: 'right-0 animate-drawer-in border-l',
-  left: 'left-0 animate-drawer-in-left',
+  right: { content: 'right-0 animate-drawer-in border-l', overlay: '' },
+  left: {
+    content:
+      'left-0 animate-drawer-in-left data-[state=closed]:animate-drawer-out-left motion-reduce:data-[state=closed]:animate-none',
+    overlay: 'data-[state=closed]:animate-fade-out motion-reduce:data-[state=closed]:animate-none',
+  },
 } as const
 
 function SheetContent({
@@ -48,14 +54,14 @@ function SheetContent({
     <SheetPrimitive.Portal>
       <SheetPrimitive.Overlay
         data-slot="sheet-overlay"
-        className="fixed inset-0 z-45 animate-fade-in bg-night/45 motion-reduce:animate-none"
+        className={cn('fixed inset-0 z-45 animate-fade-in bg-night/45 motion-reduce:animate-none', SHEET_SIDE[side].overlay)}
       />
       <SheetPrimitive.Content
         data-slot="sheet-content"
         aria-describedby={undefined}
         className={cn(
           'fixed inset-y-0 z-45 flex max-h-dvh w-full max-w-105 flex-col border-border bg-background outline-none motion-reduce:animate-none',
-          SHEET_SIDE[side],
+          SHEET_SIDE[side].content,
           className,
         )}
         {...props}

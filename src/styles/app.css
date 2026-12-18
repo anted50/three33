@@ -197,6 +197,13 @@
   --animate-fade-in: fade-in 0.18s ease;
   --animate-drawer-in: drawer-in 0.22s var(--ease-out-expo);
   --animate-drawer-in-left: drawer-in-left 0.22s var(--ease-out-expo);
+  --animate-drawer-out-left: drawer-out-left 0.18s ease-in forwards;
+  --animate-fade-out: fade-out 0.18s ease forwards;
+  /* The site menu's contents, one after another as the panel lands: each
+     item sets its own animation-delay. `backwards` holds it hidden until
+     its turn. */
+  --animate-menu-item-in: menu-item-in 0.32s var(--ease-out-expo) backwards;
+  --animate-close-in: close-in 0.32s var(--ease-out-expo) backwards;
   --animate-badge-pop: badge-pop 0.32s var(--ease-spring);
   --animate-copy-pop: copy-pop 0.35s var(--ease-spring);
   --animate-copy-draw: copy-draw 0.3s ease-out 0.05s backwards;
@@ -225,6 +232,28 @@
   @keyframes drawer-in-left {
     from {
       transform: translateX(-100%);
+    }
+  }
+  @keyframes drawer-out-left {
+    to {
+      transform: translateX(-100%);
+    }
+  }
+  @keyframes fade-out {
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes menu-item-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+  @keyframes close-in {
+    from {
+      opacity: 0;
+      transform: rotate(-90deg) scale(0.6);
     }
   }
   @keyframes badge-pop {

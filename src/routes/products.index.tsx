@@ -102,8 +102,8 @@ function FlatListing({
       )}
 
       {/*
-        No search field of its own: Breadcrumbs above renders the phones'
-        bar, and the header has the field from 900px. One per breakpoint.
+        No search field of its own: Breadcrumbs above brings it, under the
+        trail on a phone and beside it from 900px.
       */}
 
       {products.length === 0 ? (

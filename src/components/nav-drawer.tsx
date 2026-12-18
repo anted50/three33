@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react'
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { Link } from '@tanstack/react-router'
 import { ChevronDown, PhoneIcon } from './booking/icons'
 import { InstagramIcon } from './site-icons'
@@ -81,6 +81,26 @@ const TILE =
   'flex min-h-20 flex-col items-center justify-center gap-1.5 border-b border-border p-2 text-ink transition-colors hover:bg-surface-2 active:bg-surface'
 
 /**
+ * The menu's entrance, after Uppercut's: the panel slides in, then its
+ * contents rise into place one after another, top to bottom. `step` is the
+ * item's place in that order. Timed a touch quicker than theirs (rows about
+ * 50ms apart, starting some 300ms in): 45ms apart, from 100ms, as the panel
+ * all but lands. Reduced motion shows everything at once.
+ */
+const ENTER = 'animate-menu-item-in motion-reduce:animate-none'
+const ENTER_AFTER_MS = 100
+const ENTER_STEP_MS = 45
+
+function enter(step: number): { className: string; style: CSSProperties } {
+  return { className: ENTER, style: { animationDelay: `${ENTER_AFTER_MS + step * ENTER_STEP_MS}ms` } }
+}
+
+/** A category's turn when the list opens: quicker, from the moment it opens. */
+function enterSub(index: number): CSSProperties {
+  return { animationDelay: `${index * 30}ms` }
+}
+
+/**
  * The site menu: a burger in the header that opens a panel from the left.
  * Big rows for where to go (the catalogue, which opens in place onto its
  * categories; booking; the staff's way in to admin), then the shop's two
@@ -112,29 +132,44 @@ export function NavDrawer() {
       >
         <SheetHeader>
           <SheetTitle className="sr-only">Цэс</SheetTitle>
-          <Logo className="h-4.5 w-auto text-ink" />
+          <span {...enter(0)}>
+            <Logo className="block h-4.5 w-auto text-ink" />
+          </span>
+          {/* The ✕ spins in as the panel lands, and turns a quarter on hover. */}
           <SheetClose asChild>
-            <button type="button" className={CLOSE} aria-label="Хаах">
+            <button
+              type="button"
+              className={cn(CLOSE, 'animate-close-in motion-reduce:animate-none')}
+              style={{ animationDelay: `${ENTER_AFTER_MS}ms` }}
+              aria-label="Хаах"
+            >
               <CloseIcon />
             </button>
           </SheetClose>
         </SheetHeader>
 
         <div className="flex-auto overflow-y-auto overscroll-contain">
-          <MenuPhoto />
+          <div {...enter(1)}>
+            <MenuPhoto />
+          </div>
           <nav aria-label="Үндсэн цэс" className="px-(--gutter) pt-4">
-            <ProductsRow categories={categories} />
-            <NavRow to="/booking">Цаг захиалах</NavRow>
+            <ProductsRow categories={categories} step={2} />
+            <NavRow to="/booking" step={3}>
+              Цаг захиалах
+            </NavRow>
             {/* The barbers' way in to admin, where the reference has "Log in",
                 and like it the one row with a glyph. */}
-            <NavRow to="/admin/login" icon={<PersonIcon />}>
+            <NavRow to="/admin/login" icon={<PersonIcon />} step={4}>
               Нэвтрэх
             </NavRow>
           </nav>
 
           {/* The contact tiles, flush to the panel's edges as in the
               reference. Two, because the shop has two: no empty networks. */}
-          <div className="mt-8 grid grid-cols-2 divide-x divide-border border-t border-border">
+          <div
+            className={cn('mt-8 grid grid-cols-2 divide-x divide-border border-t border-border', ENTER)}
+            style={enter(5).style}
+          >
             <a className={TILE} href={SHOP.instagramUrl} target="_blank" rel="noreferrer">
               <InstagramIcon />
               <span className="text-xs text-muted-foreground">Instagram</span>
@@ -176,10 +211,20 @@ function MenuPhoto() {
 }
 
 /** A plain row: a link that also closes the menu. */
-function NavRow({ to, icon, children }: { to: '/booking' | '/admin/login'; icon?: ReactNode; children: ReactNode }) {
+function NavRow({
+  to,
+  icon,
+  step,
+  children,
+}: {
+  to: '/booking' | '/admin/login'
+  icon?: ReactNode
+  step: number
+  children: ReactNode
+}) {
   return (
     <SheetClose asChild>
-      <Link to={to} className={ROW} activeOptions={{ exact: true }}>
+      <Link to={to} className={cn(ROW, ENTER)} style={enter(step).style} activeOptions={{ exact: true }}>
         {icon && <span className="flex w-5 flex-none justify-center">{icon}</span>}
         {children}
       </Link>
@@ -193,12 +238,12 @@ function NavRow({ to, icon, children }: { to: '/booking' | '/admin/login'; icon?
  * the whole catalogue first. A button, not a link: the first entry under it
  * is the link to the catalogue.
  */
-function ProductsRow({ categories }: { categories: Category[] | null | 'failed' }) {
+function ProductsRow({ categories, step }: { categories: Category[] | null | 'failed'; step: number }) {
   const [expanded, setExpanded] = useState(false)
   const listId = useId()
 
   return (
-    <div className={cn('border-b border-border', expanded && 'pb-4')}>
+    <div className={cn('border-b border-border', expanded && 'pb-4', ENTER)} style={enter(step).style}>
       <button
         type="button"
         className={cn(ROW, 'border-b-0')}
@@ -213,8 +258,10 @@ function ProductsRow({ categories }: { categories: Category[] | null | 'failed' 
           </span>
         </span>
       </button>
+      {/* Each category rises in on its own turn every time the list opens:
+          an animation restarts when its element is shown again. */}
       <ul id={listId} hidden={!expanded} className="m-0 ml-0.5 list-none border-l border-ink py-0 pr-0 pl-7">
-        <li>
+        <li className={ENTER} style={enterSub(0)}>
           <SheetClose asChild>
             <Link to="/products" search={{}} className={SUB_ROW} activeOptions={{ exact: true, includeSearch: true }}>
               Бүх бүтээгдэхүүн
@@ -224,8 +271,8 @@ function ProductsRow({ categories }: { categories: Category[] | null | 'failed' 
         {categories === null && <li className={cn(SUB_ROW, 'text-faint')}>Ачааллаж байна…</li>}
         {categories === 'failed' && <li className={cn(SUB_ROW, 'text-faint')}>Ангиллыг ачаалж чадсангүй</li>}
         {Array.isArray(categories) &&
-          categories.map((category) => (
-            <li key={category.slug}>
+          categories.map((category, index) => (
+            <li key={category.slug} className={ENTER} style={enterSub(index + 1)}>
               <SheetClose asChild>
                 <Link
                   to="/products"
@@ -263,27 +310,40 @@ function PhoneTile() {
 }
 
 /**
- * The burger: the bare glyph in a 44px tap target, at the header's left
- * edge. Pulled left by the space around the drawn bars, so the bars, not
- * the button, line up with the page's gutter.
+ * The burger: three bars in a 44px tap target, at the header's left edge,
+ * pulled left by the space around them so the bars, not the button, line
+ * up with the page's gutter. On hover (or a press, on a phone) the lower
+ * two shorten from the right, one after the other: a nudge that it opens
+ * something.
  */
 const BURGER =
-  'relative -ml-2.5 inline-flex size-11 flex-none items-center justify-center rounded-md p-0 text-ink active:bg-surface aria-expanded:bg-surface'
+  'group relative -ml-2.5 inline-flex size-11 flex-none flex-col items-start justify-center gap-1.5 rounded-md p-0 pl-2.5 text-ink active:bg-surface aria-expanded:bg-surface'
 
-/** The close button: a 44px touch target, as the cart's is. */
-const CLOSE = 'inline-flex size-11 items-center justify-center rounded-md p-0 active:bg-surface'
+const BAR = 'block h-0.5 w-5.5 origin-left bg-current transition-transform duration-300 ease-out-expo motion-reduce:transition-none'
 
 function BurgerIcon() {
   return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="square" aria-hidden>
-      <path d="M3 6h18M3 12h18M3 18h18" />
-    </svg>
+    <>
+      <span className={BAR} aria-hidden />
+      <span className={cn(BAR, 'group-hover:scale-x-70 group-active:scale-x-70')} aria-hidden />
+      <span className={cn(BAR, 'delay-75 group-hover:scale-x-45 group-active:scale-x-45')} aria-hidden />
+    </>
   )
 }
 
+/** The close button: a 44px touch target, as the cart's is. */
+const CLOSE = 'group inline-flex size-11 items-center justify-center rounded-md p-0 active:bg-surface'
+
 function CloseIcon() {
   return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden>
+    <svg
+      className="transition-transform duration-300 ease-out-expo group-hover:rotate-90 motion-reduce:transition-none"
+      width="22"
+      height="22"
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden
+    >
       <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
     </svg>
   )

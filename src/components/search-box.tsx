@@ -189,7 +189,7 @@ function nextHighlight(index: number, step: 1 | -1, count: number): number {
 
 /**
  * The field: a plain one, ink on focus. Red is kept for the booking button
- * alone, so search does not compete with it. Header and phone bar alike.
+ * alone, so search does not compete with it.
  * Safari draws its own clear button on type=search; the × below is ours.
  *
  * The input itself, as an ARIA combobox over the panel's listbox, plus the

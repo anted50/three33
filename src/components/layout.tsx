@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { Link, useLoaderData } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { Logo } from "./logo";
-import { SearchBox } from "./search-box";
 import { useCartDrawer } from "./cart-drawer";
 import { NavDrawer } from "./nav-drawer";
 import { PhoneCopy } from "./phone-copy";
@@ -50,40 +49,37 @@ export function Header() {
 
   return (
     <header data-site-header className="sticky top-0 z-20 border-b border-border bg-white/92 backdrop-blur-sm backdrop-saturate-180">
-      <div className={cn(WRAP, "flex h-(--header-bar) items-center justify-between gap-3")}>
-        {/*
-          The burger and the mark, together at the left. The menu holds the
-          catalogue and its categories, so the header no longer carries a
-          products link of its own: booking and the cart stay, as the two
-          things worth one tap from anywhere.
-        */}
-        <div className="flex items-center gap-1.5">
+      {/*
+        Three columns: the burger, the mark in the middle, booking and the
+        cart. The outer two share what is left equally, so the mark sits at
+        the true centre whatever their widths. The menu holds the catalogue
+        and its categories, so the header carries no products link of its
+        own, and search lives under the breadcrumbs: booking and the cart
+        stay, as the two things worth one tap from anywhere.
+      */}
+      <div className={cn(WRAP, "grid h-(--header-bar) grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3")}>
+        <div className="flex items-center">
           <NavDrawer />
-          {/*
-            The mark carries no wordmark, so the shop's name has to come from the
-            accessible name instead — without it the only link to the shop's home
-            announces as "link" and the site loses its name in the a11y tree, in
-            search results' link context, and to anyone with images off.
-          */}
-          <Link to="/" className="inline-flex min-h-11 items-center" aria-label="Three33 Barber, нүүр">
-            {/* Height-driven: the mark is 1064x334, so width follows from the
-                height. currentColor is what lets the same component sit on a
-                white header and a dark band. */}
-            <Logo className="h-4.5 w-auto text-ink" />
-          </Link>
         </div>
-
-        {/* Inline field, desktop only. Phones search from the products page. */}
-        <div className="hidden lg:mx-auto lg:block lg:max-w-95 lg:flex-1">
-          <SearchBox compact />
-        </div>
+        {/*
+          The mark carries no wordmark, so the shop's name has to come from the
+          accessible name instead — without it the only link to the shop's home
+          announces as "link" and the site loses its name in the a11y tree, in
+          search results' link context, and to anyone with images off.
+        */}
+        <Link to="/" className="inline-flex min-h-11 items-center" aria-label="Three33 Barber, нүүр">
+          {/* Height-driven: the mark is 1064x334, so width follows from the
+              height. currentColor is what lets the same component sit on a
+              white header and a dark band. */}
+          <Logo className="h-4.5 w-auto text-ink lg:h-5.5" />
+        </Link>
 
         {/*
           Left to right: booking, then the cart. Booking is the one red
           control (a red outline), so it leads. On a phone it is a square
           with scissors; from 900px it spells out "Цаг захиалах" instead.
         */}
-        <div className="flex items-center gap-1">
+        <div className="flex items-center justify-end gap-1">
           <Link
             to="/booking"
             className="mr-1 inline-flex min-h-10 w-10 items-center justify-center rounded-md border border-brand p-0 text-xs font-semibold tracking-wider whitespace-nowrap text-brand uppercase hover:bg-brand-tint data-[status=active]:bg-brand-tint lg:mr-2 lg:w-auto lg:px-3"

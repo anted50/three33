@@ -197,3 +197,26 @@ The product packshots come from the client's Product Bible PDF.
 display, and applies their separate transparency masks.
 `scripts/map-brand-images.mjs` copies each one to
 `public/products/<slug>.webp`.
+
+### The brand's product portfolio
+
+Everything else the brand shows for a product lives in the database, not in
+the code: gallery photos and videos, the card hover (the hairstyle tile, or
+Monster Hold's swatch), before/after pairs, the "Styled using" cards, the
+feature icons, the "What is …?" explainer, and the description, details,
+how-to-use and ingredients tabs. They are in `product_media` and
+`product_content`, as URLs on the brand's Shopify CDN. Nothing is downloaded.
+
+1. `scripts/brand-portfolio/extract.browser.js` reads the brand's product
+   pages. It runs in a browser on their site, because their store rate-limits
+   scripts; its header says how. It saves one snapshot per store to
+   `scripts/brand-portfolio/pages/`.
+2. `npm run portfolio:build` decides what each of our products gets and
+   checks that every URL answers. It writes `data/product-portfolio.json`.
+   Which brand page backs which product is set in `PLAN` in `build.ts`.
+3. `npm run portfolio:import` (or with `-- --staging` / `-- --remote`)
+   replaces those rows for every product in the file. It leaves
+   `product_images`, the admin's packshots, alone.
+
+When a brand URL stops working (they re-upload a photo), take a new
+snapshot and run steps 2 and 3 again.

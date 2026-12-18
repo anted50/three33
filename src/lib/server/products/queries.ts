@@ -7,10 +7,13 @@ import {
   orderItems,
   orders,
   productImages,
+  productContent,
+  productMedia,
   productVariants,
   products,
 } from '~/db/schema'
 import { assert } from '~/lib/assert'
+import { toPortfolio } from './portfolio'
 
 /**
  * Read-only catalogue queries. Every one takes a zod-validated input, per
@@ -51,6 +54,8 @@ const CATALOGUE_ROWS_MAX = 1_000
  */
 const PRODUCT_VARIANTS_MAX = 100
 const PRODUCT_IMAGES_MAX = 50
+/** The richest brand page today has 23 media and 15 content rows. */
+const PORTFOLIO_ROWS_MAX = 200
 
 /** How many products the empty cart suggests. */
 const CART_SUGGESTION_LIMIT = 4
@@ -75,6 +80,8 @@ export interface ProductCard {
   totalStock: number
   variantCount: number
   imageUrl: string | null
+  /** The brand's card hover (hairstyle tile or swatch), from product_media; null for most non-stylers. */
+  hoverImageUrl: string | null
 }
 
 export const listCategories = createServerFn({ method: 'GET' }).handler(
@@ -111,6 +118,19 @@ const firstImageUrl = sql<string | null>`(
 )`
 
 /**
+ * The image a card fades to under the pointer, imported from the brand with
+ * the rest of the portfolio. A subquery for the same reason as firstImageUrl.
+ */
+const hoverImageUrl = sql<string | null>`(
+  select ${productMedia.url}
+  from ${productMedia}
+  where ${productMedia.productId} = ${products.id}
+    and ${productMedia.role} = 'hover'
+  order by ${productMedia.sortOrder}
+  limit 1
+)`
+
+/**
  * One row per active product with at least one active variant: what a
  * catalogue card shows, plus the id (for search) and the category slug (for
  * grouping). The inner join is what drops products with nothing to sell.
@@ -127,6 +147,7 @@ function selectListingRows(options: { categorySlug: string | null; newestFirst: 
       variantCount: sql<number>`count(${productVariants.id})`,
       size: sql<string | null>`min(${productVariants.size})`,
       imageUrl: firstImageUrl,
+      hoverImageUrl,
     })
     .from(products)
     .innerJoin(
@@ -168,6 +189,7 @@ interface ListingRow {
   variantCount: number
   size: string | null
   imageUrl: string | null
+  hoverImageUrl: string | null
 }
 
 /** A grouped listing row as the catalogue card shows it. */
@@ -187,6 +209,7 @@ function toProductCard(row: ListingRow): ProductCard {
     totalStock: row.totalStock,
     variantCount: row.variantCount,
     imageUrl: row.imageUrl,
+    hoverImageUrl: row.hoverImageUrl,
   }
 }
 
@@ -445,7 +468,7 @@ export const getProduct = createServerFn({ method: 'GET' })
     if (!product) return null
     assert(product.slug === data.slug, 'the product read is the one asked for')
 
-    const [variants, images] = await Promise.all([
+    const [variants, images, media, content] = await Promise.all([
       db
         .select({
           id: productVariants.id,
@@ -470,9 +493,42 @@ export const getProduct = createServerFn({ method: 'GET' })
         .where(eq(productImages.productId, product.id))
         .orderBy(asc(productImages.sortOrder))
         .limit(PRODUCT_IMAGES_MAX),
+      db
+        .select({
+          id: productMedia.id,
+          role: productMedia.role,
+          kind: productMedia.kind,
+          url: productMedia.url,
+          posterUrl: productMedia.posterUrl,
+          alt: productMedia.alt,
+          width: productMedia.width,
+          height: productMedia.height,
+          viewport: productMedia.viewport,
+          sortOrder: productMedia.sortOrder,
+        })
+        .from(productMedia)
+        .where(eq(productMedia.productId, product.id))
+        .limit(PORTFOLIO_ROWS_MAX),
+      db
+        .select({
+          kind: productContent.kind,
+          title: productContent.title,
+          bodyHtml: productContent.bodyHtml,
+          iconSvg: productContent.iconSvg,
+          mediaId: productContent.mediaId,
+          linkUrl: productContent.linkUrl,
+          sortOrder: productContent.sortOrder,
+        })
+        .from(productContent)
+        // English only until a translation is imported beside it.
+        .where(and(eq(productContent.productId, product.id), eq(productContent.locale, 'en')))
+        .limit(PORTFOLIO_ROWS_MAX),
     ])
+    if (media.length === PORTFOLIO_ROWS_MAX || content.length === PORTFOLIO_ROWS_MAX) {
+      console.error(`[products] ${product.slug} hit PORTFOLIO_ROWS_MAX (${PORTFOLIO_ROWS_MAX}); its portfolio is cut short`)
+    }
 
     // The id is internal; the browser gets slugs and variant ids only.
     const { id: _id, ...rest } = product
-    return { ...rest, variants, images }
+    return { ...rest, variants, images, portfolio: toPortfolio(media, content) }
   })

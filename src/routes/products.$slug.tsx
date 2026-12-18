@@ -22,6 +22,7 @@ import { Alert } from '~/components/ui/alert'
 import { Button } from '~/components/ui/button'
 import { PortfolioSections, PortfolioTabs, sectionTitleClass } from '~/components/product-portfolio'
 import { cdnImageUrl, cdnSrcSet } from '~/lib/cdn-image'
+import { type GalleryItem, mergeGallery } from '~/lib/product-gallery'
 import { cn } from '~/lib/utils'
 import { formatMnt } from '~/lib/money'
 import { toDescriptionHtml } from '~/lib/product-description'
@@ -190,19 +191,10 @@ function ProductCrumbs({ product }: { product: Product }) {
   )
 }
 
-type GalleryItem =
-  | { kind: 'image'; url: string; alt: string | null }
-  | { kind: 'video'; url: string; posterUrl: string; alt: string | null }
-
-/**
- * Our packshots first, then the brand's gallery: its headshots, hairstyle
- * tiles, videos and pack angles. The brand's first photo is its own packshot,
- * so it is left out when we have ours.
- */
+/** Our photos, then the brand's, without repeats: see lib/product-gallery. */
 function galleryItemsOf(product: Product): GalleryItem[] {
   const ours: GalleryItem[] = product.images.map((image) => ({ kind: 'image', url: image.url, alt: image.alt }))
-  const brand = ours.length > 0 ? product.portfolio.gallery.slice(1) : product.portfolio.gallery
-  return [...ours, ...brand]
+  return mergeGallery(ours, product.portfolio.gallery)
 }
 
 /** The main photo is at most half of a 1280px page, so 1400px covers 2x screens. */

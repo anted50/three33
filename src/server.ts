@@ -1,5 +1,6 @@
 import handler from '@tanstack/react-start/server-entry'
 import { ApiError } from '~/lib/server/api/errors'
+import { canonicalOriginRedirect } from '~/lib/server/canonical-origin'
 import { healthResponse } from '~/lib/server/health'
 import { retiredPathRedirect } from '~/lib/server/retired-paths'
 import { type JobName, runJob } from '~/lib/server/jobs'
@@ -25,18 +26,6 @@ const CRON_JOBS: Record<string, JobName[]> = {
   '*/5 * * * *': ['booking-sweep', 'booking-reminders'],
   '7 * * * *': ['reconcile'],
   '17 19 * * *': ['cleanup'],
-}
-
-/**
- * www.three33barber.com is attached to the Worker only to send people on:
- * one canonical address keeps cookies, QPay callbacks and search results on
- * a single host. Permanent, keeping the path and query.
- */
-function wwwToApex(request: Request): Response | null {
-  const url = new URL(request.url)
-  if (!url.hostname.startsWith('www.')) return null
-  url.hostname = url.hostname.slice(4)
-  return Response.redirect(url.toString(), 301)
 }
 
 async function runScheduled(cron: string): Promise<void> {
@@ -79,12 +68,16 @@ export default {
   // Not `fetch: handler.fetch` — its second parameter is TanStack's request
   // options, and Workers would pass `env` there. Bindings are read through
   // process.env (nodejs_compat) instead.
-  // Status checks first, ahead of even the www redirect: a probe must get
-  // its 200 from any hostname, never a Location header (health.ts).
-  // Retired addresses (retired-paths.ts) after it, so www.…/shop goes to the
-  // apex first and then home: two hops, but each rule stays one line.
+  // Status checks first, ahead of even the HTTPS and www redirect: a probe
+  // must get its 200 from any scheme and hostname, never a Location header
+  // (health.ts). Retired addresses (retired-paths.ts) after it, so
+  // http://www.…/shop goes to https://apex/shop first and then home: two
+  // hops, but each rule stays one line.
   fetch: (request) =>
-    healthResponse(request) ?? wwwToApex(request) ?? retiredPathRedirect(request) ?? handler.fetch(request),
+    healthResponse(request) ??
+    canonicalOriginRedirect(request) ??
+    retiredPathRedirect(request) ??
+    handler.fetch(request),
 
   async scheduled(controller, _env, ctx) {
     ctx.waitUntil(runScheduled(controller.cron))

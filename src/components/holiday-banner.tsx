@@ -1,5 +1,3 @@
-import { Logo } from './logo'
-
 /**
  * Seasonal: the holiday banner at the top of /products. To take it down,
  * delete this file and its one <HolidayBanner /> in routes/products.index.tsx.
@@ -13,6 +11,14 @@ import { Logo } from './logo'
  */
 const SRC = 'https://uppercutdeluxe.com/cdn/shop/files/UD-BundlesGifting-Banner-1600.webp?v=1793574461'
 const WIDTHS = [800, 1200, 1600] as const
+
+/**
+ * Uppercut Deluxe's wordmark, the one in their own site header, from the same
+ * CDN. A red badge with white type, so it reads on the dark scrim as it is.
+ * 520x196 is the source's own size; the widths cover its 1x and 2x renders.
+ */
+const LOGO_SRC = 'https://uppercutdeluxe.com/cdn/shop/files/UCDLogo-Web.png?v=1666331609'
+const LOGO_WIDTHS = [160, 320, 520] as const
 
 /**
  * Full bleed under the site header, above the breadcrumbs. The photo is
@@ -40,7 +46,17 @@ export function HolidayBanner() {
       <div className="absolute inset-0 -z-10 bg-radial from-night/45 to-transparent to-70%" aria-hidden />
 
       <div className="flex flex-col items-center gap-4 px-(--gutter) text-center text-white lg:gap-6">
-        <Logo className="h-5 w-auto sm:h-6 lg:h-8" />
+        <img
+          src={`${LOGO_SRC}&width=320`}
+          srcSet={LOGO_WIDTHS.map((w) => `${LOGO_SRC}&width=${w} ${w}w`).join(', ')}
+          sizes="(min-width: 1024px) 208px, (min-width: 640px) 160px, 128px"
+          width={520}
+          height={196}
+          alt="Uppercut Deluxe"
+          className="h-auto w-32 sm:w-40 lg:w-52"
+          decoding="async"
+          referrerPolicy="no-referrer"
+        />
         <p className="font-display text-7xl leading-none font-bold tracking-wide uppercase sm:text-9xl lg:text-10xl">
           Holiday Cheers
         </p>

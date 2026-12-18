@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import type { z } from 'zod'
 import { atomic } from '~/db/atomic'
 import { db } from '~/db'
-import { categories, orderItems, orders, productImages, productVariants, products } from '~/db/schema'
+import { categories, orderItems, orders, productImages, productMedia, productVariants, products } from '~/db/schema'
 
 /**
  * The storefront's catalogue reads on a real local D1: what the listing,
@@ -79,6 +79,11 @@ beforeAll(async () => {
       { productId: pomade.id, url: '/products/pomade-2.png', sortOrder: 2 },
       { productId: pomade.id, url: '/products/pomade-1.png', sortOrder: 1 },
     ]),
+    // A gallery row sorts before the hover, so the card must pick by role, not order.
+    db.insert(productMedia).values([
+      { productId: pomade.id, role: 'gallery', url: 'https://cdn.example/pomade-gallery.jpg', sortOrder: 0, sourceUrl: 'https://brand.example/pomade' },
+      { productId: pomade.id, role: 'hover', url: 'https://cdn.example/pomade-tile.webp', viewport: 'desktop', sortOrder: 0, sourceUrl: 'https://brand.example/pomade' },
+    ]),
     db.insert(orders).values({
       id: orderId,
       orderNo: 'Q-1',
@@ -110,8 +115,9 @@ describe('listProducts', () => {
       totalStock: 5,
       variantCount: 2,
       imageUrl: '/products/pomade-1.png',
+      hoverImageUrl: 'https://cdn.example/pomade-tile.webp',
     })
-    expect(cards[1]).toMatchObject({ slug: 'clay', size: '80g', variantCount: 1, totalStock: 0, imageUrl: null })
+    expect(cards[1]).toMatchObject({ slug: 'clay', size: '80g', variantCount: 1, totalStock: 0, imageUrl: null, hoverImageUrl: null })
   })
 
   it('sorts newest first and by units sold, keeping catalogue order for ties', async () => {

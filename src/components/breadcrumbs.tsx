@@ -25,8 +25,11 @@ const KEPT_ON_PHONE = 2;
  * `trail` holds the links, in order from the home page. `current` is the
  * page's own name.
  *
- * The catalogue search bar comes with it: under the trail on a phone,
- * beside it at the right from 900px (the header has no field). On a phone
+ * The catalogue search bar comes with it on the listing (`withSearch`):
+ * under the trail on a phone, beside it at the right from 900px (the header
+ * has no field). A product page leaves it out: someone looking at one
+ * product is past searching, and on a phone the field pushed the photo a
+ * whole row down. On a phone
  * the trail stays on one line: steps past KEPT_ON_PHONE fold into
  * "…" (as shadcn's collapsed breadcrumb does), and a long current name is
  * cut with an ellipsis.
@@ -37,9 +40,12 @@ const KEPT_ON_PHONE = 2;
 export function Breadcrumbs({
   trail,
   current,
+  withSearch,
 }: {
   trail: ReactNode[];
   current: ReactNode;
+  /** Required, so each page says whether it wants the catalogue search. */
+  withSearch: boolean;
 }) {
   const folds = trail.length > KEPT_ON_PHONE;
 
@@ -77,9 +83,11 @@ export function Breadcrumbs({
       </Breadcrumb>
       {/* Under the trail, full width, on a phone; from 900px in the
         trail's row, at the right, so it costs no row of its own. */}
-      <div className="-mt-1 mb-5 lg:my-0 lg:w-95 lg:flex-none">
-        <SearchBox />
-      </div>
+      {withSearch && (
+        <div className="-mt-1 mb-5 lg:my-0 lg:w-95 lg:flex-none">
+          <SearchBox />
+        </div>
+      )}
     </div>
   );
 }

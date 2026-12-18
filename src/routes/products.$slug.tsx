@@ -20,6 +20,8 @@ import {
 } from '~/components/product-card'
 import { Alert } from '~/components/ui/alert'
 import { Button } from '~/components/ui/button'
+import { PortfolioSections, PortfolioTabs, sectionTitleClass } from '~/components/product-portfolio'
+import { cdnImageUrl, cdnSrcSet } from '~/lib/cdn-image'
 import { cn } from '~/lib/utils'
 import { formatMnt } from '~/lib/money'
 import { toDescriptionHtml } from '~/lib/product-description'
@@ -132,6 +134,8 @@ function ProductPage({ product }: { product: Product }) {
           )}
         </div>
 
+        <PortfolioSections portfolio={product.portfolio} name={product.name} />
+
         <section className="border-t border-border pt-8">
           <Button asChild variant="outline" className="w-auto gap-2.5">
             <Link to="/products">
@@ -146,7 +150,7 @@ function ProductPage({ product }: { product: Product }) {
                   red rule under it makes it read as the head of what follows
                   rather than one more line above the grid. */}
               <div className="flex items-baseline justify-between gap-3 pt-10 pb-4.5 lg:pt-16 lg:pb-7">
-                <h2 className="text-4xl tracking-tight after:mt-3 after:block after:h-0.75 after:w-10 after:bg-brand after:content-[''] lg:text-6xl lg:after:mt-4 lg:after:w-12">
+                <h2 className={sectionTitleClass}>
                   Recommended
                 </h2>
               </div>
@@ -166,6 +170,7 @@ function ProductPage({ product }: { product: Product }) {
 function ProductCrumbs({ product }: { product: Product }) {
   return (
     <Breadcrumbs
+      withSearch={false}
       trail={[
         <Link to="/">Нүүр</Link>,
         <Link to="/products">Бүтээгдэхүүн</Link>,
@@ -185,45 +190,96 @@ function ProductCrumbs({ product }: { product: Product }) {
   )
 }
 
+type GalleryItem =
+  | { kind: 'image'; url: string; alt: string | null }
+  | { kind: 'video'; url: string; posterUrl: string; alt: string | null }
+
 /**
- * The gallery is product-wide: every uploaded image is browsable, and picking
- * a size never swaps the photo out from under you.
+ * Our packshots first, then the brand's gallery: its headshots, hairstyle
+ * tiles, videos and pack angles. The brand's first photo is its own packshot,
+ * so it is left out when we have ours.
+ */
+function galleryItemsOf(product: Product): GalleryItem[] {
+  const ours: GalleryItem[] = product.images.map((image) => ({ kind: 'image', url: image.url, alt: image.alt }))
+  const brand = ours.length > 0 ? product.portfolio.gallery.slice(1) : product.portfolio.gallery
+  return [...ours, ...brand]
+}
+
+/** The main photo is at most half of a 1280px page, so 1400px covers 2x screens. */
+const GALLERY_WIDTHS_PX = [600, 1000, 1400] as const
+const GALLERY_THUMB_WIDTH_PX = 160
+
+/**
+ * The gallery is product-wide: every image is browsable, and picking a size
+ * never swaps the photo out from under you.
  */
 function ProductGallery({ product }: { product: Product }) {
-  const [imageIndex, setImageIndex] = useState(0)
-  const activeImage = product.images[imageIndex] ?? product.images[0]
+  const items = galleryItemsOf(product)
+  const [itemIndex, setItemIndex] = useState(0)
+  const active = items[itemIndex] ?? items[0]
 
   return (
     <div className="mb-5 lg:mb-0">
       <div className="grid aspect-square place-items-center overflow-hidden rounded-lg bg-surface">
-        {activeImage ? (
-          <img
-            src={activeImage.url}
-            alt={activeImage.alt ?? product.name}
+        {active === undefined ? (
+          <ImagePlaceholder name={product.name} />
+        ) : active.kind === 'video' ? (
+          // Only rendered once picked, so nothing of the video loads before
+          // that; picking it is the request to play.
+          <video
+            key={active.url}
+            src={active.url}
+            poster={cdnImageUrl(active.posterUrl, 1000)}
+            aria-label={active.alt ?? product.name}
+            controls
+            autoPlay
+            muted
+            loop
+            playsInline
+            preload="none"
             className="size-full object-contain"
           />
         ) : (
-          <ImagePlaceholder name={product.name} />
+          <img
+            key={active.url}
+            src={cdnImageUrl(active.url, 1000)}
+            srcSet={cdnSrcSet(active.url, GALLERY_WIDTHS_PX)}
+            sizes="(min-width: 1024px) 50vw, 100vw"
+            alt={active.alt ?? product.name}
+            className="size-full object-contain"
+          />
         )}
       </div>
 
       {/* Thumbs scroll sideways on narrow screens rather than wrapping into a
           tall block that pushes the price below the fold. */}
-      {product.images.length > 1 && (
+      {items.length > 1 && (
         <div className="mt-2.5 flex gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {product.images.map((image, index) => (
+          {items.map((item, index) => (
             <button
-              key={`${image.url}-${index}`}
+              key={`${item.url}-${index}`}
               type="button"
               className={cn(
-                'aspect-square w-16 flex-none overflow-hidden rounded-md border border-transparent bg-surface p-0 transition duration-200 hover:opacity-100',
-                index === imageIndex ? 'border-ink opacity-100' : 'opacity-65',
+                'relative aspect-square w-16 flex-none overflow-hidden rounded-md border border-transparent bg-surface p-0 transition duration-200 hover:opacity-100',
+                index === itemIndex ? 'border-ink opacity-100' : 'opacity-65',
               )}
-              data-active={index === imageIndex}
-              aria-label={`Зураг ${index + 1}`}
-              onClick={() => setImageIndex(index)}
+              data-active={index === itemIndex}
+              aria-label={item.kind === 'video' ? `Видео ${index + 1}` : `Зураг ${index + 1}`}
+              onClick={() => setItemIndex(index)}
             >
-              <img src={image.url} alt={image.alt ?? ''} loading="lazy" className="size-full object-contain" />
+              <img
+                src={cdnImageUrl(item.kind === 'video' ? item.posterUrl : item.url, GALLERY_THUMB_WIDTH_PX)}
+                alt=""
+                loading="lazy"
+                className={cn('size-full', item.kind === 'video' ? 'object-cover' : 'object-contain')}
+              />
+              {item.kind === 'video' && (
+                <span aria-hidden className="absolute inset-0 grid place-items-center bg-ink/25 text-white">
+                  <svg viewBox="0 0 24 24" className="size-6 drop-shadow" fill="currentColor">
+                    <path d="M8 5.5v13l11-6.5z" />
+                  </svg>
+                </span>
+              )}
             </button>
           ))}
         </div>
@@ -299,6 +355,8 @@ function BuyBox({
       />
 
       <AddToCart product={product} variant={variant} qty={qty} soldOut={soldOut} />
+
+      <PortfolioTabs tabs={product.portfolio.tabs} />
     </div>
   )
 }

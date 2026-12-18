@@ -15,6 +15,7 @@ import {
   AddBookingDialog,
   AppointmentBadge,
   BookingLoadFailed,
+  NewBookingToast,
   RescheduleDialog,
   SourceBadge,
   bookingErrorText,
@@ -25,6 +26,7 @@ import {
   sideButtonClass,
   sideOkClass,
   sidePanelClass,
+  useNewBookings,
 } from '~/components/admin-booking'
 import { Alert } from '~/components/ui/alert'
 import { Button } from '~/components/ui/button'
@@ -129,6 +131,7 @@ function Bookings() {
   const [adding, setAdding] = useState(false)
 
   const selected = appointments.find((a) => a.id === search.id) ?? null
+  const { fresh, dismiss } = useNewBookings(appointments, `${from}|${to}|${show}`)
 
   const setRange = (range: DateRange) => navigate({ search: (prev) => ({ ...prev, ...range, id: undefined }) })
   const setShow = (key: Show) => navigate({ search: (prev) => ({ ...prev, show: key === 'booked' ? undefined : key, id: undefined }) })
@@ -168,6 +171,15 @@ function Bookings() {
           </Card>
         )}
       </div>
+
+      <NewBookingToast
+        fresh={fresh}
+        onDismiss={dismiss}
+        onOpen={(a) => {
+          dismiss()
+          void select(a.id)
+        }}
+      />
 
       {adding && <AddBookingDialog services={services} defaultDate={todayUb()} onClose={() => setAdding(false)} onCreated={showCreated} />}
     </>

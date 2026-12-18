@@ -370,10 +370,10 @@
     -webkit-font-smoothing: antialiased;
   }
 
-  /* The link page is dark to its edges, so what shows past them has to be
-     too: macOS and iOS stretch a page that is scrolled beyond its end, and
-     paint the gap in body's colour. */
-  body:has([data-link-home]) {
+  /* The link page and admin sign-in are dark to their edges, so what shows
+     past them has to be too: macOS and iOS stretch a page that is scrolled
+     beyond its end, and paint the gap in body's colour. */
+  body:has([data-link-home], [data-admin-login]) {
     background: var(--color-ink);
   }
 

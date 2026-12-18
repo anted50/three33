@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { createFileRoute, Link, useNavigate, useRouter } from '@tanstack/react-router'
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { requestAdminLogin, verifyAdminLogin } from '~/lib/server/admin/auth'
 import { clearValidity, localizeValidity } from '~/lib/form-messages'
 import { assert } from '~/lib/assert'
@@ -144,7 +144,6 @@ function CodeStep({
 }) {
     assert(email !== '', 'the code step needs the address the code went to')
     const navigate = useNavigate()
-    const router = useRouter()
     const [error, setError] = useState<string | null>(null)
     const [busy, setBusy] = useState(false)
     // Bumped on every failed attempt and used as the field's key below, so a
@@ -170,8 +169,11 @@ function CodeStep({
                 return
             }
             // Busy stays on: the page is about to leave for the dashboard.
-            await router.invalidate()
-            await navigate({ to: '/admin' })
+            // No router.invalidate() first: it re-ran /admin's session check
+            // while still on this page, which then drew the admin shell around
+            // the sign-in until the navigation landed. The navigation runs that
+            // check itself. Replace, so Back does not return to the sign-in.
+            await navigate({ to: '/admin', replace: true })
         } catch (err) {
             fail(errorMessage(err))
         }

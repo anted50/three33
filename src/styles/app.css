@@ -398,20 +398,6 @@
 }
 
 /*
- * The home hero's desktop scrim: dark under the copy on the left, clearing
- * to the photograph on the right. Four stops, which from/via/to cannot say.
- */
-@utility bg-scrim-side {
-  background-image: linear-gradient(
-    to right,
-    rgb(8 8 9 / 0.95) 0%,
-    rgb(8 8 9 / 0.9) 38%,
-    rgb(8 8 9 / 0.42) 68%,
-    rgb(8 8 9 / 0.06) 100%
-  );
-}
-
-/*
  * The admin schedule's hourly grid lines: one hairline every 48px
  * (--spacing(12)), matching HOUR_PX in admin.schedule.tsx.
  */

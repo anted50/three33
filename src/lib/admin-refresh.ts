@@ -25,7 +25,8 @@ export const REFRESH_RETRY_MS = 5_000
 
 /** A stored value as an interval: anything unknown is the default. */
 export function parseRefreshInterval(raw: string | null): RefreshInterval {
-  if (raw === null) return REFRESH_INTERVAL_DEFAULT
+  // Number('') is 0, which would read a blank value as off.
+  if (raw === null || raw.trim() === '') return REFRESH_INTERVAL_DEFAULT
   const seconds = Number(raw)
   return REFRESH_INTERVALS.find((interval) => interval === seconds) ?? REFRESH_INTERVAL_DEFAULT
 }
@@ -76,18 +77,19 @@ export function isMidEdit(doc: EditProbe): boolean {
 }
 
 /** What the new-booking check reads of an appointment. */
-export type SeenAppointment = { id: string; bookingNo: string; source: 'online' | 'admin'; status: string }
+export type SeenAppointment = { bookingNo: string; source: 'online' | 'admin'; status: string }
 
 /**
- * Customer bookings in `next` that `seen` did not have: what earns the
- * bookings page's "Шинэ захиалга". Counted by booking number, so one booking
- * of several slots is one. The admin's own entries and cancellations are not
- * news.
+ * Customer bookings in `next` whose number `seen` did not have: what earns
+ * the bookings page's "Шинэ захиалга". By booking number, so one booking of
+ * several slots is one, and a slot of a booking already on screen that moves
+ * into the range is not news. The admin's own entries and cancellations are
+ * not news either.
  */
 export function newOnlineBookings(seen: ReadonlySet<string>, next: readonly SeenAppointment[]): string[] {
   const bookingNos = new Set<string>()
   for (const a of next) {
-    if (seen.has(a.id) || a.source !== 'online' || a.status === 'cancelled') continue
+    if (seen.has(a.bookingNo) || a.source !== 'online' || a.status === 'cancelled') continue
     bookingNos.add(a.bookingNo)
   }
   return [...bookingNos]

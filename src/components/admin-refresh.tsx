@@ -61,7 +61,13 @@ export function AdminRefreshProvider({ children }: { children: React.ReactNode }
   const router = useRouter()
   const [interval, setIntervalState] = useState<RefreshInterval>(REFRESH_INTERVAL_DEFAULT)
   const [lastRefreshedAt, setLastRefreshedAt] = useState<number | null>(null)
+  // When a refresh was last asked for (or the page mounted). The timer counts
+  // from the later of this and lastRefreshedAt, so a refresh that never shows
+  // as loading (a loader that answers within one render) or that fails still
+  // moves the next one along.
+  const [lastAskedAt, setLastAskedAt] = useState<number | null>(null)
   const [spinning, setSpinning] = useState(false)
+  const spinTimer = useRef(0)
   const visible = usePageVisible()
   // Hidden since the last automatic refresh was planned: refresh on return.
   const missed = useRef(false)
@@ -72,19 +78,27 @@ export function AdminRefreshProvider({ children }: { children: React.ReactNode }
   const loading = useRouterState({
     select: (state) => state.status === 'pending' || state.matches.some((match) => match.isFetching !== false),
   })
+  // A failed load is not fresh data: the time stays at the last one that came.
+  const loadFailed = useRouterState({ select: (state) => state.matches.some((match) => match.status === 'error') })
+  const loadingRef = useRef(loading)
 
   useEffect(() => {
     // The server renders the default; this device's choice is read here.
     setIntervalState(readInterval())
+    setLastAskedAt(Date.now())
+    return () => window.clearTimeout(spinTimer.current)
   }, [])
 
   useEffect(() => {
-    if (!loading) setLastRefreshedAt(Date.now())
-  }, [loading])
+    loadingRef.current = loading
+    if (!loading && !loadFailed) setLastRefreshedAt(Date.now())
+  }, [loading, loadFailed])
 
   const refresh = useCallback(() => {
+    setLastAskedAt(Date.now())
     setSpinning(true)
-    window.setTimeout(() => setSpinning(false), SPIN_MIN_MS)
+    window.clearTimeout(spinTimer.current)
+    spinTimer.current = window.setTimeout(() => setSpinning(false), SPIN_MIN_MS)
     router.invalidate().catch((error: unknown) => {
       // A loader's own failure shows as the page's errorComponent; this is
       // the router itself failing, which leaves the page as it was.
@@ -102,26 +116,35 @@ export function AdminRefreshProvider({ children }: { children: React.ReactNode }
       missed.current = true
       return
     }
-    if (interval === 0 || lastRefreshedAt === null) return
+    // Off: nothing was missed, and turning it on later counts from now.
+    if (interval === 0) {
+      missed.current = false
+      return
+    }
+    if (lastAskedAt === null) return
 
     let timer = 0
     const tick = () => {
-      // Offline, a refresh would only swap the page for a load error.
-      if (!navigator.onLine || isMidEdit(document)) {
+      // Offline, a refresh would only swap the page for a load error; while
+      // a load is running, it would pile a second one on top.
+      if (!navigator.onLine || loadingRef.current || isMidEdit(document)) {
         timer = window.setTimeout(tick, REFRESH_RETRY_MS)
         return
       }
       refresh()
     }
-    const delay = missed.current ? 0 : refreshDelay(interval, lastRefreshedAt, Date.now())
+    const since = Math.max(lastAskedAt, lastRefreshedAt ?? 0)
+    const delay = missed.current ? 0 : refreshDelay(interval, since, Date.now())
     missed.current = false
     timer = window.setTimeout(tick, delay)
     return () => window.clearTimeout(timer)
-  }, [interval, lastRefreshedAt, refresh, visible])
+  }, [interval, lastAskedAt, lastRefreshedAt, refresh, visible])
 
   return (
     <AdminRefreshContext.Provider
-      value={{ interval, chooseInterval, refresh, refreshing: spinning || loading, lastRefreshedAt }}
+      // Not before mount: the client router is still loading while it
+      // hydrates, and a spinner the server did not draw is a mismatch.
+      value={{ interval, chooseInterval, refresh, refreshing: lastAskedAt !== null && (spinning || loading), lastRefreshedAt }}
     >
       {children}
     </AdminRefreshContext.Provider>

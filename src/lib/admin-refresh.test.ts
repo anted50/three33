@@ -20,6 +20,7 @@ describe('parseRefreshInterval', () => {
     expect(parseRefreshInterval(null)).toBe(REFRESH_INTERVAL_DEFAULT)
     expect(parseRefreshInterval('45')).toBe(REFRESH_INTERVAL_DEFAULT)
     expect(parseRefreshInterval('soon')).toBe(REFRESH_INTERVAL_DEFAULT)
+    expect(parseRefreshInterval('')).toBe(REFRESH_INTERVAL_DEFAULT)
   })
 })
 
@@ -74,8 +75,7 @@ describe('isMidEdit', () => {
 })
 
 describe('newOnlineBookings', () => {
-  const a = (id: string, bookingNo: string, over: Partial<SeenAppointment> = {}): SeenAppointment => ({
-    id,
+  const a = (bookingNo: string, over: Partial<SeenAppointment> = {}): SeenAppointment => ({
     bookingNo,
     source: 'online',
     status: 'booked',
@@ -83,13 +83,13 @@ describe('newOnlineBookings', () => {
   })
 
   it('finds customer bookings it had not seen, one per booking number', () => {
-    const seen = new Set(['1'])
-    const next = [a('1', 'B1'), a('2', 'B2'), a('3', 'B2'), a('4', 'B3')]
+    const seen = new Set(['B1'])
+    const next = [a('B1'), a('B2'), a('B2'), a('B3')]
     expect(newOnlineBookings(seen, next)).toEqual(['B2', 'B3'])
   })
 
   it('leaves out the admin’s own entries and cancellations', () => {
-    const next = [a('1', 'B1', { source: 'admin' }), a('2', 'B2', { status: 'cancelled' })]
+    const next = [a('B1', { source: 'admin' }), a('B2', { status: 'cancelled' })]
     expect(newOnlineBookings(new Set(), next)).toEqual([])
   })
 })

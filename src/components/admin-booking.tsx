@@ -454,25 +454,31 @@ export function RescheduleDialog({
  * the screen, not to the shop. Counted by booking number.
  */
 export function useNewBookings(appointments: Appointment[], viewKey: string): { fresh: Appointment[]; dismiss: () => void } {
-  const seen = useRef<{ viewKey: string; ids: Set<string> } | null>(null)
+  const seen = useRef<{ viewKey: string; bookingNos: Set<string> } | null>(null)
   const [freshNos, setFreshNos] = useState<string[]>([])
 
   useEffect(() => {
     const previous = seen.current
-    const ids = new Set(appointments.map((a) => a.id))
+    const present = new Set(appointments.map((a) => a.bookingNo))
     if (!previous || previous.viewKey !== viewKey) {
-      seen.current = { viewKey, ids }
+      seen.current = { viewKey, bookingNos: present }
       setFreshNos([])
       return
     }
-    const found = newOnlineBookings(previous.ids, appointments)
+    const found = newOnlineBookings(previous.bookingNos, appointments)
     // Kept, not replaced: one that drops out of the list and comes back
     // (moved out of the range and back) is not news.
-    for (const id of ids) previous.ids.add(id)
-    if (found.length > 0) setFreshNos(found)
+    for (const no of present) previous.bookingNos.add(no)
+    // Added to the ones not yet dismissed; one that has left the list goes.
+    setFreshNos((shown) => {
+      const kept = shown.filter((no) => present.has(no))
+      if (found.length === 0 && kept.length === shown.length) return shown
+      return [...kept, ...found]
+    })
   }, [appointments, viewKey])
 
-  const fresh = freshNos.flatMap((no) => appointments.find((a) => a.bookingNo === no) ?? [])
+  // A booking of several slots shows its first one still standing.
+  const fresh = freshNos.flatMap((no) => appointments.find((a) => a.bookingNo === no && a.status !== 'cancelled') ?? [])
   return { fresh, dismiss: () => setFreshNos([]) }
 }
 

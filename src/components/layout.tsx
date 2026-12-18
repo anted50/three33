@@ -56,7 +56,7 @@ export function Header() {
           announces as "link" and the site loses its name in the a11y tree, in
           search results' link context, and to anyone with images off.
         */}
-        <Link to="/shop" className="inline-flex min-h-11 items-center" aria-label="Three33 Barber, нүүр">
+        <Link to="/" className="inline-flex min-h-11 items-center" aria-label="Three33 Barber, нүүр">
           {/* Height-driven: the mark is 1064x334, so width follows from the
               height. currentColor is what lets the same component sit on a
               white header and a dark band. */}
@@ -289,8 +289,8 @@ export function Page({ children }: { children: ReactNode }) {
 
 /**
  * Shown once the visitor is this far down, in screen heights. Under one
- * screen on purpose: the home page only scrolls about one screen in all, and
- * the button should still turn up at its bottom.
+ * screen on purpose: a short page (one product, an empty search) scrolls
+ * about one screen in all, and the button should still turn up at its bottom.
  */
 const BACK_TO_TOP_AFTER_SCREENS = 0.6;
 
@@ -391,8 +391,8 @@ export function BackToTop() {
  * Four tiles: the catalogue. Centred on its viewBox, so the turn into a
  * diamond (see Header) pivots on the middle of the glyph.
  *
- * Exported for the home page's "Бүтээгдэхүүн үзэх" button, which shows it
- * in front of the words so the header's unlabelled icon gets its meaning.
+ * Exported for the link page's "Үсний бүтээгдэхүүн" row, which shows it in
+ * front of the words so the header's unlabelled icon gets its meaning.
  */
 export function ProductsIcon({ className }: { className?: string }) {
   return (

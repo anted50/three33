@@ -9,6 +9,7 @@ import {
   useRouterState,
 } from '@tanstack/react-router'
 import { usePageScrollLock } from '~/lib/scroll-lock'
+import { ConfirmDialog } from '~/components/confirm-dialog'
 import { adminLogout, checkAdminSession } from '~/lib/server/admin/auth'
 import {
   BoxIcon,
@@ -23,6 +24,12 @@ import {
   TagIcon,
   TruckIcon,
 } from '~/components/admin-icons'
+import {
+  AdminRefreshProvider,
+  RefreshBarButton,
+  RefreshControl,
+  RefreshMenuRow,
+} from '~/components/admin-refresh'
 
 /** Where the desktop sidebar's collapsed or open state is kept, per browser. */
 const SIDE_STORAGE_KEY = 'adm-side'
@@ -78,15 +85,15 @@ const SHELL_CLASS =
   'grid min-h-screen grid-cols-1 grid-rows-[auto_1fr] bg-white text-ink [--adm-bar:57px] max-lg:[--gutter:12px] lg:grid-cols-[236px_minmax(0,1fr)] lg:grid-rows-[auto] lg:transition-[grid-template-columns] lg:duration-200 motion-reduce:transition-none adm-collapsed:lg:grid-cols-[64px_minmax(0,1fr)]'
 
 /**
- * Phones: one bar, pinned to the top, with the logo and a burger that names
- * the open section. A grid item sizes to its content by default; min-w-0 is
- * what keeps the nav's full width from stretching the whole admin below
+ * Phones: one bar, pinned to the top, with the logo, the open section's
+ * name, the refresh button and the burger. A grid item sizes to its content
+ * by default; min-w-0 is what keeps the nav's full width from stretching the whole admin below
  * 900px instead of the nav scrolling. From 900px a flex column, whose labels
  * shrink with the column instead of spilling over the page; clip, not
  * hidden, so the sidebar does not become a scroller.
  */
 const SIDE_CLASS =
-  'group/side sticky top-0 z-40 grid pb-0 min-h-14 min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 border-b border-border bg-white px-(--gutter) lg:flex lg:h-screen lg:flex-col lg:items-stretch lg:gap-7 lg:overflow-x-clip lg:border-r lg:border-b-0 lg:py-6.5 adm-collapsed:lg:px-2'
+  'group/side sticky top-0 z-40 grid pb-0 min-h-14 min-w-0 grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-3 border-b border-border bg-white px-(--gutter) lg:flex lg:h-screen lg:flex-col lg:items-stretch lg:gap-7 lg:overflow-x-clip lg:border-r lg:border-b-0 lg:py-6.5 adm-collapsed:lg:px-2'
 
 /**
  * The section nav is the storefront's category rail: plain rows split by
@@ -147,38 +154,43 @@ function AdminShell() {
   if (!isAdmin) return <Outlet />
 
   return (
-    <div className={SHELL_CLASS}>
-      <AdminSidebar
-        menuOpen={menuOpen}
-        onToggleMenu={() => setMenuOpen((open) => !open)}
-        sideCollapsed={sideCollapsed}
-        onToggleSide={toggleSide}
-        adminName={adminName}
-      />
+    <AdminRefreshProvider>
+      <div className={SHELL_CLASS}>
+        <AdminSidebar
+          menuOpen={menuOpen}
+          onToggleMenu={() => setMenuOpen((open) => !open)}
+          sideCollapsed={sideCollapsed}
+          onToggleSide={toggleSide}
+          adminName={adminName}
+        />
 
-      <div className="flex min-w-0 flex-col">
-        {/* Phones: the open tab names the page and sign-out sits by the
-            logo, so the top bar would only repeat them. */}
-        <header className="hidden items-center justify-between gap-4 border-b border-border bg-white px-8 py-4.5 lg:flex">
-          <nav className="flex items-center gap-2.5 text-base text-muted-foreground">
-            <Link to="/admin" className="hover:text-brand">
-              Admin
-            </Link>
-            <span aria-hidden>›</span>
-            {/* The current page in red, as in the storefront's breadcrumbs. */}
-            <strong className="font-semibold text-brand">
-              <Crumb />
-            </strong>
-          </nav>
+        <div className="flex min-w-0 flex-col">
+          {/* Phones: the open tab names the page and sign-out sits by the
+              logo, so the top bar would only repeat them. */}
+          <header className="hidden items-center justify-between gap-4 border-b border-border bg-white px-8 py-4.5 lg:flex">
+            <nav className="flex items-center gap-2.5 text-base text-muted-foreground">
+              <Link to="/admin" className="hover:text-brand">
+                Admin
+              </Link>
+              <span aria-hidden>›</span>
+              {/* The current page in red, as in the storefront's breadcrumbs. */}
+              <strong className="font-semibold text-brand">
+                <Crumb />
+              </strong>
+            </nav>
 
-          <SignOutButton className={SIGNOUT_BAR_CLASS} adminName={adminName} />
-        </header>
+            <div className="flex items-center gap-4">
+              <RefreshControl />
+              <SignOutButton className={SIGNOUT_BAR_CLASS} adminName={adminName} />
+            </div>
+          </header>
 
-        <main className="min-w-0 flex-1 px-(--gutter) pt-5 pb-15 lg:px-8 lg:pt-6.5 lg:pb-20">
-          <Outlet />
-        </main>
+          <main className="min-w-0 flex-1 px-(--gutter) pt-5 pb-15 lg:px-8 lg:pt-6.5 lg:pb-20">
+            <Outlet />
+          </main>
+        </div>
       </div>
-    </div>
+    </AdminRefreshProvider>
   )
 }
 
@@ -309,6 +321,9 @@ function AdminSidebar({
         <Crumb />
       </span>
 
+      {/* Fetch the page's data again; the interval is in the menu. */}
+      <RefreshBarButton />
+
       {/*
         The burger: the bare icon, no frame, turning into an X while the menu
         is open. The button is the full 44px tap target, pulled right by the
@@ -334,6 +349,9 @@ function AdminSidebar({
       >
         <SidebarNav sideCollapsed={sideCollapsed} />
 
+        {/* Phones only; from 900px the control is in the top bar. */}
+        <RefreshMenuRow />
+
         {/* Phones only; from 900px sign-out is in the top bar. */}
         <SignOutButton
           className={SIGNOUT_ROW_CLASS}
@@ -355,7 +373,7 @@ function AdminSidebar({
         </button>
 
         <Link
-          to="/shop"
+          to="/"
           className="flex gap-2 px-(--gutter) py-4 text-sm whitespace-nowrap text-muted-foreground hover:text-brand lg:p-0 adm-collapsed:lg:justify-center"
           title={sideCollapsed ? 'Дэлгүүр рүү' : undefined}
         >
@@ -464,6 +482,9 @@ function SignOutButton({
   const posthog = usePostHog()
   const router = useRouter()
   const [busy, setBusy] = useState(false)
+  // Asked first: the button sits by the refresh control and the burger, and a
+  // stray tap would mean waiting for a new code by email to get back in.
+  const [confirming, setConfirming] = useState(false)
 
   async function signOut() {
     if (busy) return
@@ -473,6 +494,7 @@ function SignOutButton({
     } catch (error) {
       console.error('Admin sign-out failed', error)
       setBusy(false)
+      setConfirming(false)
       // Loud on purpose: a sign-out that quietly did nothing leaves the admin
       // walking away from a shared computer still signed in. The top bar has
       // no room for an inline message, and this failure is rare.
@@ -485,17 +507,32 @@ function SignOutButton({
   }
 
   return (
-    <button
-      type="button"
-      className={className}
-      title={adminName ? `Гарах (${adminName})` : 'Гарах'}
-      aria-label="Гарах"
-      disabled={busy}
-      onClick={() => void signOut()}
-    >
-      <SignOutIcon />
-      {label}
-    </button>
+    <>
+      <button
+        type="button"
+        className={className}
+        title={adminName ? `Гарах (${adminName})` : 'Гарах'}
+        aria-label="Гарах"
+        aria-haspopup="dialog"
+        disabled={busy}
+        onClick={() => setConfirming(true)}
+      >
+        <SignOutIcon />
+        {label}
+      </button>
+
+      {/* Focus starts on "Цуцлах", so a second stray tap or Enter stays in. */}
+      {confirming && (
+        <ConfirmDialog
+          title="Гарах уу?"
+          message="Энэ төхөөрөмжөөс гарна. Дахин нэвтрэхэд и-мэйлээр код ирнэ."
+          confirmLabel="Гарах"
+          busy={busy}
+          onCancel={() => setConfirming(false)}
+          onConfirm={() => void signOut()}
+        />
+      )}
+    </>
   )
 }
 

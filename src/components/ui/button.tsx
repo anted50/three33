@@ -26,9 +26,9 @@ const buttonVariants = cva(
         destructive: 'bg-destructive text-white hover:not-disabled:bg-danger-dark disabled:bg-line-strong',
         brand: 'bg-brand text-white hover:not-disabled:bg-brand-dark disabled:bg-line-strong',
         light: 'bg-white text-foreground hover:not-disabled:bg-border',
-        /* The quiet action on a dark band, beside `light`: `outline` is white,
-           so there it would compete with the primary instead of standing back. */
-        dark: 'border border-ink-line bg-ink-surface text-white hover:not-disabled:bg-ink-line',
+        /* The link page's rows on its dark band: a white frame and white type
+           on the band itself, every row alike. */
+        dark: 'border border-white bg-transparent text-white hover:not-disabled:bg-white/10',
         link: 'h-auto min-h-0 w-auto rounded-none bg-transparent p-0 font-normal tracking-normal underline',
       },
       size: {

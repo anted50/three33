@@ -28,7 +28,9 @@
  * Gmail's mobile apps invert regardless of all of this and cannot be opted
  * out of. What saves the mail there is that Gmail inverts foreground *and*
  * background together, so contrast survives; it is the partial recolouring
- * above that produced unreadable mail.
+ * above that produced unreadable mail. What Gmail does not repaint is images:
+ * the logo carries its own white plate inside the PNG for that (email/logo.ts),
+ * so it is black on white in every client.
  */
 
 /** Applied to anything that paints a light background under dark text. */

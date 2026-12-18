@@ -38,3 +38,9 @@ export function formatDateTime(value: Date | string | number): string {
   const parts = dateParts(value)
   return `${parts.year}.${parts.month}.${parts.day} ${parts.hour}:${parts.minute}`
 }
+
+/** The clock time alone, `21:41`, in Ulaanbaatar time. */
+export function formatTime(value: Date | string | number): string {
+  const parts = dateParts(value)
+  return `${parts.hour}:${parts.minute}`
+}

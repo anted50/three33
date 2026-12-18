@@ -5,8 +5,8 @@ import { db } from '~/db'
 import { categories, orderItems, orders, productImages, productVariants, products } from '~/db/schema'
 
 /**
- * The storefront's catalogue reads on a real local D1: what the home page,
- * the listing, search, the cart drawer and the product page are handed.
+ * The storefront's catalogue reads on a real local D1: what the listing,
+ * search, the cart drawer and the product page are handed.
  *
  * Server functions are stood in for by a builder that parses the input with
  * the function's own zod schema and calls the handler, so what is under test

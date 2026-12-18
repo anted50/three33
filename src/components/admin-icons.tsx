@@ -148,3 +148,15 @@ export function ChevronRightIcon() {
     </svg>
   )
 }
+
+/** Two arcs chasing each other: fetch the page's data again. */
+export function RefreshIcon() {
+  return (
+    <svg {...base}>
+      <path d="M20 11a8 8 0 0 0-14.3-4.9L4 8" />
+      <path d="M4 4v4h4" />
+      <path d="M4 13a8 8 0 0 0 14.3 4.9L20 16" />
+      <path d="M20 20v-4h-4" />
+    </svg>
+  )
+}

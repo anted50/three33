@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useRouter } from '@tanstack/react-router'
 import type { ErrorComponentProps } from '@tanstack/react-router'
 import { BookingApiError } from '~/lib/booking/api'
@@ -6,6 +6,7 @@ import { adminBookingApi, ubInstant } from '~/lib/booking/admin-api'
 import type { AdminService, Appointment, ScheduleDay } from '~/lib/booking/admin-api'
 import { dayTitle, formatDuration, localDateOf, slotTime, todayUb } from '~/lib/booking/calendar'
 import { clearValidity, localizeValidity } from '~/lib/form-messages'
+import { newOnlineBookings } from '~/lib/admin-refresh'
 import { cn } from '~/lib/utils'
 import { COLS, MUTED, STAT_LABEL } from '~/components/admin-bits'
 import { Alert } from '~/components/ui/alert'
@@ -443,5 +444,95 @@ export function RescheduleDialog({
         </DialogFooter>
       </form>
     </BookingDialog>
+  )
+}
+
+/**
+ * Customer bookings that arrived while the page was open: ones a refresh
+ * brought in that the page had not shown before, for the same range and
+ * filter. A new range or filter starts over, since everything in it is new to
+ * the screen, not to the shop. Counted by booking number.
+ *
+ * `reloading` is the route's loader running in the background: a view the
+ * router has cached shows its old data first and the fresh data after, so
+ * what a new view has seen is taken from the fresh data, or everything that
+ * came in meanwhile would read as just arrived.
+ */
+export function useNewBookings(
+  appointments: Appointment[],
+  viewKey: string,
+  reloading: boolean,
+): { fresh: Appointment[]; dismiss: () => void } {
+  const seen = useRef<{ viewKey: string; bookingNos: Set<string> } | null>(null)
+  const [freshNos, setFreshNos] = useState<string[]>([])
+
+  useEffect(() => {
+    const previous = seen.current
+    const present = new Set(appointments.map((a) => a.bookingNo))
+    if (!previous || previous.viewKey !== viewKey) {
+      seen.current = reloading ? null : { viewKey, bookingNos: present }
+      setFreshNos([])
+      return
+    }
+    const found = newOnlineBookings(previous.bookingNos, appointments)
+    // Kept, not replaced: one that drops out of the list and comes back
+    // (moved out of the range and back) is not news.
+    for (const no of present) previous.bookingNos.add(no)
+    // Added to the ones not yet dismissed; one that has left the list, or
+    // has been cancelled, goes.
+    const standing = new Set(appointments.filter((a) => a.status !== 'cancelled').map((a) => a.bookingNo))
+    setFreshNos((shown) => {
+      const kept = shown.filter((no) => standing.has(no))
+      if (found.length === 0 && kept.length === shown.length) return shown
+      return [...kept, ...found]
+    })
+  }, [appointments, viewKey, reloading])
+
+  // A booking of several slots shows its first one still standing.
+  const fresh = freshNos.flatMap((no) => appointments.find((a) => a.bookingNo === no && a.status !== 'cancelled') ?? [])
+  return { fresh, dismiss: () => setFreshNos([]) }
+}
+
+/** Long enough to be seen from across the shop; the row stays in the list. */
+const NEW_BOOKING_TOAST_MS = 15_000
+
+/**
+ * "Шинэ захиалга": bottom right from 640px, across the bottom on a phone.
+ * Dark, the one thing on the page that is not white, so it is noticed; it
+ * opens the booking, or goes away by itself.
+ */
+export function NewBookingToast({ fresh, onOpen, onDismiss }: { fresh: Appointment[]; onOpen: (a: Appointment) => void; onDismiss: () => void }) {
+  const first = fresh[0]
+  const key = fresh.map((a) => a.bookingNo).join(',')
+  // The timer follows the bookings shown, not each render's new onDismiss.
+  const dismissRef = useRef(onDismiss)
+  dismissRef.current = onDismiss
+
+  useEffect(() => {
+    if (!key) return
+    const timer = window.setTimeout(() => dismissRef.current(), NEW_BOOKING_TOAST_MS)
+    return () => window.clearTimeout(timer)
+  }, [key])
+
+  return (
+    <div className="pointer-events-none fixed inset-x-(--gutter) bottom-(--gutter) z-30 flex justify-end sm:inset-x-auto sm:right-6 sm:bottom-6" role="status" aria-live="polite">
+      {first && (
+        <div key={key} className="pointer-events-auto flex max-w-full animate-rise-in items-center gap-3 rounded-lg bg-ink py-2.5 pr-2 pl-4 text-white shadow-pop motion-reduce:animate-none">
+          <span className="size-2 shrink-0 rounded-full bg-brand-light" aria-hidden />
+          <p className="min-w-0 text-sm leading-snug">
+            <strong className="block font-semibold">Шинэ захиалга{fresh.length > 1 ? ` · ${fresh.length}` : ''}</strong>
+            <span className="block truncate text-faint">
+              {first.customerName} · {dayTitle(localDateOf(new Date(first.startsAt)))} {slotTime(first.startsAt)}
+            </span>
+          </p>
+          <Button type="button" variant="light" size="sm" onClick={() => onOpen(first)}>
+            Нээх
+          </Button>
+          <button type="button" className="flex size-9 shrink-0 items-center justify-center text-faint hover:text-white" aria-label="Хаах" onClick={onDismiss}>
+            <span aria-hidden>✕</span>
+          </button>
+        </div>
+      )}
+    </div>
   )
 }

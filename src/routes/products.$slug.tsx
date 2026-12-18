@@ -167,7 +167,7 @@ function ProductCrumbs({ product }: { product: Product }) {
   return (
     <Breadcrumbs
       trail={[
-        <Link to="/shop">Нүүр</Link>,
+        <Link to="/">Нүүр</Link>,
         <Link to="/products">Бүтээгдэхүүн</Link>,
         ...(product.categorySlug
           ? [

@@ -8,9 +8,10 @@ import { Button } from '~/components/ui/button'
 import { SHOP } from '~/lib/booking/shop'
 
 /**
- * The site's root: the page the Instagram profile links to. It asks one
- * question, what did you come for, and sends the visitor straight there. The
- * shop's own home page is /shop.
+ * The site's root and its only home page: where the Instagram profile and the
+ * header logo both lead. It asks one question, what did you come for, and
+ * sends the visitor straight there. (/shop, the old storefront home, now
+ * redirects here: see src/lib/server/retired-paths.ts.)
  *
  * No site header or footer: search, the cart and the address are a second set
  * of choices beside the four this page exists to offer.
@@ -42,8 +43,8 @@ function LinkHome() {
 
 /**
  * The shop's "ROAD TO BARBER" board, kept at its own 4:3 at every width so the
- * lettering is never cropped: here it is the headline, where the shop's hero
- * (hero-photo.tsx) has to darken it to set its copy on top.
+ * lettering is never cropped: here it is the headline, not a backdrop darkened
+ * to set copy on.
  *
  * The edges fade into the page's ink, the foot always and the right side once
  * the links sit beside it, so the photo has no visible frame.
@@ -72,8 +73,8 @@ function BoardPhoto() {
 }
 
 /**
- * Booking first and the only white row: it is what most visitors come for.
- * The rest stand back in the band's own dark.
+ * Every row alike, a white frame on the band's dark: booking leads by being
+ * first, as it is what most visitors come for.
  */
 function Links() {
   return (
@@ -81,7 +82,7 @@ function Links() {
       aria-label="Холбоосууд"
       className="mx-auto flex w-full max-w-130 flex-col gap-2.5 px-(--gutter) pt-6 pb-[calc(--spacing(6)+var(--safe-bottom))] split:max-w-150 split:justify-center split:pr-8 split:pl-0 split:lg:px-12"
     >
-      <Button asChild variant="light" size="tile">
+      <Button asChild variant="dark" size="tile">
         <Link to="/booking">
           <TileContent icon={<ScissorsIcon size={20} strokeWidth={1.8} />} label="Цаг захиалах" end={<ArrowRight />} />
         </Link>

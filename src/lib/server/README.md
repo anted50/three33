@@ -33,9 +33,7 @@ conventions only work if they are written down.
    happens at display and at the QPay boundary, nowhere else.
 
 5. **Business logic stays out of route files.** A route's `loader` or an action
-   calls a server function from here; it doesn't query the database inline. The
-   one deliberate exception is `src/routes/shop.tsx` during Phase 0, which will
-   be replaced in Phase 1.
+   calls a server function from here; it doesn't query the database inline.
 
 6. **Anything that must not run twice gets a uniqueness guard in the database,**
    not a check-then-write in application code. See

@@ -46,6 +46,6 @@ describe('booking confirmation email', () => {
     const email = confirmationEmail(appointment, 'a@b.c')
     expect(email.rows).toContainEqual(['Хаяг', 'UB Central Residence, 1 давхар, Сүхбаатар дүүрэг, 3-р хороо'])
     expect(email.rows.map(([label]) => label)).not.toContain('Урьдчилгаа төлсөн')
-    expect(email.footnote).toContain('9914 1630')
+    expect(email.footnote).toContain('9980 8503')
   })
 })

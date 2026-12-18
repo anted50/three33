@@ -74,6 +74,46 @@ export const productStatus = sqliteEnum([
 ])
 
 /**
+ * What a brand asset is for, on our pages. See product_media.
+ *
+ *   gallery  the brand's product-page gallery, photos and videos, in order
+ *   hover    the image a product card fades to under the pointer
+ *   before   one half of a before/after pair; its partner shares sort_order
+ *   after
+ *   style    the photo on a "Styled using …" card; product_content points at it
+ */
+export const productMediaRole = sqliteEnum(['gallery', 'hover', 'before', 'after', 'style'])
+export const productMediaKind = sqliteEnum(['image', 'video'])
+
+/**
+ * Screen sizes an asset is meant for. The brand's theme sometimes hides an
+ * image below or above its 768px breakpoint, or swaps it with a
+ * <source media>; `all` is the usual case.
+ */
+export const mediaViewport = sqliteEnum(['all', 'mobile', 'desktop'])
+
+/**
+ * A block of product copy. See product_content.
+ *
+ *   description  the brand's product description
+ *   details      hold, finish, hair type, size
+ *   how_to_use
+ *   ingredients
+ *   explainer    "What is Styling Powder?"
+ *   feature      one of the icon blocks ("Flexible hold" + a sentence)
+ *   style        one "Styled using …" card: a hairstyle, its blurb, its photo
+ */
+export const productContentKind = sqliteEnum([
+  'description',
+  'details',
+  'how_to_use',
+  'ingredients',
+  'explainer',
+  'feature',
+  'style',
+])
+
+/**
  * Order lifecycle. Transitions are enforced in code
  * (src/lib/server/orders/state.ts), not by the database.
  *
@@ -334,6 +374,85 @@ export const productImages = sqliteTable(
     sortOrder: integer('sort_order').notNull().default(0),
   },
   (t) => [index('product_images_product_id_idx').on(t.productId)],
+)
+
+/**
+ * The brand's own assets for a product, hotlinked from their Shopify CDN:
+ * gallery photos and videos, the card hover, before/after pairs, and the
+ * photos on "Styled using" cards.
+ *
+ * Separate from product_images on purpose. product_images is ours, edited in
+ * the admin, and its first row is the packshot everywhere. This table is
+ * replaced wholesale by `npm run portfolio:import` from
+ * data/product-portfolio.json, so nothing here should be edited by hand.
+ */
+export const productMedia = sqliteTable(
+  'product_media',
+  {
+    id: id(),
+    productId: text('product_id')
+      .notNull()
+      .references(() => products.id, { onDelete: 'cascade' }),
+    role: productMediaRole('role').notNull(),
+    kind: productMediaKind('kind').notNull().default('image'),
+    /** The image, or for a video its MP4. */
+    url: text('url').notNull(),
+    /** A video's still frame; null for images. */
+    posterUrl: text('poster_url'),
+    alt: text('alt'),
+    width: integer('width'),
+    height: integer('height'),
+    viewport: mediaViewport('viewport').notNull().default('all'),
+    sortOrder: integer('sort_order').notNull().default(0),
+    /** The brand page it was taken from, so a broken URL can be traced. */
+    sourceUrl: text('source_url').notNull(),
+  },
+  (t) => [
+    index('product_media_product_role_idx').on(t.productId, t.role, t.sortOrder),
+    check('product_media_role_check', oneOf(t.role, productMediaRole.enumValues)),
+    check('product_media_kind_check', oneOf(t.kind, productMediaKind.enumValues)),
+    check('product_media_viewport_check', oneOf(t.viewport, mediaViewport.enumValues)),
+    check('product_media_poster_check', sql`${t.kind} = 'video' or ${t.posterUrl} is null`),
+  ],
+)
+
+/**
+ * The brand's copy for a product: description, details, how to use,
+ * ingredients, the "What is …?" explainer, the feature icons and the
+ * "Styled using" cards. Replaced wholesale by the portfolio import, like
+ * product_media.
+ *
+ * `locale` is there so a Mongolian translation can sit beside the brand's
+ * English without a schema change; the import writes only 'en'.
+ *
+ * `bodyHtml` was reduced at extraction to p, br, strong, em, ul, ol, li and
+ * h3 with no attributes. Render it as HTML, but treat it as data you check:
+ * it came from someone else's site.
+ */
+export const productContent = sqliteTable(
+  'product_content',
+  {
+    id: id(),
+    productId: text('product_id')
+      .notNull()
+      .references(() => products.id, { onDelete: 'cascade' }),
+    kind: productContentKind('kind').notNull(),
+    locale: text('locale').notNull().default('en'),
+    title: text('title'),
+    bodyHtml: text('body_html'),
+    /** A feature's icon, as SVG reduced to its shapes. */
+    iconSvg: text('icon_svg'),
+    /** A style card's photo. */
+    mediaId: text('media_id').references(() => productMedia.id, { onDelete: 'set null' }),
+    /** A style card's "How to style" guide on the brand's blog. */
+    linkUrl: text('link_url'),
+    sortOrder: integer('sort_order').notNull().default(0),
+    sourceUrl: text('source_url').notNull(),
+  },
+  (t) => [
+    index('product_content_product_kind_idx').on(t.productId, t.kind, t.sortOrder),
+    check('product_content_kind_check', oneOf(t.kind, productContentKind.enumValues)),
+  ],
 )
 
 // ---------------------------------------------------------------------------

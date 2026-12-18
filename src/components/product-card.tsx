@@ -2,7 +2,11 @@ import { Link } from '@tanstack/react-router'
 import { cn } from '~/lib/utils'
 import { formatMnt } from '~/lib/money'
 import { sizeSuffix } from '~/lib/product-name'
+import { cdnImageUrl } from '~/lib/cdn-image'
 import type { ProductCard as ProductCardData } from '~/lib/server/products/queries'
+
+/** The card is at most ~360px wide; at 2x that is 720. */
+const CARD_IMAGE_WIDTH_PX = 720
 
 /**
  * The shop's product grid: two columns on a phone, then three, then four.
@@ -147,6 +151,12 @@ export function ProductCard({
   const soldOut = product.totalStock <= 0
 
   /*
+   * Sold out gets no hover image: the dimmed packshot is the message, and a bright
+   * hairstyle shot on hover would contradict it.
+   */
+  const hoverUrl = product.imageUrl && product.hoverImageUrl && !soldOut ? cdnImageUrl(product.hoverImageUrl, CARD_IMAGE_WIDTH_PX) : null
+
+  /*
    * Hover is a pointer-only affordance; Tailwind's `hover:` already applies
    * only on devices that can hover, so a phone never gets a stuck hover
    * state after a tap. The card lifts a little; the photo scales, not the
@@ -183,6 +193,21 @@ export function ProductCard({
           />
         ) : (
           <ImagePlaceholder name={product.name} />
+        )}
+        {hoverUrl && (
+          // The brand's own hover, laid over the packshot: the hairstyle the
+          // product makes (or its swatch). Empty alt: the link names the product.
+          //
+          // `hidden` until the device can hover. A lazy image that is
+          // display:none is never fetched, so phones, which cannot show it
+          // anyway, do not download ~100 KB per styler.
+          <img
+            src={hoverUrl}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            className="pointer-events-none absolute inset-0 hidden size-full object-cover opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none [@media(hover:hover)]:block"
+          />
         )}
         <SoldOutFlag stock={product.totalStock} />
       </div>

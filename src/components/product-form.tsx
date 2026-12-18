@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { COLS } from '~/components/admin-bits'
+import { IMAGE_URL } from '~/components/image-url-editor'
 import { RichTextEditor } from '~/components/rich-text-editor'
 import { Alert } from '~/components/ui/alert'
 import { Button } from '~/components/ui/button'
@@ -51,6 +52,7 @@ export interface ProductFormValues {
   slug: string
   categoryId: string
   brandLine: string
+  hoverImageUrl: string
   descriptionMn: string
   status: ProductStatus
 }
@@ -110,6 +112,10 @@ export function ProductForm({
     }
 
     const values = readValues(new FormData(form), { nameMn, nameEn, slug })
+    if (values.hoverImageUrl !== '' && !IMAGE_URL.test(values.hoverImageUrl)) {
+      setError('Hover зургийн хаяг http://, https:// эсвэл / -ээр эхлэх ёстой')
+      return
+    }
 
     setBusy(true)
     try {
@@ -267,6 +273,8 @@ function UncontrolledFields({
         </Field>
       </div>
 
+      <HoverImageField initialUrl={initial.hoverImageUrl} />
+
       <div className="mb-4">
         <FieldLabel>Тайлбар (МН)</FieldLabel>
         <RichTextEditor
@@ -293,6 +301,36 @@ function UncontrolledFields({
   )
 }
 
+function HoverImageField({ initialUrl }: { initialUrl: string }) {
+  const [url, setUrl] = useState(initialUrl)
+  const preview = url.trim()
+
+  return (
+    <Field>
+      <FieldLabel>Hover зураг (заавал биш)</FieldLabel>
+      <div className="flex items-center gap-3">
+        {IMAGE_URL.test(preview) && (
+          <img
+            src={preview}
+            alt=""
+            className="size-12 flex-none rounded-md bg-surface object-cover"
+          />
+        )}
+        <Input
+          name="hoverImageUrl"
+          className="flex-1"
+          value={url}
+          placeholder="https://…"
+          onChange={(e) => setUrl(e.target.value)}
+        />
+      </div>
+      <FieldDescription>
+        Барааны карт дээр хулгана аваачихад харагдах зураг
+      </FieldDescription>
+    </Field>
+  )
+}
+
 function readValues(
   form: FormData,
   controlled: Pick<ProductFormValues, 'nameMn' | 'nameEn' | 'slug'>,
@@ -305,6 +343,7 @@ function readValues(
     ...controlled,
     categoryId: String(form.get('categoryId') ?? ''),
     brandLine: String(form.get('brandLine') ?? ''),
+    hoverImageUrl: String(form.get('hoverImageUrl') ?? '').trim(),
     descriptionMn: String(form.get('descriptionMn') ?? ''),
     status,
   }

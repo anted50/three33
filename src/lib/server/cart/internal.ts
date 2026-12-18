@@ -104,7 +104,7 @@ export async function readCart(cartId: string): Promise<CartView> {
       productName: products.nameMn,
       // Correlated subquery — a Drizzle query builder cannot nest in a select.
       imageUrl: sql<string | null>`(
-        select ${productImages.url}
+        select coalesce(${productImages.posterUrl}, ${productImages.url})
         from ${productImages}
         where ${productImages.productId} = ${products.id}
         order by ${productImages.sortOrder}

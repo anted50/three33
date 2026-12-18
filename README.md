@@ -66,7 +66,7 @@ conventions:
 | Area | Tables |
 |---|---|
 | Accounts | `users` (role `customer`/`admin`) · `sessions` (the SHA-256 hash of the cookie token) · `otp_codes` (sign-in codes) · `addresses` |
-| Catalogue | `categories` · `products` (`draft`/`active`/`archived`) · `product_variants` (SKU, size, price, `stock_qty`) · `product_images` |
+| Catalogue | `categories` · `products` (`draft`/`active`/`archived`, `hover_image_url`) · `product_variants` (SKU, size, price, `stock_qty`) · `product_images` (photos and videos) · `product_comparisons` (before/after pairs) · `product_content` (tabs, explainers, features, styles) |
 | Cart | `carts` (guest cart from the `uc_cart` cookie, or a user's cart) · `cart_items` |
 | Orders | `orders` · `order_items` (SKU, name and price snapshots) · `payments` (one per provider invoice; `provider` is `qpay` or `storepay`) · `admin_invoices` (orders an admin raised) · `checkout_attempts` (rate limiting) |
 | Stock | `inventory_ledger`: one row per stock change, with its reason (`order_paid`, `order_cancelled`, `order_refunded`, `restock`, `manual_adjustment`) |
@@ -198,28 +198,6 @@ display, and applies their separate transparency masks.
 `scripts/map-brand-images.mjs` copies each one to
 `public/products/<slug>.webp`.
 
-### The brand's product portfolio
+### Product portfolio content
 
-Everything else the brand shows for a product lives in the database, not in
-the code: gallery photos and videos, the card hover (the hairstyle tile, or
-Monster Hold's swatch), before/after pairs, the "Styled using" cards, the
-feature icons, the "What is …?" explainer, and the description, details,
-how-to-use and ingredients tabs. They are in `product_media` and
-`product_content`, as URLs on the brand's Shopify CDN. Nothing is downloaded.
-
-1. `scripts/brand-portfolio/extract.browser.js` reads the brand's product
-   pages. It runs in a browser on their site, because their store rate-limits
-   scripts; its header says how. It saves one snapshot per store to
-   `scripts/brand-portfolio/pages/`.
-2. `npm run portfolio:build` decides what each of our products gets and
-   checks that every URL answers. It writes `data/product-portfolio.json`.
-   Which brand page backs which product is set in `PLAN` in `build.ts`.
-3. `npm run portfolio:import` (or with `-- --staging` / `-- --remote`)
-   replaces those rows for every product in the file. It leaves
-   `product_images`, the admin's packshots, alone. For staging and
-   production without your own `wrangler login`, run the **Import brand
-   portfolio** workflow in GitHub Actions instead; it uses the deploy
-   token.
-
-When a brand URL stops working (they re-upload a photo), take a new
-snapshot and run steps 2 and 3 again.
+Everything shown on a product page — gallery photos and videos (in `product_images`), the card hover image (`products.hover_image_url`), before/after pairs (`product_comparisons`), and copy blocks for tabs, explainers, feature icons and "Styled using" cards (`product_content`, in English or Mongolian) — is stored in the database and edited directly on the admin product page (`/admin/products/$slug`). Images and videos are linked by URL (e.g. CDN links), not uploaded.

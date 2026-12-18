@@ -2,7 +2,16 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import type { z } from 'zod'
 import { atomic } from '~/db/atomic'
 import { db } from '~/db'
-import { categories, orderItems, orders, productImages, productMedia, productVariants, products } from '~/db/schema'
+import {
+  categories,
+  orderItems,
+  orders,
+  productComparisons,
+  productContent,
+  productImages,
+  productVariants,
+  products,
+} from '~/db/schema'
 
 /**
  * The storefront's catalogue reads on a real local D1: what the listing,
@@ -52,7 +61,7 @@ beforeAll(async () => {
     status,
     createdAt: at(minute),
   })
-  const pomade = product('pomade', 1, pomades)
+  const pomade = { ...product('pomade', 1, pomades), hoverImageUrl: 'https://cdn.example/pomade-tile.webp' }
   const clay = product('clay', 2, pomades)
   const oil = { ...product('oil', 3, beard), nameMn: 'Сахалны тос' }
   const cape = product('cape', 4, null)
@@ -78,11 +87,14 @@ beforeAll(async () => {
     db.insert(productImages).values([
       { productId: pomade.id, url: '/products/pomade-2.png', sortOrder: 2 },
       { productId: pomade.id, url: '/products/pomade-1.png', sortOrder: 1 },
+      { productId: pomade.id, kind: 'video', url: 'https://cdn.example/pomade.mp4', posterUrl: 'https://cdn.example/pomade-poster.jpg', sortOrder: 3 },
     ]),
-    // A gallery row sorts before the hover, so the card must pick by role, not order.
-    db.insert(productMedia).values([
-      { productId: pomade.id, role: 'gallery', url: 'https://cdn.example/pomade-gallery.jpg', sortOrder: 0, sourceUrl: 'https://brand.example/pomade' },
-      { productId: pomade.id, role: 'hover', url: 'https://cdn.example/pomade-tile.webp', viewport: 'desktop', sortOrder: 0, sourceUrl: 'https://brand.example/pomade' },
+    db.insert(productComparisons).values([
+      { productId: pomade.id, beforeUrl: 'https://cdn.example/before.jpg', afterUrl: 'https://cdn.example/after.jpg', alt: 'Before/after', sortOrder: 0 },
+    ]),
+    db.insert(productContent).values([
+      { productId: pomade.id, kind: 'details', locale: 'mn', bodyHtml: '<p>Хүчтэй</p>', sortOrder: 0 },
+      { productId: pomade.id, kind: 'style', locale: 'en', title: 'Slick Back', bodyHtml: '<p>Classic</p>', imageUrl: 'https://cdn.example/style.jpg', linkUrl: 'https://brand.example/slick', sortOrder: 0 },
     ]),
     db.insert(orders).values({
       id: orderId,
@@ -179,7 +191,20 @@ describe('getProduct', () => {
     expect(product).not.toHaveProperty('id')
     expect(product!.categorySlug).toBe('pomades')
     expect(product!.variants.map((variant) => variant.sku)).toEqual(['UD-P-30', 'UD-P-100'])
-    expect(product!.images.map((image) => image.url)).toEqual(['/products/pomade-1.png', '/products/pomade-2.png'])
+    expect(product!.images).toEqual([
+      { kind: 'image', url: '/products/pomade-1.png', posterUrl: null, alt: null },
+      { kind: 'image', url: '/products/pomade-2.png', posterUrl: null, alt: null },
+      { kind: 'video', url: 'https://cdn.example/pomade.mp4', posterUrl: 'https://cdn.example/pomade-poster.jpg', alt: null },
+    ])
+    expect(product!.portfolio.comparisons).toEqual([
+      { beforeUrl: 'https://cdn.example/before.jpg', afterUrl: 'https://cdn.example/after.jpg', alt: 'Before/after' },
+    ])
+    expect(product!.portfolio.tabs).toEqual([
+      { kind: 'details', locale: 'mn', title: null, bodyHtml: '<p>Хүчтэй</p>' },
+    ])
+    expect(product!.portfolio.styles).toEqual([
+      { locale: 'en', title: 'Slick Back', bodyHtml: '<p>Classic</p>', image: 'https://cdn.example/style.jpg', linkUrl: 'https://brand.example/slick' },
+    ])
   })
 
   it('is null for a draft or unknown slug', async () => {

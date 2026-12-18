@@ -304,9 +304,9 @@ export interface CartSuggestion {
 
 /**
  * Products for the empty cart drawer: best sellers first (units on paid
- * orders, as the 'bestseller' sort counts them), then the home page's own
+ * orders, as the 'bestseller' sort counts them), then the catalogue's own
  * order for anything that has not sold yet — so a new shop with no orders
- * suggests exactly what its home page features.
+ * suggests what the catalogue leads with.
  *
  * Only products with a single active variant that is in stock. The drawer
  * adds with one tap and no picker, and for a product sold in several sizes or
@@ -314,7 +314,7 @@ export interface CartSuggestion {
  */
 export const listCartSuggestions = createServerFn({ method: 'GET' }).handler(
   async (): Promise<CartSuggestion[]> => {
-    // One row per active variant, in the home page's order.
+    // One row per active variant, in the catalogue's order.
     const rows = await db
       .select({
         slug: products.slug,

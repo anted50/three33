@@ -56,7 +56,7 @@ function Listing() {
       <Page>
         <div className={WRAP}>
           <Breadcrumbs
-            trail={[<Link to="/shop">Нүүр</Link>]}
+            trail={[<Link to="/">Нүүр</Link>]}
             current="Бүтээгдэхүүн"
           />
           <ProductGroups groups={data.groups} />
@@ -86,11 +86,11 @@ function FlatListing({
     <Page>
       <div className={WRAP}>
         {narrowed === null ? (
-          <Breadcrumbs trail={[<Link to="/shop">Нүүр</Link>]} current="Бүтээгдэхүүн" />
+          <Breadcrumbs trail={[<Link to="/">Нүүр</Link>]} current="Бүтээгдэхүүн" />
         ) : (
           <Breadcrumbs
             trail={[
-              <Link to="/shop">Нүүр</Link>,
+              <Link to="/">Нүүр</Link>,
               <Link to="/products" search={{}}>
                 Бүтээгдэхүүн
               </Link>,

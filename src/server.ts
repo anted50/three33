@@ -1,6 +1,7 @@
 import handler from '@tanstack/react-start/server-entry'
 import { ApiError } from '~/lib/server/api/errors'
 import { healthResponse } from '~/lib/server/health'
+import { retiredPathRedirect } from '~/lib/server/retired-paths'
 import { type JobName, runJob } from '~/lib/server/jobs'
 
 /**
@@ -80,7 +81,10 @@ export default {
   // process.env (nodejs_compat) instead.
   // Status checks first, ahead of even the www redirect: a probe must get
   // its 200 from any hostname, never a Location header (health.ts).
-  fetch: (request) => healthResponse(request) ?? wwwToApex(request) ?? handler.fetch(request),
+  // Retired addresses (retired-paths.ts) after it, so www.…/shop goes to the
+  // apex first and then home: two hops, but each rule stays one line.
+  fetch: (request) =>
+    healthResponse(request) ?? wwwToApex(request) ?? retiredPathRedirect(request) ?? handler.fetch(request),
 
   async scheduled(controller, _env, ctx) {
     ctx.waitUntil(runScheduled(controller.cron))

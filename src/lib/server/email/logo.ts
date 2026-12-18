@@ -1,4 +1,4 @@
-import { LOGO_PNG_BASE64 } from './logo-data'
+import { LOGO_PNG_BASE64, LOGO_PNG_HEIGHT, LOGO_PNG_WIDTH } from './logo-data'
 
 /**
  * The wordmark at the top of every transactional email, embedded in the
@@ -17,6 +17,9 @@ import { LOGO_PNG_BASE64 } from './logo-data'
  * file for why this is not inline SVG. The generator also writes the bytes
  * into logo-data.ts, which is what gets attached: a Worker has no filesystem,
  * so reading public/email-logo.png at send time is not an option.
+ *
+ * The mark is on a white plate inside the image, so it stays legible when a
+ * mail app repaints the page dark around it (the generator says why).
  */
 export const LOGO_CID = 'three33-logo'
 
@@ -35,11 +38,15 @@ export function logoAttachment(): {
   }
 }
 
+/** Shown width; the height follows the image's own shape. */
+const LOGO_DISPLAY_WIDTH = 220
+const LOGO_DISPLAY_HEIGHT = Math.round((LOGO_DISPLAY_WIDTH * LOGO_PNG_HEIGHT) / LOGO_PNG_WIDTH)
+
 /**
  * width/height as attributes as well as in the style, because Outlook sizes
  * images from the attributes and ignores the CSS — without them the mark
- * renders at its intrinsic 1000-odd pixels wide and blows the layout open.
+ * renders at its intrinsic 770 pixels wide and blows the layout open.
  */
 export function logoImgTag(): string {
-  return `<img src="cid:${LOGO_CID}" alt="Three33 Barbershop" width="200" height="28" style="display:inline-block;width:200px;height:28px;border:0;outline:none;text-decoration:none" />`
+  return `<img src="cid:${LOGO_CID}" alt="Three33 Barbershop" width="${LOGO_DISPLAY_WIDTH}" height="${LOGO_DISPLAY_HEIGHT}" style="display:inline-block;width:${LOGO_DISPLAY_WIDTH}px;height:${LOGO_DISPLAY_HEIGHT}px;border:0;outline:none;text-decoration:none" />`
 }

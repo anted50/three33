@@ -28,7 +28,7 @@ export const Route = createFileRoute('/api/v1/public/bookings/$bookingNo/check')
         handle(async () => {
           const { t: token } = readQuery(request, query)
           const appointment = await findByToken(params.bookingNo, token)
-          return checkBookingFee(appointment.id)
+          return checkBookingFee(appointment.bookingNo)
         }),
     },
   },

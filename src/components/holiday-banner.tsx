@@ -1,5 +1,3 @@
-import { Logo } from './logo'
-
 /**
  * Seasonal: the holiday banner at the top of /products. To take it down,
  * delete this file and its one <HolidayBanner /> in routes/products.index.tsx.
@@ -39,12 +37,9 @@ export function HolidayBanner() {
       <div className="absolute inset-0 -z-10 bg-night/55" aria-hidden />
       <div className="absolute inset-0 -z-10 bg-radial from-night/45 to-transparent to-70%" aria-hidden />
 
-      <div className="flex flex-col items-center gap-4 px-(--gutter) text-center text-white lg:gap-6">
-        <Logo className="h-5 w-auto sm:h-6 lg:h-8" />
-        <p className="font-display text-7xl leading-none font-bold tracking-wide uppercase sm:text-9xl lg:text-10xl">
-          Holiday Cheers
-        </p>
-      </div>
+      <p className="px-(--gutter) text-center font-display text-7xl leading-none font-bold tracking-wide text-white uppercase sm:text-9xl lg:text-10xl">
+        Holiday Cheers
+      </p>
     </section>
   )
 }

@@ -32,9 +32,11 @@ export const Route = createRootRoute({
         links: [
             /*
              * SVG first: browsers that support it take it and get a mark that is
-             * sharp at any size and follows the tab strip's light/dark scheme. The
-             * .ico is the fallback for those that do not, and is also what a browser
-             * fetches from the domain root regardless of markup.
+             * sharp at any size: white on an ink tile, the same in a light tab
+             * strip and a dark one. The .ico is the fallback for those that do
+             * not, and is also what a browser fetches from the domain root
+             * regardless of markup. All of them come from favicon.svg
+             * (scripts/favicons.mjs).
              */
             { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
             { rel: 'icon', type: 'image/png', sizes: '96x96', href: '/favicon-96x96.png' },

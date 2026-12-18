@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
 import { feeCallbackSubject } from '~/lib/server/booking/book'
-import { checkBookingFee } from '~/lib/server/booking/fee'
+import { checkBookingFeeOfAppointment } from '~/lib/server/booking/fee'
 import { env } from '~/lib/server/env'
 import { verifyCallbackToken } from '~/lib/server/payments/callback-token'
 
@@ -40,7 +40,8 @@ async function notify(request: Request): Promise<Response> {
   }
 
   try {
-    const result = await checkBookingFee(parsed.data)
+    // The callback names the booking's first row (book.ts); the fee is the whole booking's.
+    const result = await checkBookingFeeOfAppointment(parsed.data)
     return Response.json({ ok: true, status: result.status })
   } catch (error) {
     console.error(`booking fee callback failed for ${parsed.data}`, error)

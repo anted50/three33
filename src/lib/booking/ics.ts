@@ -1,7 +1,7 @@
 import { SHOP } from './shop'
 
 /**
- * "Add to calendar": a one-event .ics file. Every calendar app on a phone
+ * "Add to calendar": an .ics file, one event per booked time. Every calendar app on a phone
  * opens it, which no single "add to Google Calendar" link can claim.
  */
 
@@ -15,22 +15,24 @@ function icsText(text: string): string {
   return text.replace(/[\\;,]/g, (c) => `\\${c}`).replace(/\n/g, '\\n')
 }
 
-export function bookingIcs(booking: { bookingNo: string; service: string; startsAt: string; endsAt: string }, now = new Date()): string {
-  return [
-    'BEGIN:VCALENDAR',
-    'VERSION:2.0',
-    'PRODID:-//Three33 Barber//Booking//MN',
+/** One event per time booked: a cart of two haircuts is two entries in the calendar. */
+export function bookingIcs(
+  booking: { bookingNo: string; items: { service: string; startsAt: string; endsAt: string }[] },
+  now = new Date(),
+): string {
+  const events = booking.items.flatMap((item, index) => [
     'BEGIN:VEVENT',
-    `UID:${booking.bookingNo}@three33barber`,
+    // Unique per time, and the same on a second download, so a calendar updates rather than duplicates.
+    `UID:${booking.bookingNo}-${index + 1}@three33barber`,
     `DTSTAMP:${icsInstant(now.toISOString())}`,
-    `DTSTART:${icsInstant(booking.startsAt)}`,
-    `DTEND:${icsInstant(booking.endsAt)}`,
-    `SUMMARY:${icsText(`${SHOP.name} — ${booking.service}`)}`,
+    `DTSTART:${icsInstant(item.startsAt)}`,
+    `DTEND:${icsInstant(item.endsAt)}`,
+    `SUMMARY:${icsText(`${SHOP.name} — ${item.service}`)}`,
     `LOCATION:${icsText(`${SHOP.address}, ${SHOP.district}`)}`,
     `DESCRIPTION:${icsText(`Захиалга № ${booking.bookingNo}. Өөрчлөх бол ${SHOP.phone}.`)}`,
     'END:VEVENT',
-    'END:VCALENDAR',
-  ].join('\r\n')
+  ])
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Three33 Barber//Booking//MN', ...events, 'END:VCALENDAR'].join('\r\n')
 }
 
 /** Hands the file to the browser, which offers it to the calendar app. */

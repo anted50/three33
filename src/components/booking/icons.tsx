@@ -25,6 +25,11 @@ export const BackIcon = (p: IconProps) => (
     <path d="M15 4l-8 8 8 8" />
   </Svg>
 )
+export const CloseIcon = (p: IconProps) => (
+  <Svg size={16} {...p}>
+    <path d="M6 6l12 12M18 6L6 18" />
+  </Svg>
+)
 export const ChevronLeft = (p: IconProps) => (
   <Svg size={18} {...p}>
     <path d="M15 5l-7 7 7 7" />

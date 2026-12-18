@@ -2,6 +2,7 @@ import { and, eq, gt, inArray, isNull, lte } from 'drizzle-orm'
 import { db } from '~/db'
 import { appointments } from '~/db/schema'
 import { assert } from '~/lib/assert'
+import { BOOKING_ITEMS_MAX } from '~/lib/booking/cart'
 import { formatDuration, localDateOf, shortDay, slotTime } from '~/lib/booking/calendar'
 import { notifyAdmins } from '../push/notify'
 import { loadReminderMinutes } from '../settings'
@@ -23,19 +24,23 @@ function whenOf(startsAt: Date): string {
   return `${shortDay(localDateOf(startsAt))} ${slotTime(startsAt)}`
 }
 
-/** Called once, after a fee confirms an online booking. */
-export async function notifyNewBooking(appointmentId: string): Promise<void> {
-  const [row] = await db
+/** Called once, after a fee confirms an online booking: one notice for all its times. */
+export async function notifyNewBooking(bookingNo: string): Promise<void> {
+  const rows = await db
     .select({ startsAt: appointments.startsAt, name: appointments.customerName, service: appointments.serviceName })
     .from(appointments)
-    .where(eq(appointments.id, appointmentId))
-    .limit(1)
-  if (!row) return
+    .where(eq(appointments.bookingNo, bookingNo))
+    .orderBy(appointments.startsAt)
+    .limit(BOOKING_ITEMS_MAX + 1)
+  assert(rows.length <= BOOKING_ITEMS_MAX, 'a booking holds at most BOOKING_ITEMS_MAX times')
+  const [first] = rows
+  if (!first) return
+  const times = rows.map((row) => `${whenOf(row.startsAt)} ${row.service}`).join(', ')
   await notifyAdmins({
-    title: 'Шинэ захиалга',
-    body: `${whenOf(row.startsAt)} · ${row.name} · ${row.service}`,
+    title: rows.length > 1 ? `Шинэ захиалга · ${rows.length} цаг` : 'Шинэ захиалга',
+    body: `${first.name} · ${times}`,
     url: '/admin/bookings',
-    tag: `booking-${appointmentId}`,
+    tag: `booking-${bookingNo}`,
   })
 }
 

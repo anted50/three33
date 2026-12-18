@@ -28,15 +28,21 @@ import { InfoIcon, ScissorsIcon } from '~/components/booking/icons'
 import { DayPicker } from '~/components/booking/day-picker'
 import { TimeGrid } from '~/components/booking/time-grid'
 import { OrderCard, SummaryCard, dayOf } from '~/components/booking/summary'
-import { BookingApiError, bookingApi, loadFailureHint } from '~/lib/booking/api'
+import type { OrderItem } from '~/components/booking/summary'
+import { BookingApiError, bookingApi, faultedTimes, loadFailureHint } from '~/lib/booking/api'
 import type { BookableService, SlotDays } from '~/lib/booking/api'
+import { BOOKING_ITEMS_MAX } from '~/lib/booking/cart'
 import { ARRIVE_LABEL, ARRIVE_NOTE, shortDay, slotTime, todayUb } from '~/lib/booking/calendar'
 import { heldBooking, rememberBooking } from '~/lib/booking/held'
 import { assert } from '~/lib/assert'
 import { formatMnt } from '~/lib/money'
 
 /**
- * Service → time → details, then the QPay fee on /booking/$bookingNo.
+ * Service → times → details, then the QPay fee on /booking/$bookingNo.
+ *
+ * Like a shop: each time tapped goes into a cart (lib/booking/cart.ts), and
+ * each costs one booking fee, paid together. Switching service keeps the
+ * cart, so a haircut at 10:00 and a beard trim after it are one booking.
  *
  * Every choice lives in the URL, so the phone's back button walks back
  * through the steps and a refresh loses nothing. Phones show one step per
@@ -53,10 +59,15 @@ const searchSchema = z.object({
     .regex(/^\d{4}-\d{2}-\d{2}$/)
     .optional()
     .catch(undefined),
-  time: z.iso.datetime({ offset: true }).optional().catch(undefined),
+  /** The times picked so far, each with its service. */
+  cart: z
+    .array(z.object({ service: z.uuid(), time: z.iso.datetime({ offset: true }) }))
+    .max(BOOKING_ITEMS_MAX)
+    .optional()
+    .catch(undefined),
   step: z.enum(['service', 'time', 'details']).optional().catch(undefined),
-  /** A slot someone else took while this customer was filling in the form. */
-  taken: z.iso.datetime({ offset: true }).optional().catch(undefined),
+  /** Times someone else took while this customer was filling in the form. */
+  taken: z.array(z.iso.datetime({ offset: true })).max(BOOKING_ITEMS_MAX).optional().catch(undefined),
 })
 
 type Search = z.infer<typeof searchSchema>
@@ -105,36 +116,83 @@ function BookingFlow() {
   return <OpenBookingFlow services={options.services} fee={options.bookingFee} days={slots?.days ?? []} />
 }
 
+/** A time in the cart, with its service and where it starts and ends (ms). */
+interface Picked {
+  service: BookableService
+  time: string
+  start: number
+  end: number
+}
+
+const MINUTE_MS = 60_000
+
 /**
  * What the URL picks, checked against what the loader found. The URL may be
  * stale or shared, so each choice counts only if it still exists: a service
- * that is listed, a day in range, a time that is free right now.
+ * that is listed, a day in range, and in the cart, times of the service on
+ * screen that are free right now (others are checked when booking). Times
+ * that overlap one already kept are dropped too.
  */
 function selectionOf(services: BookableService[], days: Slots, search: Search) {
   const service = services.find((s) => s.id === search.service) ?? null
   const open = new Set(days.filter((d) => d.slots.length > 0).map((d) => d.date))
   const date = search.date && days.some((d) => d.date === search.date) ? search.date : (days.find((d) => d.slots.length > 0)?.date ?? null)
   const daySlots = days.find((d) => d.date === date)?.slots ?? []
-  // Compared as instants: the URL may spell the time differently.
-  const wanted = search.time ? new Date(search.time).getTime() : null
-  const time = service && wanted !== null ? (daySlots.find((s) => new Date(s).getTime() === wanted) ?? null) : null
+  // Compared as instants: the URL may spell a time differently.
+  const free = new Set(days.flatMap((d) => d.slots).map((slot) => new Date(slot).getTime()))
 
-  // Details need a time, and a time needs a service: fall back to the step that is missing.
+  const cart: Picked[] = []
+  for (const entry of search.cart ?? []) {
+    const picked = services.find((s) => s.id === entry.service)
+    if (!picked) continue
+    const start = new Date(entry.time).getTime()
+    if (picked.id === service?.id && !free.has(start)) continue
+    const end = start + picked.durationMinutes * MINUTE_MS
+    if (cart.some((other) => start < other.end && end > other.start)) continue
+    cart.push({ service: picked, time: entry.time, start, end })
+  }
+  cart.sort((a, b) => a.start - b.start)
+  assert(cart.length <= BOOKING_ITEMS_MAX, 'the URL schema bounds the cart')
+
+  // Details need a time in the cart; times need a service: fall back to the step that is missing.
   const requested: Step = search.step ?? (service ? 'time' : 'service')
   let step: Step = requested
-  if (!service) step = 'service'
-  else if (requested === 'details' && !time) step = 'time'
-  if (step === 'details') assert(time !== null, 'the details step is reached only with a free time')
-  if (time !== null) assert(daySlots.includes(time), 'a picked time is one of the day\'s free slots')
+  if (requested === 'details' && cart.length === 0) step = service ? 'time' : 'service'
+  if (step === 'time' && !service) step = 'service'
+  if (step === 'details') assert(cart.length > 0, 'the details step is reached only with a time picked')
 
-  return { service, open, date, daySlots, time, step }
+  return { service, open, date, daySlots, cart, step }
+}
+
+/** The cart as the URL keeps it. */
+const toSearchCart = (cart: Picked[]) => (cart.length === 0 ? undefined : cart.map((p) => ({ service: p.service.id, time: p.time })))
+
+/**
+ * For the service on screen: the times in the cart, and the times that
+ * can't be added — they'd run into a picked time, or the cart is full.
+ */
+function gridState(service: BookableService | null, daySlots: string[], cart: Picked[]) {
+  const picked = new Set(cart.filter((p) => p.service.id === service?.id).map((p) => p.start))
+  const blocked = new Set<number>()
+  if (!service) return { picked, blocked }
+  const full = cart.length >= BOOKING_ITEMS_MAX
+  for (const slot of daySlots) {
+    const start = new Date(slot).getTime()
+    if (picked.has(start)) continue
+    const end = start + service.durationMinutes * MINUTE_MS
+    if (full || cart.some((p) => start < p.end && end > p.start)) blocked.add(start)
+  }
+  return { picked, blocked }
 }
 
 function OpenBookingFlow({ services, fee, days }: { services: BookableService[]; fee: number; days: Slots }) {
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
   const desktop = useIsDesktop()
-  const { service, open, date, daySlots, time, step } = selectionOf(services, days, search)
+  const { service, open, date, daySlots, cart, step } = selectionOf(services, days, search)
+  const grid = gridState(service, daySlots, cart)
+  // One booking fee per time: the "product" is the time. The service is paid at the shop.
+  const total = fee * cart.length
 
   /** Choices within a step replace the history entry; moving between steps pushes one. */
   const go = (patch: Partial<Search>, replace = false) =>
@@ -142,8 +200,28 @@ function OpenBookingFlow({ services, fee, days }: { services: BookableService[];
 
   const booking = useCreateBooking(go)
 
+  // The cart stays: a second service can join the first in one booking.
   const pickService = (s: BookableService) =>
-    void go({ service: s.id, date: undefined, time: undefined, taken: undefined, step: desktop ? 'time' : 'service' }, true)
+    void go({ service: s.id, date: undefined, taken: undefined, step: desktop ? 'time' : 'service' }, true)
+
+  const remove = (item: Picked) => void go({ cart: toSearchCart(cart.filter((p) => p !== item)), taken: undefined }, true)
+
+  function toggle(slot: string) {
+    assert(service, 'times are shown only for a picked service')
+    const start = new Date(slot).getTime()
+    const inCart = cart.find((p) => p.service.id === service.id && p.start === start)
+    if (inCart) return remove(inCart)
+    if (grid.blocked.has(start)) return
+    const next = [...cart, { service, time: slot, start, end: start + service.durationMinutes * MINUTE_MS }]
+    void go({ cart: toSearchCart(next), taken: undefined }, true)
+  }
+
+  const items: OrderItem[] = cart.map((p) => ({
+    service: p.service.name,
+    startsAt: p.time,
+    price: p.service.price,
+    onRemove: () => remove(p),
+  }))
 
   // Desktop shows service and time together, so it is on step 2 once a service is picked.
   const current = step === 'details' ? 3 : step === 'time' || (desktop && service) ? 2 : 1
@@ -155,13 +233,8 @@ function OpenBookingFlow({ services, fee, days }: { services: BookableService[];
           <Steps current={current} />
         </div>
         <div>
-          {step === 'details' && service && time ? (
-            <DetailsStep
-              booking={booking}
-              service={service}
-              time={time}
-              onBack={() => void go({ step: 'time' })}
-            />
+          {step === 'details' ? (
+            <DetailsStep booking={booking} cart={cart} onBack={() => void go({ step: 'time' })} />
           ) : (
             <>
               <ServiceSection services={services} selected={service} onPick={pickService} />
@@ -171,28 +244,29 @@ function OpenBookingFlow({ services, fee, days }: { services: BookableService[];
                 open={open}
                 date={date}
                 daySlots={daySlots}
-                time={time}
+                picked={grid.picked}
+                blocked={grid.blocked}
+                count={cart.length}
                 taken={search.taken}
                 onBack={desktop ? undefined : () => void go({ step: 'service' })}
-                onPickDate={(d) => void go({ date: d, time: undefined, taken: undefined }, true)}
-                onPickTime={(slot) => void go({ time: slot, taken: undefined }, true)}
+                onPickDate={(d) => void go({ date: d, taken: undefined }, true)}
+                onToggle={toggle}
               />
             </>
           )}
         </div>
 
         <SummaryCard
-          service={service?.name ?? null}
-          startsAt={time}
-          price={service?.price ?? null}
-          fee={fee}
-          dock={<StepDock step={step} service={service} time={time} fee={fee} />}
+          items={items}
+          fee={total}
+          feeEach={fee}
+          dock={<StepDock step={step} cart={cart} fee={fee} />}
         >
           <StepBar
             step={step}
             desktop={desktop}
             service={service}
-            time={time}
+            count={cart.length}
             submitting={booking.submitting}
             onNext={(next) => void go({ step: next })}
           />
@@ -230,8 +304,9 @@ function useCreateBooking(go: Go) {
   const [problem, setProblem] = useState<'hold' | 'failed' | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
-  async function submit(service: BookableService, time: string) {
+  async function submit(cart: Picked[]) {
     if (submitting) return
+    assert(cart.length > 0, 'the details step has a time to book')
     const found = validate(form)
     setErrors(found)
     if (Object.keys(found).length > 0) return
@@ -240,8 +315,7 @@ function useCreateBooking(go: Go) {
     setProblem(null)
     try {
       const created = await bookingApi.create({
-        serviceId: service.id,
-        startsAt: time,
+        items: cart.map((p) => ({ serviceId: p.service.id, startsAt: p.time })),
         customerName: form.name.trim(),
         customerPhone: form.phone.replace(/\s/g, ''),
         customerEmail: form.email.trim(),
@@ -252,9 +326,12 @@ function useCreateBooking(go: Go) {
       const failure = failureOf(error)
       if (failure === 'failed') console.error('Booking failed', error)
       if (failure === 'slot_gone') {
-        // Fresh slots, then back to the times with a note about the lost one.
+        // Fresh slots, then back to the times with a note about the lost
+        // ones, which leave the cart; the rest stay picked.
+        const gone = new Set((error instanceof BookingApiError ? faultedTimes(error) : []).map((t) => new Date(t).getTime()))
+        const kept = cart.filter((p) => !gone.has(p.start))
         await router.invalidate()
-        await go({ step: 'time', time: undefined, taken: time })
+        await go({ step: 'time', cart: toSearchCart(kept), taken: gone.size > 0 ? cart.filter((p) => gone.has(p.start)).map((p) => p.time) : undefined })
       } else if (failure === 'booking_off') {
         // The loader now finds no fee, and the page turns into BookingClosed.
         await router.invalidate()
@@ -282,22 +359,12 @@ function useCreateBooking(go: Go) {
 
 type BookingForm = ReturnType<typeof useCreateBooking>
 
-function DetailsStep({
-  booking,
-  service,
-  time,
-  onBack,
-}: {
-  booking: BookingForm
-  service: BookableService
-  time: string
-  onBack: () => void
-}) {
+function DetailsStep({ booking, cart, onBack }: { booking: BookingForm; cart: Picked[]; onBack: () => void }) {
   const { form, update, errors, problem } = booking
 
   function onSubmit(event: FormEvent) {
     event.preventDefault()
-    void booking.submit(service, time)
+    void booking.submit(cart)
   }
 
   const edit = (
@@ -315,9 +382,7 @@ function DetailsStep({
 
       <div className="xl:hidden">
         <OrderCard
-          service={service.name}
-          startsAt={time}
-          price={null}
+          items={cart.map((p) => ({ service: p.service.name, startsAt: p.time, price: p.service.price }))}
           action={edit}
         />
       </div>
@@ -432,22 +497,27 @@ function TimeSection({
   open,
   date,
   daySlots,
-  time,
+  picked,
+  blocked,
+  count,
   taken,
   onBack,
   onPickDate,
-  onPickTime,
+  onToggle,
 }: {
   service: BookableService | null
   days: Slots
   open: Set<string>
   date: string | null
   daySlots: string[]
-  time: string | null
-  taken: string | undefined
+  picked: Set<number>
+  blocked: Set<number>
+  /** Times in the cart, of any service. */
+  count: number
+  taken: string[] | undefined
   onBack: (() => void) | undefined
   onPickDate: (date: string) => void
-  onPickTime: (slot: string) => void
+  onToggle: (slot: string) => void
 }) {
   return (
     <section className={cn(SEC, 'group-data-[step=service]/flow:max-xl:hidden xl:mt-10')}>
@@ -475,16 +545,21 @@ function TimeSection({
         <div className="xl:grid xl:grid-cols-[300px_minmax(0,1fr)] xl:items-start xl:gap-5">
           <DayPicker dates={days.map((d) => d.date)} open={open} selected={date} onSelect={onPickDate} />
           <div className="mt-5 flex flex-col gap-4.5 xl:mt-0 xl:gap-3.5">
-            {taken && (
-              <BookingAlert variant="brand-sharp" title={`${slotTime(taken)} дөнгөж сая захиалагдлаа`}>
+            {taken && taken.length > 0 && (
+              <BookingAlert variant="brand-sharp" title={`${taken.map(slotTime).join(', ')} дөнгөж сая захиалагдлаа`}>
                 Өөр хүн таныг түрүүлж авлаа. Өөр цаг сонгоно уу.
               </BookingAlert>
             )}
+            <p className="text-xs text-muted-foreground">
+              {count >= BOOKING_ITEMS_MAX
+                ? `Нэг захиалгад ${BOOKING_ITEMS_MAX} хүртэл цаг сонгоно.`
+                : `Хэд хэдэн цаг сонгож болно, ${BOOKING_ITEMS_MAX} хүртэл.`}
+            </p>
             {date && (
               <>
                 {/* The day's heading is desktop's; on a phone the row above says which day. */}
                 <h4 className="hidden text-sm font-semibold xl:block">{shortDay(date)}</h4>
-                <TimeGrid slots={daySlots} selected={time} onSelect={onPickTime} />
+                <TimeGrid slots={daySlots} picked={picked} blocked={blocked} onToggle={onToggle} />
               </>
             )}
           </div>
@@ -499,38 +574,30 @@ const DOCK_CELL = 'flex min-w-0 flex-col'
 const DOCK_LABEL = 'text-2xs text-muted-foreground uppercase'
 const DOCK_VALUE = 'text-sm font-semibold'
 
-/** The line above the phone's button: the fee note, then the picked time, then the fee. */
-function StepDock({
-  step,
-  service,
-  time,
-  fee,
-}: {
-  step: Step
-  service: BookableService | null
-  time: string | null
-  fee: number
-}) {
+/** The line above the phone's button: the fee note, then the picked times, then the fee. */
+function StepDock({ step, cart, fee }: { step: Step; cart: Picked[]; fee: number }) {
+  const total = fee * cart.length
   if (step === 'details') {
     return (
       <div className={DOCK_ROW}>
         <div className={DOCK_CELL}>
-          <small className={DOCK_LABEL}>Захиалгын төлбөр</small>
-          <b className="text-lg font-semibold">{formatMnt(fee)}</b>
+          <small className={DOCK_LABEL}>Захиалгын төлбөр{cart.length > 1 ? ` · ${cart.length} цаг` : ''}</small>
+          <b className="text-lg font-semibold">{formatMnt(total)}</b>
         </div>
       </div>
     )
   }
-  if (step === 'time' && service && time) {
+  if (step === 'time' && cart.length > 0) {
+    const first = cart[0]!
     return (
       <div className={DOCK_ROW}>
         <div className={DOCK_CELL}>
-          <small className={DOCK_LABEL}>{dayOf(time)}</small>
-          <b className={DOCK_VALUE}>{slotTime(time)}</b>
+          <small className={DOCK_LABEL}>{cart.length === 1 ? dayOf(first.time) : 'Сонгосон'}</small>
+          <b className={DOCK_VALUE}>{cart.length === 1 ? slotTime(first.time) : `${cart.length} цаг`}</b>
         </div>
         <div className={cn(DOCK_CELL, 'items-end text-right')}>
-          <small className={DOCK_LABEL}>{ARRIVE_LABEL}</small>
-          <b className={DOCK_VALUE}>{ARRIVE_NOTE}</b>
+          <small className={DOCK_LABEL}>{cart.length === 1 ? ARRIVE_LABEL : 'Урьдчилгаа'}</small>
+          <b className={DOCK_VALUE}>{cart.length === 1 ? ARRIVE_NOTE : formatMnt(total)}</b>
         </div>
       </div>
     )
@@ -538,7 +605,7 @@ function StepDock({
   if (step === 'service') {
     return (
       <FeeLine>
-        Урьдчилгаа <b>{formatMnt(fee)}</b> төлнө.
+        Цаг бүрд урьдчилгаа <b>{formatMnt(fee)}</b> төлнө. Үйлчилгээний үнийг газар дээр төлнө.
       </FeeLine>
     )
   }
@@ -560,14 +627,15 @@ function StepBar({
   step,
   desktop,
   service,
-  time,
+  count,
   submitting,
   onNext,
 }: {
   step: Step
   desktop: boolean
   service: BookableService | null
-  time: string | null
+  /** Times in the cart. */
+  count: number
   submitting: boolean
   onNext: (step: Step) => void
 }) {
@@ -591,7 +659,7 @@ function StepBar({
   if (step === 'service' && !desktop) {
     return <BookingBar key="to-time" label="Үргэлжлүүлэх" arrow disabled={!service} onClick={() => onNext('time')} />
   }
-  return <BookingBar key="to-details" label="Үргэлжлүүлэх" arrow disabled={!time} onClick={() => onNext('details')} />
+  return <BookingBar key="to-details" label="Үргэлжлүүлэх" arrow disabled={count === 0} onClick={() => onNext('details')} />
 }
 
 /** Label above the input, a hint to its right, the error under it. */

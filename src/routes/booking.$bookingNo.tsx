@@ -106,6 +106,13 @@ function BookingPage() {
   return <Payment booking={booking} token={token} />
 }
 
+/** The earliest time: what a one-line caption names. A booking always has one. */
+function firstOf(booking: BookingStatus) {
+  const first = booking.items[0]
+  assert(first, 'a booking has at least one time')
+  return first
+}
+
 function Payment({ booking, token }: { booking: BookingStatus; token: string }) {
   // A hold without an expiry cannot be paid: treat it as long lapsed.
   const expiresAt = booking.expiresAt ? new Date(booking.expiresAt).getTime() : 0
@@ -137,10 +144,9 @@ function Payment({ booking, token }: { booking: BookingStatus; token: string }) 
 
         <SummaryCard
           bookingNo={booking.bookingNo}
-          service={booking.service}
-          startsAt={booking.startsAt}
-          price={null}
+          items={booking.items.map((item) => ({ service: item.service, startsAt: item.startsAt, price: null }))}
           fee={booking.bookingFee}
+          feeEach={booking.bookingFee / booking.items.length}
           dock={<Waiting />}
         >
           <BookingBar tone="light" label={checking ? 'Шалгаж байна…' : 'Төлбөр шалгах'} onClick={checkNow} disabled={checking} />
@@ -295,7 +301,8 @@ function FeeInvoice({ booking }: { booking: BookingStatus }) {
           />
           <b className="text-3xl font-semibold">{formatMnt(booking.bookingFee)}</b>
           <small className="text-2xs text-muted-foreground xl:hidden">
-            QPay · {booking.service} · {dayOf(booking.startsAt).slice(0, 5)} {slotTime(booking.startsAt)}
+            QPay · {firstOf(booking).service} · {dayOf(firstOf(booking).startsAt).slice(0, 5)} {slotTime(firstOf(booking).startsAt)}
+            {booking.items.length > 1 && ` +${booking.items.length - 1}`}
           </small>
           <small className="hidden text-2xs text-muted-foreground xl:inline">№ {booking.bookingNo}</small>
         </div>
@@ -334,7 +341,6 @@ function FeeInvoice({ booking }: { booking: BookingStatus }) {
 function Confirmed({ booking }: { booking: BookingStatus }) {
   const held = heldBooking()
   const email = held?.bookingNo === booking.bookingNo ? held.email : undefined
-  const date = localDateOf(new Date(booking.startsAt))
   const addToCalendar = () => downloadIcs(`three33-${booking.bookingNo}.ics`, bookingIcs(booking))
 
   return (
@@ -379,15 +385,21 @@ function Confirmed({ booking }: { booking: BookingStatus }) {
               <span className="hidden xl:inline">{SHOP.name}</span>
               <b>№ {booking.bookingNo}</b>
             </div>
-            <div className="flex items-center gap-4 border-b p-4 xl:border-dashed xl:px-6 xl:py-7">
-              <DateTile startsAt={booking.startsAt} />
-              <div className="flex flex-col gap-0.5">
-                <b className="text-lg font-semibold xl:text-3xl">{slotTime(booking.startsAt)}</b>
-                <span className="text-xs text-muted-foreground">
-                  {weekdayLong(date)} · {booking.service}
-                </span>
+            {/* One row per time booked, each over a dashed tear line. */}
+            {booking.items.map((item) => (
+              <div
+                key={item.startsAt}
+                className="flex items-center gap-4 border-b p-4 xl:border-dashed xl:px-6 xl:py-7"
+              >
+                <DateTile startsAt={item.startsAt} />
+                <div className="flex flex-col gap-0.5">
+                  <b className="text-lg font-semibold xl:text-3xl">{slotTime(item.startsAt)}</b>
+                  <span className="text-xs text-muted-foreground">
+                    {weekdayLong(localDateOf(new Date(item.startsAt)))} · {item.service}
+                  </span>
+                </div>
               </div>
-            </div>
+            ))}
             <KvRow className="xl:px-5 xl:py-3" k={ARRIVE_LABEL} v={ARRIVE_NOTE} />
             <KvRow className="xl:px-5 xl:py-3" k="Урьдчилгаа" v={`${formatMnt(booking.bookingFee)} төлсөн`} tone="ok" />
             <KvRow className="xl:px-5 xl:py-3" k="Газар дээр" v="Үлдэгдлийг төлнө" />
@@ -449,7 +461,8 @@ function Cancelled({ booking }: { booking: BookingStatus }) {
       <div className={CENTER}>
         <h2 className={CENTER_TITLE}>Захиалга цуцлагдсан</h2>
         <p className="text-muted-foreground">
-          {dayTitle(localDateOf(new Date(booking.startsAt)))} {slotTime(booking.startsAt)}-ын захиалга цуцлагдсан байна. Асуух зүйл
+          {booking.items.map((item) => `${dayTitle(localDateOf(new Date(item.startsAt)))} ${slotTime(item.startsAt)}`).join(', ')}-ын захиалга
+          цуцлагдсан байна. Асуух зүйл
           байвал залгана уу.
         </p>
       </div>

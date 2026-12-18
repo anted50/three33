@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { z } from 'zod'
 import { Breadcrumbs } from '~/components/breadcrumbs'
+import { HolidayBanner } from '~/components/holiday-banner'
 import { Page, WRAP } from '~/components/layout'
 import { ProductCard, ProductGrid } from '~/components/product-card'
 import { ProductGroups } from '~/components/product-groups'
@@ -51,9 +52,11 @@ export const Route = createFileRoute('/products/')({
 function Listing() {
   const data = Route.useLoaderData()
 
-  if (data.mode === 'grouped') {
-    return (
-      <Page>
+  return (
+    <Page>
+      {/* Seasonal, full bleed above everything else: see holiday-banner.tsx. */}
+      <HolidayBanner />
+      {data.mode === 'grouped' ? (
         <div className={WRAP}>
           <Breadcrumbs
             trail={[<Link to="/">Нүүр</Link>]}
@@ -61,11 +64,11 @@ function Listing() {
           />
           <ProductGroups groups={data.groups} />
         </div>
-      </Page>
-    )
-  }
-
-  return <FlatListing categories={data.categories} products={data.products} />
+      ) : (
+        <FlatListing categories={data.categories} products={data.products} />
+      )}
+    </Page>
+  )
 }
 
 function FlatListing({
@@ -83,60 +86,58 @@ function FlatListing({
   const narrowed = q ? `"${q}" хайлт` : active ? active.nameMn : null
 
   return (
-    <Page>
-      <div className={WRAP}>
-        {narrowed === null ? (
-          <Breadcrumbs trail={[<Link to="/">Нүүр</Link>]} current="Бүтээгдэхүүн" />
-        ) : (
-          <Breadcrumbs
-            trail={[
-              <Link to="/">Нүүр</Link>,
-              <Link to="/products" search={{}}>
-                Бүтээгдэхүүн
-              </Link>,
-            ]}
-            current={narrowed}
-          />
-        )}
+    <div className={WRAP}>
+      {narrowed === null ? (
+        <Breadcrumbs trail={[<Link to="/">Нүүр</Link>]} current="Бүтээгдэхүүн" />
+      ) : (
+        <Breadcrumbs
+          trail={[
+            <Link to="/">Нүүр</Link>,
+            <Link to="/products" search={{}}>
+              Бүтээгдэхүүн
+            </Link>,
+          ]}
+          current={narrowed}
+        />
+      )}
 
-        {/*
-          No search field of its own: Breadcrumbs above renders the phones'
-          bar, and the header has the field from 900px. One per breakpoint.
-        */}
+      {/*
+        No search field of its own: Breadcrumbs above renders the phones'
+        bar, and the header has the field from 900px. One per breakpoint.
+      */}
 
-        {products.length === 0 ? (
-          <div className="py-14 text-center text-muted-foreground">
-            {q ? (
-              <>
-                <p>
-                  <strong>"{q}"</strong> хайлтад тохирох бүтээгдэхүүн олдсонгүй.
-                </p>
-                <p className={cn(crumbsNote, 'mt-3')}>
-                  Өөр үг оруулах, эсвэл{' '}
-                  <Link to="/products" search={{}}>
-                    бүх бүтээгдэхүүнийг үзэх
-                  </Link>
-                  .
-                </p>
-              </>
-            ) : (
-              <p>Энэ ангилалд бүтээгдэхүүн олдсонгүй.</p>
-            )}
-          </div>
-        ) : (
-          <>
-            <p className={crumbsNote}>
-              {products.length} бүтээгдэхүүн
-              {q ? `, "${q}" хайлтаар` : ''}
-            </p>
-            <ProductGrid>
-              {products.map((product) => (
-                <ProductCard key={product.slug} product={product} />
-              ))}
-            </ProductGrid>
-          </>
-        )}
-      </div>
-    </Page>
+      {products.length === 0 ? (
+        <div className="py-14 text-center text-muted-foreground">
+          {q ? (
+            <>
+              <p>
+                <strong>"{q}"</strong> хайлтад тохирох бүтээгдэхүүн олдсонгүй.
+              </p>
+              <p className={cn(crumbsNote, 'mt-3')}>
+                Өөр үг оруулах, эсвэл{' '}
+                <Link to="/products" search={{}}>
+                  бүх бүтээгдэхүүнийг үзэх
+                </Link>
+                .
+              </p>
+            </>
+          ) : (
+            <p>Энэ ангилалд бүтээгдэхүүн олдсонгүй.</p>
+          )}
+        </div>
+      ) : (
+        <>
+          <p className={crumbsNote}>
+            {products.length} бүтээгдэхүүн
+            {q ? `, "${q}" хайлтаар` : ''}
+          </p>
+          <ProductGrid>
+            {products.map((product) => (
+              <ProductCard key={product.slug} product={product} />
+            ))}
+          </ProductGrid>
+        </>
+      )}
+    </div>
   )
 }
